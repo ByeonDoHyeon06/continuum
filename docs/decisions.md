@@ -55,6 +55,8 @@ D021 (proposed disposition): M2.6c multi-cycle replay fails the predeclared elap
 
 D022: keep experimental predictors isolated from execution decisions; prepare a configurable fixed-reserve baseline for offline integration and opt-in shadow diagnostics, then local scoped metadata and bounded real telemetry. Provisional 15% matches a synthetic comparator, not a calibrated production setting. No changes to earlier research defaults or live authority. No actual user-history collection or live host operations authorized by this code. See [shadow contract](design/shadow-contract.md).
 
+D023 (owner-directed offline scope review; effective after PR #17 merge): M2.7d closes offline integration review, not the original live M2 exit. Proceed with M3.1 and later reviewed M3/M4 synthetic work in order under D012. Explicit fixed baseline selection for recheck; adaptive research/default APIs and shadow separation retained. Live telemetry, policy adoption, authenticated host authority and release gates remain open. See [offline disposition](design/m2-offline-disposition.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
 
+from .baseline import BaselineConfig, evaluate_baseline
 from .lifecycle import ContractError, Support
 from .reserve import Decision, ReserveConfig, WindowCost, evaluate
 from .usage import MAX_TIME, ObservationBuffer, ref, timestamp
@@ -67,12 +68,14 @@ class EligibilityPlanner:
     """
     def __init__(self, buffer: ObservationBuffer, costs: tuple[WindowCost, ...], *,
                  now: int, deadline: int, seed: str, retry: RetryConfig = RetryConfig(),
-                 reserve: ReserveConfig = ReserveConfig()):
+                 reserve: ReserveConfig = ReserveConfig(), baseline: BaselineConfig | None = None):
         timestamp(now)
         timestamp(deadline)
         ref(seed)
         if not isinstance(buffer, ObservationBuffer) or not isinstance(retry, RetryConfig) or not isinstance(reserve, ReserveConfig):
             raise ContractError('invalid eligibility inputs')
+        if baseline is not None and (type(baseline) is not BaselineConfig or reserve != ReserveConfig()):
+            raise ContractError('ambiguous or invalid eligibility policy')
         if type(costs) is not tuple or any(not isinstance(c, WindowCost) for c in costs) or len(costs) != len(buffer.expected) or {c.window_id for c in costs} != buffer.expected:
             raise ContractError('invalid cost coverage')
         if now >= deadline:
@@ -80,13 +83,14 @@ class EligibilityPlanner:
         self._buffer, self._costs = buffer, costs
         self._deadline, self._seed = deadline, seed
         self._retry, self._reserve = retry, reserve
+        self._baseline = baseline
         self._last_time = now
         self._ticket = None
         self._state = Eligibility(Phase.WAITING, 0, now, 'initial-recheck')
         if self._unavailable():
             self._block('observation-unsupported')
         else:
-            result = evaluate(buffer, costs, now, reserve)
+            result = self._evaluate(now)
             self._schedule(now, self._reset_hint(result), 'initial-recheck')
 
     @property
@@ -98,6 +102,11 @@ class EligibilityPlanner:
         if now < self._last_time:
             raise ContractError('eligibility clock moved backward')
         self._last_time = now
+
+    def _evaluate(self, now):
+        if self._baseline is not None:
+            return evaluate_baseline(self._buffer, self._costs, now, self._baseline)
+        return evaluate(self._buffer, self._costs, now, self._reserve)
 
     def _unavailable(self):
         latest = self._buffer.latest
@@ -195,7 +204,7 @@ class EligibilityPlanner:
             return self._backoff(now, retry_after, 'probe-timeout')
         if not self._fresh_for(ticket, now):
             return self._backoff(now, retry_after, failure.value if failure else 'fresh-observation-required')
-        result = evaluate(self._buffer, self._costs, now, self._reserve)
+        result = self._evaluate(now)
         hint = max(self._reset_hint(result) or 0, retry_after or 0)
         if failure is not None:
             return self._backoff(now, hint, failure.value)

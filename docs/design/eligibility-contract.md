@@ -28,3 +28,7 @@ Default experimental settings: 10-second base, 300-second retry cap, up to 5 sec
 ## Integration limits
 
 This is a single-caller in-memory episode, not durable scheduling or a concurrency primitive. The caller supplies simulated UTC time, invokes claims and timeout processing, and owns any actual read/transport timeout in a future verified adapter. There is no background loop, sleep, network or model inference. An expired/abandoned transport must be reconciled by the future host; this planner only rejects its late ticket. M4 must persist and fence retry/scheduler state across restart, coordinate overlapping readers and account-wide usage, and recheck live telemetry before launch. M2.4 [first-stop replay](replay-contract.md) compares reserve policies but does not yet exercise recheck episodes after interruption. M2.5 first-stop calibration was performed with no qualifying policy; integrated post-stop eligibility replay remains pending. See [evidence](../../evidence/m2/eligibility.md).
+
+## M2.7d policy consistency
+
+EligibilityPlanner may explicitly select BaselineConfig for both initial reset hints and subsequent fresh-probe decisions. Omitting it preserves the prior adaptive behavior and replay evidence. An explicit fixed config cannot be combined with a nondefault adaptive config. This remains a synthetic single-caller advisory planner, not a durable policy/authority binding or live integration. See [offline disposition](m2-offline-disposition.md).
