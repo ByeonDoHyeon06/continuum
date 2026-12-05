@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline review merged; M6.1 protocol merged; M6.2 comparison submitted** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline review merged; M6.1 protocol merged; M6.2 comparison verified offline; NO-GO; evidence review pending** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
