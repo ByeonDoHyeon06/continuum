@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Current phase:** M2 — quota observation and predictive reserve (offline only).  
-**Implementation status:** M1 merged via PR #13; M2.1–M2.4 offline observation, reserve, quota recheck and first-stop trace replay implemented and locally tested (99/99); 660 synthetic comparison runs.  
+**Implementation status:** M1 merged via PR #13; M2.1–M2.5 offline code, first-stop replay and calibration tested (106/106); no calibrated replacement accepted; M2 exit blocked.  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | M0 | Design & feasibility | — | Offline disposition accepted; live gate deferred | Baseline reviewed; evidence-backed integration decisions and experiment authorization |
 | M1 | Request-scoped lifecycle | Accepted M0 offline disposition | Offline gate passed; merged | Task state machine, separated request/execution identity, portable checkpoint schema, ownership fencing and skill contract verified |
-| M2 | Quota & predictive reserve | M1 | In progress (offline only) | Non-inference monitoring, uncertainty-aware decisions and trace replay |
+| M2 | Quota & predictive reserve | M1 | Calibration no-go; redesign/fallback decision and live gate open | Non-inference monitoring, uncertainty-aware decisions and trace replay |
 | M3 | Safe pause & checkpoint | M1, M2 | Planned | Coherent provider-neutral checkpoint, safe boundaries and failure recovery tests |
 | M4 | Reliable same-session resume | M3 | Planned | Persistent scheduling, quota recheck, task identity and duplicate prevention |
 | M5 | Multi-provider integration & explicit task transfer | M1–M4 | Planned | Per-provider capabilities assessed; Codex → Claude Code same-host transfer verified before expanding directions |
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-M0 offline disposition accepted via PR #3; M1 offline gate merged via PR #13. M2.1–M2.4 offline tests passed (99/99); see [replay contract](design/replay-contract.md) and [M2.4 baseline evidence](../evidence/m2/replay.md). The current adaptive policy does not beat fixed 15% on the generated stress suite. Next M2.5 calibration with separate held-out traces, resource profiling and explicit comparison; no superiority claim. The M2 live telemetry integration gate remains open; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3; M1 offline gate merged via PR #13. M2.1–M2.5 offline tests passed (106/106); [calibration evidence](../evidence/m2/calibration.md) records 72 configurations, 8,640 training candidate runs and 240 held-out traces. Zero candidates pass the proposed practical training gate and the diagnostic fails holdout. Existing defaults remain experimental and unchanged. Next M2: decide on predictor redesign or explicit fixed/native fallback and obtain new independent evidence before closing the policy gate. See [calibration disposition](design/calibration-contract.md). Do not advance to M3 or tag a release on the basis of this failed gate alone. The M2 live telemetry integration gate remains open; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.

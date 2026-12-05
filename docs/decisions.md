@@ -39,6 +39,10 @@ See [task portability](design/task-portability.md). These extend the approved ba
 
 D017 (candidate, pending replay): preserve exact quota units and require independent window inventory; use bounded observation history and empirical upper consumption-rate quantile with measurement error/age margin, configurable cold-start floor and all-window finish exception. Reject live/unknown coverage in the offline policy. Thresholds and cost estimates are not calibrated; compare against fixed and reactive policies before accepting them. See [quota contract](design/quota-contract.md).
 
+## M2.5 experimental disposition (2026-12-05)
+
+D018 (proposed for review): retain existing experimental implementation, do not adopt the diagnostic configuration or claim adaptive superiority. M2.5 found zero qualifying parameter combinations and the held-out diagnostic failed the proposed practical gate. Decide between redesigned prediction and an explicitly conservative fixed/native fallback before closing the policy gate. Do not relax live verification, task scope or quality requirements. See [calibration contract](design/calibration-contract.md) and [evidence](../evidence/m2/calibration.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

@@ -1,0 +1,34 @@
+{
+  "two_windows": {
+    "observe": {
+      "windows": 2,
+      "iterations": 500,
+      "wall_ns": 4763439,
+      "cpu_ns": 4762509,
+      "peak_traced_bytes_after_warmup": 70944
+    },
+    "observe-and-evaluate": {
+      "windows": 2,
+      "iterations": 500,
+      "wall_ns": 233434533,
+      "cpu_ns": 233397717,
+      "peak_traced_bytes_after_warmup": 66736
+    }
+  },
+  "max_windows": {
+    "observe": {
+      "windows": 64,
+      "iterations": 100,
+      "wall_ns": 21219532,
+      "cpu_ns": 21198073,
+      "peak_traced_bytes_after_warmup": 1177256
+    },
+    "observe-and-evaluate": {
+      "windows": 64,
+      "iterations": 100,
+      "wall_ns": 2480563103,
+      "cpu_ns": 2479875057,
+      "peak_traced_bytes_after_warmup": 1186056
+    }
+  }
+}
