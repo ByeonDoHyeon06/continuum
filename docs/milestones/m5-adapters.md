@@ -1,6 +1,6 @@
 # M5 — Provider integration and explicit task transfer
 
-Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation authorized under [disposition](../design/m5-offline-disposition.md). M5.1 offline discovery contract verified (298/298 on two CI runs); M5.2 offline fixture planner verified (308/308 on two CI runs); M5.3 offline fixtures verified (320/320 on two CI runs); M5.3a offline conformance verified (329/329 on two CI runs), PR #21 merged; M5.4 offline fixtures verified (338/338 on two CI runs), PR #22 merged; M5.5 research merged via PR #23; M5.6 offline packaging verified (345/345 on two CI runs), PR #24 merged; integration review submitted, real transfer gated. Original live M1–M4 gates remain mandatory for real integration.
+Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation authorized under [disposition](../design/m5-offline-disposition.md). M5.1 offline discovery contract verified (298/298 on two CI runs); M5.2 offline fixture planner verified (308/308 on two CI runs); M5.3 offline fixtures verified (320/320 on two CI runs); M5.3a offline conformance verified (329/329 on two CI runs), PR #21 merged; M5.4 offline fixtures verified (338/338 on two CI runs), PR #22 merged; M5.5 research merged via PR #23; M5.6 offline packaging verified (345/345 on two CI runs), PR #24 merged; integration review verified (348/348 on two CI runs), PR #25 merged, real transfer gated. Original live M1–M4 gates remain mandatory for real integration.
 
 ## Work packages
 
@@ -12,7 +12,7 @@ Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation aut
 - M5.5 — Hosted and API-backed agent [documentation research](../design/hosted-api-research.md) merged via PR #23. Consumer hosted automation excluded; API primitives documented as future candidates, not verified support. No runtime implementation under offline disposition.
 - M5.6 — [Offline packaging](../design/packaging-contract.md) verified (345/345 on two CI runs), [evidence](../../evidence/m5/packaging.md): explicit deterministic skill bundles, integrity and advisory version/setup diagnostics, manual installation/removal instructions. Actual CLI/OS/auth combinations remain unverified.
 
-Integration review: [review and proposed disposition](../design/m5-integration-review.md). Original live gates remain open; no M6 authorization.
+Integration review: [review and proposed disposition](../design/m5-integration-review.md). Original live gates remain open; subsequent narrow M6 scope recorded separately in [M6 disposition](../design/m6-offline-disposition.md).
 
 ## Verification and gate
 
