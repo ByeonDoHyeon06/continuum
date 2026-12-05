@@ -38,7 +38,9 @@ Synthetic Codex app-server response and Claude statusline payload normalization;
 
 Result: 14 assertions passed using the same pure JS functions in the execution harness. The Node CLI wrapper and actual agent binaries were not executed in that harness. Environment inventory separately found Python 3.13.5, Node v22.16.0, Git 2.47.3; codex, claude, gemini and rustc were not found on PATH. Direct GitHub network access from the local container was unavailable. No credentials read, no provider inference, no real quota consumed. Reproduce with the commands in experiments/m0/README.md. Coverage intentionally incomplete; no production guarantee.
 
-## Live experiment E-M0-02 (not run)
+## Live experiment E-M0-02
+
+[Phase A evidence](../../evidence/live/phase-a/report.md) records one real read under step 1. The observation gate remains open and steps 2–4 of this integrated probe are pending. The [split live gate proposal](../design/live-validation-gates.md) defines separately authorized execution-only experiments with injected triggers.
 
 Use an explicitly authorized local host with an already signed-in agent and disposable workspace. Record OS, CLI version, authentication mode (never token), schema/version, and sanitized evidence. Do not target a live user session or repository.
 

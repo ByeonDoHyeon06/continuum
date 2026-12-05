@@ -12,6 +12,10 @@
 - Provider-specific uncertainty must be resolved through documented, authorized experiments before a compatibility claim.
 - A failed gate triggers redesign or a scope reduction, not a silent relaxation of the product's guarantees.
 
+## Live validation
+
+[Phase A](../evidence/live/phase-a/report.md) observed a live quota read. The earlier lack of a Codex binary applied to the offline environment. Quota Observation still lacks verified freshness, precision, scope and recovery. The [split live gates](design/live-validation-gates.md) allow separately authorized Execution Control trials with injected signals. The installed-binary preflight has passed. Integrated Continuity, live M4 exit and the release gates remain open.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |
