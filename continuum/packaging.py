@@ -83,6 +83,7 @@ FILES = (
     'docs/design/lease-contract.md',
     'docs/design/lifecycle-contract.md',
     'docs/design/m2-offline-disposition.md',
+    'docs/design/m5-integration-review.md',
     'docs/design/m5-offline-disposition.md',
     'docs/design/m5-transfer-conformance.md',
     'docs/design/multicycle-contract.md',
@@ -143,6 +144,7 @@ FILES = (
     'evidence/m5/claude-adapter.md',
     'evidence/m5/codex-adapter.md',
     'evidence/m5/gemini-adapter.md',
+    'evidence/m5/packaging.md',
     'evidence/m5/transfer-conformance.md',
 )
 MANIFEST = 'continuum/bundle-manifest.json'
@@ -169,7 +171,7 @@ def setup_status(provider, *, cli_version=None):
             'user_skill_location': '~/' + location + '/continuum',
             'project_skill_location': location + '/continuum',
             'python_version': '.'.join(map(str, sys.version_info[:3])),
-            'python_minimum_met': sys.version_info >= (3, 10),
+            'python_minimum_met': sys.version_info >= (3, 11),
             'cli_version': version, 'cli_version_source': 'caller' if version else 'unknown',
             'cli_compatibility': 'unknown', 'auth_mode': 'unknown',
             'live_execution_authorized': False, 'mode': 'offline-only'}
@@ -228,6 +230,15 @@ def build_bundle(root, provider, output):
             'sha256': sha256(raw).hexdigest(), 'bytes': len(raw)}
 
 
+def _manifest_pairs(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ContractError('duplicate manifest key')
+        result[key] = value
+    return result
+
+
 def inspect_bundle(path, provider):
     """Check archive shape and integrity without extracting or executing anything."""
     _platform(provider)
@@ -246,7 +257,9 @@ def inspect_bundle(path, provider):
                 raise ContractError('invalid bundle entry')
             if sum(e.file_size for e in entries) > MAX_TOTAL + MAX_FILE:
                 raise ContractError('bundle size exceeds limit')
-            manifest = json.loads(archive.read(MANIFEST))
+            manifest = json.loads(archive.read(MANIFEST), object_pairs_hook=_manifest_pairs)
+            if type(manifest) is not dict or type(manifest.get('schema')) is not int:
+                raise ContractError('invalid bundle schema')
             hashes = {name: sha256(archive.read(name)).hexdigest() for name in expected}
             if manifest != {'schema': SCHEMA, 'provider': provider,
                             'mode': 'offline-only', 'files': hashes}:

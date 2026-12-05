@@ -1,10 +1,10 @@
 # M5.6 — Offline packaging and setup diagnostics
 
-Status: submitted for CI and review. No live installation, provider invocation, scheduler, release tag or version support claim.
+Status: M5.6 verified (345/345 on two CI runs), PR #24 merged; integration review corrections pending CI. No live installation, provider invocation, scheduler, release tag or version support claim.
 
 ## Portable bundle
 
-Python 3.10+ syntax floor (actual CI runtime evidence separately recorded), local trusted checkout, Git needed for workspace capture tests. No external Python dependency for packaging. From the reviewed repository root:
+Python 3.11+ provisional runtime floor (M0 decision, not a verified compatibility claim) (actual CI runtime evidence separately recorded), local trusted checkout, Git needed for workspace capture tests. No external Python dependency for packaging. From the reviewed repository root:
 
     python3 -m continuum package --provider codex --output continuum-codex.zip
     python3 -m continuum bundle-status --provider codex --bundle continuum-codex.zip
@@ -26,4 +26,4 @@ Use an explicit user or trusted project scope; verify its effective skill path w
 
 ## Compatibility
 
-Linux CI verifies bundle generation and inspection, not CLI installation. macOS and Windows, CLI versions, login modes, native discovery and effective settings are unverified. No support promotion based on documented directory conventions. Package is not a stable release; M5 live exit and M6 remain gated. Reproduce using python3 -m unittest discover -s tests -v.
+Linux CI verifies bundle generation and inspection, not CLI installation. See [M5.6 evidence](../../evidence/m5/packaging.md). macOS and Windows, CLI versions, login modes, native discovery and effective settings are unverified. No support promotion based on documented directory conventions. Package is not a stable release; M5 live exit and M6 remain gated. Reproduce using python3 -m unittest discover -s tests -v.
