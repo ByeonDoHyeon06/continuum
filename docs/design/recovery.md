@@ -49,3 +49,7 @@ Fault injection: crash before/after checkpoint and registration, duplicate and o
 ## M4.1 offline scheduler selection
 
 The [pull scheduler](scheduler-contract.md) uses existing transactional SQLite wakes as authoritative outbox; rebuilds an advisory registration projection and revalidates exact callbacks. No OS service or host launch. A due ticket is not a lease or quota permission. Durable launch fencing remains M4.2.
+
+## M4.2 offline lease extension
+
+[Lease coordinator](lease-contract.md) atomically claims a due ticket in SQLite, then commits RESUMING and an issued command digest before returning the one-shot native continuation candidate. An ambiguous issued outcome cannot be reissued on lease expiry. No real host call or independently authenticated launch evidence.

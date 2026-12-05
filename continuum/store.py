@@ -13,7 +13,10 @@ from .lifecycle import Action, ContractError, Event, ExecutionBinding, RequestCo
 from .portability import PortableCheckpoint, TransferIntent, bind_destination, fingerprint, prepare_transfer
 
 APP_ID = 0x434F4E54
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+LEASE_DDL = (
+    'CREATE TABLE leases (task_id TEXT NOT NULL, generation INTEGER NOT NULL, session_digest TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(task_id,generation), FOREIGN KEY(task_id,generation) REFERENCES tasks)',
+)
 DDL = (
     'CREATE TABLE tasks (task_id TEXT, generation INTEGER, revision INTEGER NOT NULL, snapshot TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(task_id,generation))',
     'CREATE TABLE grants (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, generation INTEGER NOT NULL, kind TEXT NOT NULL, FOREIGN KEY(task_id,generation) REFERENCES tasks)',
@@ -80,9 +83,13 @@ class OfflineTaskStore:
                         raise ContractError('uninitialized database')
                     if self.db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone():
                         raise ContractError('refusing unrelated database')
-                    for sql in DDL:
+                    for sql in DDL + LEASE_DDL:
                         self.db.execute(sql)
                     self.db.execute(f'PRAGMA application_id={APP_ID}')
+                    self.db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
+                elif (app, version) == (APP_ID, 1):
+                    for sql in LEASE_DDL:
+                        self.db.execute(sql)
                     self.db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
                 elif (app, version) != (APP_ID, SCHEMA_VERSION):
                     raise ContractError('unsupported database version; migration required')
@@ -240,6 +247,7 @@ class OfflineTaskStore:
             self.db.execute('UPDATE transfers SET status=? WHERE id=? AND status=\'prepared\'', ('bound' if kind=='bind' else 'aborted',old.last_transfer_ref))
         if self.db.execute('UPDATE tasks SET revision=?,snapshot=?,digest=? WHERE task_id=? AND generation=? AND revision=?', (new.revision,raw,_hash(raw),*_key(old),old.revision)).rowcount != 1:
             raise ContractError('revision conflict')
+        self.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',_key(old))
         self._journal(new,kind,payload,_hash(raw))
         return self._load(_key(new))
 
@@ -308,6 +316,8 @@ class OfflineTaskStore:
             current=self._load(_key(task))
             if current!=task:
                 raise ContractError('stale recovery snapshot')
+            if self._row('SELECT 1 FROM leases WHERE task_id=? AND generation=?',_key(task)) is not None:
+                raise ContractError('managed lease requires fenced recovery')
             if observation is not None:
                 if type(observation) is not HostObservation or observation.task_digest!=fingerprint(task) or observation.observed_at!=now:
                     raise ContractError('invalid or stale recovery observation')

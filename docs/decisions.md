@@ -71,6 +71,8 @@ D028 (offline test protocol): use dedicated disposable test subprocess SIGKILL a
 
 D029 (M4.1): select existing transactional SQLite wakes as authoritative outbox, with read-only bounded pull scheduler and disposable projection instead of a second durable timer registry. Exact ticket revalidation is advisory only, not a lease or execution authority. PR #18 merged; M4 offline may proceed under D023. Real timer/host integration and live gates remain open. See [scheduler contract](design/scheduler-contract.md).
 
+D030 (M4.2): use transactional SQLite v2 pre-dispatch leases and a one-shot issued launch candidate, not a renewable launch permission. A held lease can expire before issue; an issued outcome requires reconciliation and cannot be reissued. Exact native continuation and command-bound receipt are synthetic only; real native arbitration and launch remain gated. See [lease contract](design/lease-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

@@ -32,6 +32,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/reconciliation-contract.md](design/reconciliation-contract.md) | M3.4 restart reconciliation, conservative blocking and atomic wake fencing |
 | [design/fault-injection-contract.md](design/fault-injection-contract.md) | M3.5 process fault harness, two verified CI runs and offline disposition |
 | [design/scheduler-contract.md](design/scheduler-contract.md) | M4.1 durable pull scheduler and disposable projection |
+| [design/lease-contract.md](design/lease-contract.md) | M4.2 exclusive pre-dispatch lease, one-shot native candidate and receipt fence |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
