@@ -1,8 +1,8 @@
 # Architecture decisions
 
-Status: proposed baseline; accept or revise during M0 review. Record changes with date, alternatives, rationale and evidence.
+Status: D001–D009 baseline approved by the owner on 2026-12-05; open implementation choices remain subject to M0 evidence. Record changes with date, alternatives, rationale and evidence.
 
-| ID | Proposed decision | Rationale |
+| ID | Accepted design decision | Rationale |
 | --- | --- | --- |
 | D001 | Provider-neutral core + capability adapters | No dependency on Codex Goals or any single host |
 | D002 | Request-scoped opt-in and immutable scope | Resume only the authorized task, not a new roadmap item |

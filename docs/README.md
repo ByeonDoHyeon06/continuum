@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **proposed baseline** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; feasibility in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -15,6 +15,10 @@ Status: **proposed baseline** (2026-12-05). These documents describe intended be
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |
 | [decisions.md](decisions.md) | Proposed architectural decisions and unresolved questions |
+
+## Research
+
+- [M0 feasibility investigation and probe protocol](research/m0-feasibility.md)
 
 ## Milestone plans
 
