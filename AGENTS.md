@@ -1,6 +1,6 @@
 # Continuum — Contributor instructions
 
-PR #3 accepted the M0 offline disposition. M1 Core work is in progress against fake providers only. Real-provider gates remain open.
+PR #3 accepted the M0 offline disposition. M1 offline Core and operator gate tests passed locally; after review/merge, M2 may proceed offline. Real-provider gates remain open.
 
 1. Read [docs/roadmap.md](docs/roadmap.md) and [docs/README.md](docs/README.md).
 2. Identify the first incomplete milestone and its relevant plan. Complete that milestone's next authorized task; do not infer permission to begin a later milestone.

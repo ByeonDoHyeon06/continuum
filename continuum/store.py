@@ -35,18 +35,19 @@ def _key(task):
     return task.contract.task_id, task.contract.generation
 
 
-def _private_file(path):
+def _private_file(path, *, existing_only=False):
     """Require a private local directory on POSIX; never follow a DB symlink."""
     path = Path(path).absolute()
     parent = path.parent.stat()
     if os.name != 'posix' or parent.st_uid != os.getuid() or parent.st_mode & 0o077:
         raise ContractError('offline store requires an owner-only POSIX directory')
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    except FileExistsError:
-        pass
-    else:
-        os.close(fd)
+    if not existing_only:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            os.close(fd)
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1:
         raise ContractError('unsafe database file')
@@ -65,8 +66,9 @@ class OfflineTaskStore:
     Ingress must be trusted synthetic inputs until authenticated host integration.
     State consistency is not cryptographic protection from a malicious DB owner.
     """
-    def __init__(self, path):
-        self.db = sqlite3.connect(_private_file(path), isolation_level=None, timeout=5)
+    def __init__(self, path, *, existing_only=False):
+        path = _private_file(path, existing_only=existing_only)
+        self.db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, isolation_level=None, timeout=5)
         self.db.row_factory = sqlite3.Row
         try:
             self.db.execute('PRAGMA foreign_keys=ON')
@@ -74,6 +76,8 @@ class OfflineTaskStore:
                 version = self.db.execute('PRAGMA user_version').fetchone()[0]
                 app = self.db.execute('PRAGMA application_id').fetchone()[0]
                 if version == app == 0:
+                    if existing_only:
+                        raise ContractError('uninitialized database')
                     if self.db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone():
                         raise ContractError('refusing unrelated database')
                     for sql in DDL:
@@ -261,10 +265,28 @@ class OfflineTaskStore:
             row = self._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
             return dict(row) if row is not None else None
 
+    def _history(self, task):
+        rows = list(self.db.execute('SELECT * FROM journal WHERE task_id=? AND generation=? ORDER BY revision',_key(task)))
+        if len(rows) != task.revision + 1 or any(row['revision'] != i or _hash(row['payload']) != row['payload_digest'] for i,row in enumerate(rows)):
+            raise ContractError('corrupt journal history')
+        return tuple(dict(row) for row in rows)
+
     def history(self, task_id, generation):
         with self._transaction(False):
-            task = self._load((task_id,generation))
-            rows = list(self.db.execute('SELECT * FROM journal WHERE task_id=? AND generation=? ORDER BY revision',_key(task)))
-            if len(rows) != task.revision + 1 or any(row['revision'] != i or _hash(row['payload']) != row['payload_digest'] for i,row in enumerate(rows)):
-                raise ContractError('corrupt journal history')
-            return tuple(dict(row) for row in rows)
+            return self._history(self._load((task_id, generation)))
+
+    def inspect_simulation(self, task_id, generation):
+        """Consistent snapshot for the offline operator; reject non-fake lineage."""
+        with self._transaction(False):
+            task = self._load((task_id, generation))
+            key = _key(task)
+            bindings = tuple(decode(ExecutionBinding, row['payload']) for row in self.db.execute(
+                'SELECT payload FROM bindings WHERE task_id=? AND generation=? ORDER BY epoch', key))
+            intents = tuple(decode(TransferIntent, row['payload']) for row in self.db.execute(
+                'SELECT payload FROM transfers WHERE task_id=? AND generation=?', key))
+            def fake(name):
+                return name.startswith('fake:') and bool(name[5:].strip())
+            if not bindings or any(not fake(b.provider) for b in bindings) or any(not fake(i.destination_provider) for i in intents):
+                raise ContractError('operator supports simulation lineage only')
+            wake = self._row('SELECT due_at FROM wakes WHERE id=? AND retired_revision IS NULL', (task.wake_ref,))
+            return task, wake['due_at'] if wake is not None else None, self._history(task)

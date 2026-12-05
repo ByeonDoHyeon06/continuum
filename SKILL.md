@@ -17,7 +17,7 @@ For an explicitly requested **synthetic demo**, from this repository run:
 python -m continuum.demo
 ```
 
-The demo uses fabricated identities, temporary local SQLite files and simulated evidence. It does not resume the user's actual work. See [skill contract](docs/design/skill-contract.md) for details.
+The demo uses fabricated identities, temporary local SQLite files and simulated evidence. It does not resume the user's actual work. See [skill contract](docs/design/skill-contract.md) for details. The local simulation-only [operator CLI](docs/design/operator-contract.md) can inspect or cancel an explicitly identified synthetic task; never use it on live work. Cancellation requires user instruction and the exact observed revision.
 
 ## Request protocol
 
