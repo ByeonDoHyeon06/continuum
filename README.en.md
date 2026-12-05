@@ -1,12 +1,10 @@
 <div align="center">
 
-<img src="assets/readme/continuum-mark.svg" width="72" height="72" alt="" />
+<img src="assets/readme/continuum-mark.svg" width="64" height="64" alt="" />
 
 # Continuum
 
-**Keep going when quota returns.**
-
-Continuum saves long-running agent work before a usage limit interrupts it, then resumes the exact session when quota returns. When you choose a different agent, it hands over the work with a checkpoint that agent can verify.
+Continuum saves an agent’s progress before it hits a usage limit.<br />Resume in the same session when quota returns, or hand the task to another agent when you choose.
 
 [한국어](README.md) · [English](README.en.md)<br />
 [Workflow](#workflow) · [Resume a session](#resume-a-session) · [Hand off the task](#hand-off-the-task) · [Documentation](#documentation)
@@ -16,30 +14,38 @@ Continuum saves long-running agent work before a usage limit interrupts it, then
 <p align="center">
   <picture>
     <source media="(max-width: 640px)" srcset="assets/readme/task-trace-mobile.svg" />
-    <img src="assets/readme/task-trace.svg" width="100%" alt="An active session and a continued session connected by a verified checkpoint." />
+    <img src="assets/readme/task-trace.svg" width="100%" alt="An illustration showing one task moving from execution to checkpoint to resume." />
   </picture>
 </p>
 
 ## Workflow
 
-> Finish this refactor and run the tests. If you approach a usage limit, pause at a safe point and continue when quota returns.
+> Finish this refactor and make sure the tests pass. If you approach a usage limit, pause at a safe point and pick up where you left off.
 
-Continuum keeps the original request and acceptance criteria fixed. It **runs, checkpoints, waits, resumes, and verifies** the same task. Cancel the task, or leave an approval unresolved, and automatic execution stops.
+1. **Run.** Record the original task and its acceptance criteria.
+2. **Checkpoint.** As the limit approaches, wrap up the active step safely and save the changes, test results, and next action.
+3. **Resume.** When quota returns, pick up from the checkpoint and verify the result against the original acceptance criteria.
 
 ## Resume a session
 
-![A Codex session saves its state and resumes under the same session ID once quota returns.](assets/readme/session-replay.svg)
+There is no need to explain the task again. Where automatic resume is available, Continuum rechecks the task and quota before reopening the exact session that started the work.
 
-As Codex approaches a usage limit, Continuum saves progress at a safe boundary. When quota returns, it checks that the task is still eligible to continue and reopens the exact session. If automatic resume is unavailable, the checkpoint is ready for a manual restart.
+![An example of Codex session S-014 saving a checkpoint, waiting for quota recovery, and resuming the same session.](assets/readme/session-replay.svg)
+
+Where automatic resume is unavailable, use the checkpoint to continue manually. Automatic execution stops if you cancel the task or a new approval is required.
 
 ## Hand off the task
 
-![Codex hands off a checkpoint containing the goal and work state to a new Claude Code session.](assets/readme/task-transfer.svg)
+Moving a task from Codex to Claude Code opens **a new session with the same goal**. The receiving agent checks the changes and test results before picking up the remaining work.
 
-When you move a task from Codex to Claude Code, the new session receives the goal, workspace state, test evidence, and next action. It verifies the work before continuing. **You choose the destination and grant it fresh permission.** Continuum does not rotate accounts or switch models in response to a limit.
+![Codex hands a checkpoint containing the goal, changes, test results, and next action to a new Claude Code session.](assets/readme/task-transfer.svg)
+
+You choose the destination and grant its permissions. Hitting a limit never triggers an automatic model or account switch.
 
 ## Documentation
 
-[Compatibility](docs/design/compatibility.md) · [Task portability](docs/design/task-portability.md) · [Architecture](docs/design/architecture.md) · [Evaluation](docs/design/evaluation.md) · [All docs](docs/README.md)
+- [Roadmap](docs/roadmap.md) · [Compatibility](docs/design/compatibility.md): development status and validation by environment
+- [Architecture](docs/design/architecture.md) · [Task portability](docs/design/task-portability.md): how sessions and checkpoints carry work forward
+- [Evaluation](docs/design/evaluation.md) · [Documentation index](docs/README.md): evaluation plan and detailed docs
 
-<sub>Release-preview copy assumes the roadmap is complete. Illustrations depict the intended workflow, not recorded output or benchmarks. For current implementation and validation status, see the [roadmap](docs/roadmap.md) and [compatibility policy](docs/design/compatibility.md).</sub>
+<sub>This release preview illustrates the experience after the [roadmap](docs/roadmap.md) is complete. Diagrams and session logs are examples, not recorded runs.</sub>
