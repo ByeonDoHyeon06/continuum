@@ -51,6 +51,10 @@ D020 (experimental, not adopted): compare phase-conditioned joint completion dem
 
 D021 (proposed disposition): M2.6c multi-cycle replay fails the predeclared elapsed-time screen. Keep ETA research opt-in/offline and retain defaults; consider a simpler conservative fixed/native fallback and actual telemetry feasibility before further predictor tuning. No fallback adopted and no milestone or release gate waived. See [multi-cycle contract](design/multicycle-contract.md).
 
+## M2.7 owner-approved integration direction (2026-12-05)
+
+D022: keep experimental predictors isolated from execution decisions; prepare a configurable fixed-reserve baseline for offline integration and opt-in shadow diagnostics, then local scoped metadata and bounded real telemetry. Provisional 15% matches a synthetic comparator, not a calibrated production setting. No changes to earlier research defaults or live authority. No actual user-history collection or live host operations authorized by this code. See [shadow contract](design/shadow-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.
