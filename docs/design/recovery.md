@@ -6,21 +6,29 @@ Capture the exact task identity and generation, provider/session/workspace ident
 
 The controller captures deterministic facts externally. Use a bounded model-assisted handoff only when semantic state is missing and capacity permits. Treat summaries as supplementary evidence, never as authorization or replacement for the source request. Sensitive contents follow the security policy.
 
+## Portable checkpoint extension
+
+The same provider-neutral checkpoint contract serves both exact-session resume and explicitly approved cross-provider transfer. M1 defines its schema; M3 captures deterministic artifacts and evidence. Preserve native history locally for resume, but do not export it by default. Include verified artifact manifest and separate source binding/ownership epoch; see [task portability](task-portability.md). A checkpoint reference alone does not prove the destination can recover its contents.
+
 ## Safe stopping
 
 Prefer host-declared safe boundaries (after a tool result, before a new operation, after an atomic save). Do not terminate an active external side effect blindly. Drain if possible; if quota is unexpectedly exhausted, persist last known checkpoint and classify ambiguous operations. Inspect workspace/external receipts before resuming; do not automatically roll back, commit, force-push, or replay mutations. An interruption during a non-idempotent operation may require human review.
 
-## Durable resume protocol
+## Durable same-session resume protocol
 
 1. Atomically persist checkpoint, WAITING state and wake intent.
 2. Reconcile scheduler registration (outbox or equivalent). A failure to register must be visible and retryable without a model call.
-3. On wake, acquire a per-task lease/fencing token and re-read generation and terminal state.
+3. On wake, acquire a per-task lease/fencing token and re-read task generation, execution binding, ownership epoch and terminal state.
 4. Recheck quota, session identity, authorization, model settings, workspace state and active execution.
 5. Resume the exact session and task using a minimal continuation signal; never submit a fresh interpretation of the initial request.
 6. Confirm launch from a host receipt/event. If outcome is ambiguous, reconcile before retrying; never assume successful execution or retry a non-idempotent mutation.
 7. On confirmed completion/cancellation, invalidate wake intent and cancel registered wakes. Stale callbacks must no-op even if external cancellation fails.
 
 Use durable scheduler primitives available in the host (OS jobs, supported native automation, or a managed process). Document power/sleep/network requirements and whether wake can occur without a running machine. Do not imply local automation can execute while its required host is off. The system must reconcile after restart; exact timing is not guaranteed.
+
+## Explicit transfer protocol (planned M5)
+
+Transfer is a separate operation, not a resume fallback. Quiesce and reconcile source, fence old binding/wake, obtain fresh destination authorization, create a new session, validate the approved portable checkpoint and workspace, and continue the same request. If source or destination execution is ambiguous, block and reconcile rather than retry or roll back automatically. See [task portability](task-portability.md).
 
 ## Stop rules
 
