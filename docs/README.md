@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; feasibility in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -9,8 +9,10 @@ Status: **approved design baseline; feasibility in progress** (2026-12-05). Thes
 | [roadmap.md](roadmap.md) | Milestone order, dependencies, status and release gates |
 | [design/product.md](design/product.md) | Problem, user experience, scope, principles and success definition |
 | [design/architecture.md](design/architecture.md) | Components, lifecycle, data contracts and invariants |
+| [design/lifecycle-contract.md](design/lifecycle-contract.md) | Implemented M1 in-memory lifecycle contract and boundaries |
 | [design/usage-policy.md](design/usage-policy.md) | Quota semantics, predictive reserve, checkpoint triggers and fallback |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
+| [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |

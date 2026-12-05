@@ -10,6 +10,10 @@ A: unchanged agent, manual continuation on quota stop. B: best supported native/
 
 Workloads: short tasks with no quota interruption (measure overhead), long code changes with objective tests, code with dirty workspace or pending external actions, research/writing with rubric, shared/multiple quota windows, crash/restart/cancellation scenarios. Include cases where proactive interruption is worse, unnecessary or impossible.
 
+## Separate transfer evaluation (M6)
+
+Do not pool cross-provider transfer with same-model resume metrics. Match source/target provider versions, target model/reasoning, permissions, original criteria, workspace and workload between explicit manual handoff and Continuum transfer; compare target performance with a fresh target-only baseline where informative. Measure transfer fidelity, verified task completion, rework, checkpoint/import cost, time to completion, disclosure/authority violations and duplicate side effects. Report provider differences rather than claiming unchanged model performance. Include uncommitted changes, ambiguous operations, rejected approvals, stale source wakes, corrupted or missing artifacts and source/destination crash. Pre-register non-inferiority margin and practical benefit; no critical safety violation or skipped criteria. Report separate results per direction; no stable transfer claim without passing evidence.
+
 ## Metrics
 
 | Metric | Definition / proposed target |
@@ -29,6 +33,6 @@ Initial targets are proposals, not achieved results. Define sample size, power a
 
 ## Gate
 
-Require no critical scope/security violations, no changed model/reasoning/verification policy, and quality non-inferiority. Demonstrate a practically meaningful advantage over B on at least one prespecified primary continuity metric (safe handoff rate, recovery/rework or successful completion), without unacceptable quota waste or latency regression. If reactive native mode wins, support native mode and reassess proactive product value. Do not claim universal support or release stable proactive functionality on insufficient evidence.
+Require no critical scope/security violations, no unauthorized changed model/reasoning/verification policy (same-session must remain identical; transfer uses explicitly selected settings and separate evidence), and quality non-inferiority. Demonstrate a practically meaningful advantage over B on at least one prespecified primary continuity metric (safe handoff rate, recovery/rework or successful completion), without unacceptable quota waste or latency regression. If reactive native mode wins, support native mode and reassess proactive product value. Do not claim universal support or release stable proactive functionality on insufficient evidence.
 
 Persist experiment manifests, versioned fixtures, raw sanitized traces, scripts, rubric and results in evidence/ when experiments exist. Document exact execution environment, costs, exclusions, failed trials and reproducibility limits. Keep docs/ for planning and conclusions, not raw results.

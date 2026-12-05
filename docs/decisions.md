@@ -16,13 +16,24 @@ Status: D001–D009 baseline approved by the owner on 2026-12-05; open implement
 
 ## Provisional decisions from E-M0-03
 
-See [M0 disposition](research/m0-disposition.md). Pending acceptance of this change:
+See [M0 disposition](research/m0-disposition.md). Accepted for offline implementation via PR #3; subject to measured product performance:
 
 | ID | Decision | Rationale |
 | --- | --- | --- |
 | D010 | Python >=3.11 resident Core; SQLite transactional local state | Local transaction checks pass; avoid high measured Python subprocess startup overhead with persistent process; revisit after profiling |
 | D011 | Controller-owned reference adapter; fake scheduler first | Codex app-server candidate, no assumption of arbitrary UI session access; native scheduling deferred to M4 |
 | D012 | Offline development separated from live provider gate | No installed CLI; live E-M0-02 required before actual operation and M4 exit; no provider support claim |
+
+## Accepted portability decisions (2026-12-05)
+
+See [task portability](design/task-portability.md). These extend the approved baseline without weakening its safety constraints; approved for continued offline implementation; live execution remains gated.
+
+| ID | Decision | Rationale |
+| --- | --- | --- |
+| D013 | Distinguish same-session resume from explicit cross-provider transfer | Preserve native history and unchanged execution configuration for automatic resume; new provider requires fresh authorization |
+| D014 | Separate immutable request/scope from execution binding and ownership epoch before persistence | Same task may transfer without changing its objective; fence old owners, wakes, events and receipts |
+| D015 | Common portable checkpoint and verified artifact manifest | Transfer task evidence, not incompatible native session histories; revalidate workspace and tests |
+| D016 | Same-host Codex → Claude Code after verified Codex → Codex; Gemini follows | Avoid premature remote coordination and unsupported hosted-control claims; direction-specific evidence |
 
 ## Open decisions for M1 onward
 
@@ -32,4 +43,5 @@ See [M0 disposition](research/m0-disposition.md). Pending acceptance of this cha
 - Threshold calibration, observation cost, semantic handoff budget and handling unknown completion signals.
 - Scheduler backends, offline/host-sleep behavior, persistence and coordination with native auto-continue.
 - License and distribution channels; no license chosen by this baseline.
-- Supported operating systems and initial adapter sequencing based on evidence, not hardcoded platform assumptions.
+- Supported operating systems and further adapter sequencing based on evidence; initial transfer direction proposed in D016.
+- Destination session creation/receipt semantics, authenticated approval ingress, provider disclosure policy, durable transfer-intent uniqueness, portability schema bounds and trusted cross-host fencing (future).
