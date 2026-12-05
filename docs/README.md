@@ -11,6 +11,7 @@ Status: **approved design baseline; M1 offline implementation in progress** (202
 | [design/architecture.md](design/architecture.md) | Components, lifecycle, data contracts and invariants |
 | [design/lifecycle-contract.md](design/lifecycle-contract.md) | Implemented M1 lifecycle contract and boundaries |
 | [design/storage-contract.md](design/storage-contract.md) | M1.3 strict serialization, transactional local state and recovery boundaries |
+| [design/skill-contract.md](design/skill-contract.md) | M1.4 opt-in skill protocol, fake-provider simulation and manual fallback |
 | [design/usage-policy.md](design/usage-policy.md) | Quota semantics, predictive reserve, checkpoint triggers and fallback |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
