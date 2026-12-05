@@ -6,7 +6,7 @@ Proactive reserve and deliberate handoff improve reliability or reduce rework co
 
 ## Matched experiment
 
-A: unchanged agent, manual continuation on quota stop. B: best supported native/reactive auto-resume (or a documented equivalent). C: Continuum proactive reserve. Keep provider/version, model, reasoning, permissions, task snapshot, tests and workload constant; randomize run order. Use deterministic quota trace simulation for reproducible fault coverage, then authorized real-quota validation; label simulated vs real and do not extrapolate blindly.
+A: unchanged agent, manual continuation on quota stop. B: best supported native/reactive auto-resume (or a documented equivalent). C: Continuum proactive reserve. Keep provider/version, model, reasoning, permissions, task snapshot, tests and workload constant; randomize run order. Use deterministic quota trace simulation for reproducible fault coverage, then authorized real-quota validation; label simulated vs real and do not extrapolate blindly. M2.4 [first-interruption comparison](replay-contract.md) is an offline baseline, not the complete M6 matched evaluation; it records negative results versus fixed thresholds and does not measure task quality or real restart success.
 
 Workloads: short tasks with no quota interruption (measure overhead), long code changes with objective tests, code with dirty workspace or pending external actions, research/writing with rubric, shared/multiple quota windows, crash/restart/cancellation scenarios. Include cases where proactive interruption is worse, unnecessary or impossible.
 
