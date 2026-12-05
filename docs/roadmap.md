@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current phase:** M0 — disposition proposed; M1 offline Core authorized after acceptance.  
-**Implementation status:** M0 local feasibility and read-only probe; product runtime not started.  
+**Current phase:** M1 — request-scoped lifecycle (offline only).  
+**Implementation status:** M1.1–M1.2 in-memory lifecycle contracts and reducer implemented and locally tested; durable store, skill and fake adapter pending.  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -16,8 +16,8 @@
 
 | ID | Target | Depends on | Status | Exit summary |
 | --- | --- | --- | --- | --- |
-| M0 | Design & feasibility | — | Offline exit proposed; live gate deferred | Baseline reviewed; evidence-backed integration decisions and experiment authorization |
-| M1 | Request-scoped lifecycle | Accepted M0 offline disposition | Next (offline only) | Task state machine, identity, cancellation and skill contract verified |
+| M0 | Design & feasibility | — | Offline disposition accepted; live gate deferred | Baseline reviewed; evidence-backed integration decisions and experiment authorization |
+| M1 | Request-scoped lifecycle | Accepted M0 offline disposition | In progress (offline only) | Task state machine, identity, cancellation and skill contract verified |
 | M2 | Quota & predictive reserve | M1 | Planned | Non-inference monitoring, uncertainty-aware decisions and trace replay |
 | M3 | Safe pause & checkpoint | M1, M2 | Planned | Coherent handoff, safe boundaries and failure recovery tests |
 | M4 | Reliable automatic resume | M3 | Planned | Persistent scheduling, quota recheck, task identity and duplicate prevention |
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-Review and accept the [M0 disposition](research/m0-disposition.md), then implement M1 using a fake provider. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3. M1.1–M1.2 typed in-memory contracts and lifecycle reducer are locally tested; next M1.3 durable store, strict wire decoding and revision CAS. M1.4–M1.5 remain pending. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. No real provider is supported yet. Offline experiments are not a verified runtime release.
