@@ -1,53 +1,45 @@
 <div align="center">
 
+<img src="assets/readme/continuum-mark.svg" width="72" height="72" alt="" />
+
 # Continuum
 
-**Preserve the task. Respect the limit. Protect the quality.**
+**Keep going when quota returns.**
 
-A provider-neutral agent skill and runtime designed to pause long tasks safely,<br />
-resume the same session, and hand work to another agent when you choose.
+Continuum saves long-running agent work before a usage limit interrupts it, then resumes the exact session when quota returns. When you choose a different agent, it hands over the work with a checkpoint that agent can verify.
 
 [English](README.md) · [한국어](README.ko.md)<br />
-[How it works](#how-it-works) · [Two ways to continue](#two-ways-to-continue) · [Project status](#project-status) · [Documentation](#documentation)
+[Workflow](#workflow) · [Resume a session](#resume-a-session) · [Hand off the task](#hand-off-the-task) · [Documentation](#documentation)
 
 </div>
 
-![Concept diagram: a running task saves a checkpoint before a usage limit and resumes in the next usage window.](assets/readme/task-trace.svg)
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="assets/readme/task-trace-mobile.svg" />
+    <img src="assets/readme/task-trace.svg" width="100%" alt="An active session and a continued session connected by a verified checkpoint." />
+  </picture>
+</p>
 
-> [!NOTE]
-> **In development.** This README shows the target experience. The current implementation is an offline core; real provider integrations, automatic resume, and live handoff are not yet verified. See the [roadmap](docs/roadmap.md) for current progress.
+## Workflow
 
-## How it works
+> Finish this refactor and run the tests. If you approach a usage limit, pause at a safe point and continue when quota returns.
 
-Say you ask an agent to implement the next approved roadmap step and verify it. Continuum records which step you meant and what “done” requires. Even if the roadmap moves while the task is paused, the agent resumes that original step.
+Continuum keeps the original request and acceptance criteria fixed. It **runs, checkpoints, waits, resumes, and verifies** the same task. Cancel the task, or leave an approval unresolved, and automatic execution stops.
 
-1. **Run.** Let the agent work normally. Monitor usage without extra model calls for routine polling.
-2. **Checkpoint.** When a supported adapter detects that the task is approaching a limit, reserve enough capacity to reach a safe stopping point. Save the workspace reference, completed work, test evidence, and next action.
-3. **Wait and resume.** Recheck quota and task state before reopening the exact session. If the host cannot resume it automatically, keep a checkpoint for manual recovery.
-4. **Verify and stop.** Check the original acceptance criteria and clear pending resumes when the task completes or is canceled. Stop for approval when needed.
+## Resume a session
 
-## Two ways to continue
+![A Codex session saves its state and resumes under the same session ID once quota returns.](assets/readme/session-replay.svg)
 
-| | Resume a session | Hand off a task |
-| --- | --- | --- |
-| **Example** | Codex → same Codex session | Codex → new Claude Code session |
-| **What carries forward** | Exact session and its execution settings | Original goal, acceptance criteria, verified workspace reference, changes, test evidence, and next action |
-| **When** | After quota returns, if the environment supports automatic resume | Only when you choose the destination and grant it fresh task-specific permission |
+As Codex approaches a usage limit, Continuum saves progress at a safe boundary. When quota returns, it checks that the task is still eligible to continue and reopens the exact session. If automatic resume is unavailable, the checkpoint is ready for a manual restart.
 
-Continuum does not rotate accounts, switch models behind your back, or reuse one agent’s permissions in another. A checkpoint helps the next session recover the work. It does not copy the source model’s conversation or internal state.
+## Hand off the task
 
-## Project status
+![Codex hands off a checkpoint containing the goal and work state to a new Claude Code session.](assets/readme/task-transfer.svg)
 
-Codex CLI / App Server, Claude Code, and Gemini CLI are initial targets, not a compatibility guarantee. The first planned live checks are exact Codex session resume, then explicit same-host Codex → Claude Code handoff. Gemini CLI follows. Cross-host and hosted interfaces are outside the initial scope. See the [compatibility policy](docs/design/compatibility.md) for the evidence needed to support each capability.
-
-The release bar is practical: compare against native resume, measure duplicate work and recovery cost, and show that the finished work still passes the same checks. See the [evaluation criteria](docs/design/evaluation.md).
+When you move a task from Codex to Claude Code, the new session receives the goal, workspace state, test evidence, and next action. It verifies the work before continuing. **You choose the destination and grant it fresh permission.** Continuum does not rotate accounts or switch models in response to a limit.
 
 ## Documentation
 
-| Start here | What it covers |
-| --- | --- |
-| [Roadmap](docs/roadmap.md) | Milestones, current progress, and release gates |
-| [Product](docs/design/product.md) | Task scope, behavior, and guarantees |
-| [Architecture](docs/design/architecture.md) | Core lifecycle, provider adapters, and saved state |
-| [Task portability](docs/design/task-portability.md) | Checkpoint format, ownership, and explicit transfer |
-| [Documentation index](docs/README.md) | Detailed milestone plans and research |
+[Compatibility](docs/design/compatibility.md) · [Task portability](docs/design/task-portability.md) · [Architecture](docs/design/architecture.md) · [Evaluation](docs/design/evaluation.md) · [All docs](docs/README.md)
+
+<sub>Release-preview copy assumes the roadmap is complete. Illustrations depict the intended workflow, not recorded output or benchmarks. For current implementation and validation status, see the [roadmap](docs/roadmap.md) and [compatibility policy](docs/design/compatibility.md).</sub>
