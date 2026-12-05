@@ -24,9 +24,9 @@ See [M0 disposition](research/m0-disposition.md). Accepted for offline implement
 | D011 | Controller-owned reference adapter; fake scheduler first | Codex app-server candidate, no assumption of arbitrary UI session access; native scheduling deferred to M4 |
 | D012 | Offline development separated from live provider gate | No installed CLI; live E-M0-02 required before actual operation and M4 exit; no provider support claim |
 
-## Proposed portability decisions (2026-12-05)
+## Accepted portability decisions (2026-12-05)
 
-See [task portability](design/task-portability.md). These extend the approved baseline without weakening its safety constraints; implementation pending review.
+See [task portability](design/task-portability.md). These extend the approved baseline without weakening its safety constraints; approved for continued offline implementation; live execution remains gated.
 
 | ID | Decision | Rationale |
 | --- | --- | --- |
@@ -44,4 +44,4 @@ See [task portability](design/task-portability.md). These extend the approved ba
 - Scheduler backends, offline/host-sleep behavior, persistence and coordination with native auto-continue.
 - License and distribution channels; no license chosen by this baseline.
 - Supported operating systems and further adapter sequencing based on evidence; initial transfer direction proposed in D016.
-- Destination session creation/receipt semantics, provider disclosure policy, portability schema bounds and trusted cross-host fencing (future).
+- Destination session creation/receipt semantics, authenticated approval ingress, provider disclosure policy, durable transfer-intent uniqueness, portability schema bounds and trusted cross-host fencing (future).
