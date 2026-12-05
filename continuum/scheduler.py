@@ -91,6 +91,7 @@ class PullScheduler:
             return None,Exclusion(*_key(task),reason)
         if now<task.updated_at: return exclude('clock-regressed')
         if now>=task.contract.expires_at: return exclude('authorization-expired')
+        if self.store._host_hold(task): return exclude('host-unavailable')
         if task.attempt>=task.contract.max_attempts: return exclude('attempt-budget-exhausted')
         if not task.binding.provider.startswith('fake:') or not task.binding.provider[5:].strip():
             return exclude('non-synthetic-provider')

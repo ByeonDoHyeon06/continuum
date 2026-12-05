@@ -9,3 +9,7 @@ A complete ALLOW with no failure is the only route to the existing one-shot leas
 On defer, atomically retire the wake/lease, write a new wake and preserve the policy/attempt count; a new checkpoint starts a new episode. A pending probe cannot be stolen by a new worker: explicit expire at or after its exclusive deadline resolves it as a timeout without a response. Old probe/lease/wake callbacks are rejected; cancellation removes the check state. While managed, ordinary lease claim/issue, legacy recovery and direct deferral cannot bypass quota coordination. Legacy mock paths without a managed episode stay available for regression tests. After issue, ambiguous launch cannot retry: M4.2 resolution still requires exact command-bound evidence, and real definitive no-launch handling remains future work.
 
 No timer, resident process, live telemetry or provider call; caller drives begin/resolve/expire. Same database only; no global quota-reader coordination across tasks/accounts or physical-host safety guarantee. Retry budget is per checkpoint, not a permanent account-wide rate limit. All time/host/quota evidence is synthetic, and 15% is provisional. Original M2/M3/E-M0-02/M4 live and release gates remain open.
+
+## M4.4 host lifecycle
+
+An explicit offline/sleep/restart event can retire a pending probe and lease while preserving the consumed attempt and policy; the new wake is held until fresh host revalidation. The hold prevents new claims and direct deferral/recovery. See [host lifecycle](host-lifecycle-contract.md).

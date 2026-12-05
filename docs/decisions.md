@@ -75,6 +75,8 @@ D030 (M4.2): use transactional SQLite v2 pre-dispatch leases and a one-shot issu
 
 D031 (M4.3): persist a scoped fixed quota policy and claimed probe/attempt in SQLite v3 before observation. Use shared M2 bounded backoff and conservative limiting reset hints; atomically defer or issue once only after a fresh mocked ALLOW. No legacy bypass while managed, no real provider read or post-dispatch retry. Live verification remains mandatory. See [quota recheck](design/quota-recheck-contract.md).
 
+D032 (M4.4): use explicit task-fenced synthetic host events and a durable journal-head hold rather than installing OS listeners or introducing a second scheduler store. Invalidate interrupted probes while preserving their budget; require fresh authority, idle session and workspace revalidation on return. Block native intervention or ambiguous issued outcomes; cancellation and exact completion are terminal. See [host lifecycle](design/host-lifecycle-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

@@ -9,3 +9,7 @@ Scan a bounded consistent read transaction (at most 4,096 tasks, all task rows c
 Callback validation re-reads the current durable snapshot and checks the exact ticket and injected time, including expiry. A stale, canceled, superseded, early or missing callback returns no candidate; corruption fails closed. A candidate is read-only and immediately staleable. Multiple consumers may observe the same candidate; never treat it as an exclusive claim, quota permission or host launch receipt. M4.2 must introduce durable leases/launch fencing and revalidate atomically before a real invocation; M4.3 supplies verified quota/retry and M4.4 handles host lifecycle. Existing M3.4 reconcile and legacy fixtures remain unchanged.
 
 The selected pull backend has no thread, polling loop, OS service, timer, process launch, provider read or model inference. A future resident worker must be running to act; a powered-off host cannot run this local implementation. No unattended operation or timing SLA is claimed. Real M2/M3/E-M0-02 and M4 live gates remain open.
+
+## M4.4 host holds
+
+The pull scheduler excludes WAITING tasks whose current journal records a host hold. Online reconciliation replaces the held wake with a fresh revision and never issues a launch; see [host lifecycle](host-lifecycle-contract.md). No OS power/network event listener is implemented.

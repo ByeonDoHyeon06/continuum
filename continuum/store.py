@@ -206,6 +206,17 @@ class OfflineTaskStore:
             raise ContractError('corrupt pending transfer')
         return task
 
+    def _host_hold(self, task):
+        if task.state != State.WAITING:
+            return False
+        row=self._row('SELECT payload,payload_digest FROM journal WHERE task_id=? AND generation=? AND revision=?',(*_key(task),task.revision))
+        if row is None or _hash(row['payload'])!=row['payload_digest']:
+            raise ContractError('corrupt host hold journal')
+        held=json.loads(row['payload']).get('host_hold',False)
+        if type(held) is not bool:
+            raise ContractError('invalid host hold')
+        return held
+
     def get(self, task_id, generation):
         with self._transaction(False):
             return self._load((task_id, generation))
@@ -267,6 +278,8 @@ class OfflineTaskStore:
             if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
                 if self._checkpoint(task).artifact_manifest_ref.startswith('capture:v1:'):
                     raise ContractError('captured checkpoint requires reconciliation')
+            if event.action == Action.DEFER and self._host_hold(task):
+                raise ContractError('host hold requires lifecycle reconciliation')
             if event.action == Action.DEFER and self._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',_key(task)) is not None:
                 raise ContractError('managed quota check requires coordinated deferral')
             new = reduce(task,event)
@@ -335,6 +348,8 @@ class OfflineTaskStore:
                 encode(observation)
             if self._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',_key(task)) is not None:
                 raise ContractError('managed quota check requires coordinated recovery')
+            if self._host_hold(task):
+                raise ContractError('host hold requires lifecycle reconciliation')
             # Reject non-synthetic lineage, including pending transfers with no binding.
             bindings=self.db.execute('SELECT payload FROM bindings WHERE task_id=? AND generation=?',_key(task)).fetchall()
             if not bindings or any(not decode(ExecutionBinding,row['payload']).provider.startswith('fake:') for row in bindings):

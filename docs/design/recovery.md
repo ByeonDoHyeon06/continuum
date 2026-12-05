@@ -57,3 +57,7 @@ The [pull scheduler](scheduler-contract.md) uses existing transactional SQLite w
 ## M4.3 durable quota recheck
 
 [Quota coordinator](quota-recheck-contract.md) persists exact policy, probe and attempt before accepting a mocked response. A complete fresh fixed-policy ALLOW is composed with one-shot lease issuance; other outcomes atomically defer or block with bounded retry and original authorization deadline. No live provider read or actual scheduler.
+
+## M4.4 synthetic host lifecycle
+
+[Host lifecycle](host-lifecycle-contract.md) persists task-fenced holds in the journal, excludes unavailable hosts from the pull projection, invalidates interrupted probes without resetting their budget and requires fresh host/workspace/authority revalidation before returning to ordinary quota checking. Explicit intervention, revocation or ambiguous issued launch blocks; cancellation and exact completion criteria retire wake state. No OS listener or unattended host operation.

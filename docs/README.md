@@ -34,6 +34,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/scheduler-contract.md](design/scheduler-contract.md) | M4.1 durable pull scheduler and disposable projection |
 | [design/lease-contract.md](design/lease-contract.md) | M4.2 exclusive pre-dispatch lease, one-shot native candidate and receipt fence |
 | [design/quota-recheck-contract.md](design/quota-recheck-contract.md) | M4.3 durable synthetic probe, policy, retry and deferral |
+| [design/host-lifecycle-contract.md](design/host-lifecycle-contract.md) | M4.4 durable host hold, revalidation and user intervention |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
