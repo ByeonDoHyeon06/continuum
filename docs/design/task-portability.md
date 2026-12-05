@@ -59,3 +59,11 @@ First real path is Codex → Codex (M4); then a separately verified Claude Code 
 M1: in-memory identity, epoch, cancellation and old-owner tests passed; strict wire schema and persistence are locally tested in M1.3; fake-host stale-wake and actual ownership tests remain gates; no live launch. M3: checkpoint reproducibility, dirty state, omission, secret redaction and tamper tests. M4: exact-session resume and source-stop evidence remain mandatory. M5: real same-host transfer with source quiescence, fresh destination authorization, equivalent task criteria, verified artifact state, no parallel writers, no duplicate side effects, terminal and stale-wake rejection, cancellation/crash/ambiguous-launch recovery, permission and disclosure rejection. M6: separate matched transfer evaluation with fixed source/target models and same target provider baseline, not mixed with same-model resume results. No general support or stable transfer claim without evidence.
 
 See [architecture](architecture.md), [recovery](recovery.md), [security](security.md), [compatibility](compatibility.md), and [evaluation](evaluation.md).
+
+## M3.2 shared-workspace implementation
+
+[Capture contract](capture-contract.md) implements explicit offline capture of actual allowlisted changed Git index/worktree hashes and synthetic source evidence, reusing PortableCheckpoint v1. This is a shared-workspace verification path, not a portable byte bundle or a real transfer. Mandatory revalidation and restoration/ownership integration remain gated.
+
+## M3.3 bounded handoff preview
+
+[Handoff contract](handoff-contract.md) implements pure synthetic native routing and transfer packet preview with exact source and original request/scope, optional explicitly necessary notes and reviewed digest checks. No actual transfer, authenticated approval, artifact reconstruction or execution authority. M3.4/M4/M5 remain separate gates.

@@ -1,0 +1,30 @@
+name: Offline Python verification
+on:
+  pull_request:
+    paths:
+      - 'continuum/**'
+      - 'tests/**'
+      - '.github/workflows/offline-verification.yml'
+  push:
+    branches:
+      - 'feat/m3-cooperative-drain'
+    paths:
+      - 'continuum/**'
+      - 'tests/**'
+      - '.github/workflows/offline-verification.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Runtime versions
+        run: |
+          python3 --version
+          git --version
+      - name: Offline regression and fault injection
+        run: python3 -m unittest discover -s tests -v

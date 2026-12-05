@@ -57,6 +57,18 @@ D022: keep experimental predictors isolated from execution decisions; prepare a 
 
 D023 (owner-directed offline scope review; effective after PR #17 merge): M2.7d closes offline integration review, not the original live M2 exit. Proceed with M3.1 and later reviewed M3/M4 synthetic work in order under D012. Explicit fixed baseline selection for recheck; adaptive research/default APIs and shadow separation retained. Live telemetry, policy adoption, authenticated host authority and release gates remain open. See [offline disposition](design/m2-offline-disposition.md).
 
+## M3.1 synthetic drain contract (2026-12-05)
+
+D024: require a complete operation inventory, settled outcomes and explicit quiescence for the new offline checkpoint path; fence the episode by exact task revision/attempt/owner and enforce an exclusive deadline. Forced, unknown or post-drain activity blocks instead of blindly replaying. In-memory synthetic evidence only; durable capture and live authentication remain separate. See [drain contract](design/drain-contract.md).
+
+D025: reuse PortableCheckpoint v1 and SQLite journal transaction for scoped durable capture; reserve capture:v1 references binding source revision and evidence digest. Verify actual allowlisted changed index/worktree hashes in a trusted shared workspace; do not copy arbitrary bytes or assert host quiescence. Legacy mock paths remain distinguishable; mandatory resume verification and independent artifact restoration are future work. See [capture contract](design/capture-contract.md).
+
+D026: use a fixed minimal native continuation signal; create a separate bounded local transfer preview only for an explicit distinct destination. Preserve exact original text digests and criteria; optional notes are untrusted and require approved disclosure. Require exact reviewed packet digest, with no inference or live execution authorization. See [handoff contract](design/handoff-contract.md).
+
+D027: reconcile durable synthetic captured checkpoints transactionally against exact current host/source evidence and an explicitly authorized workspace inspection. Persist wake consumption or blocking with the observation and reason; ambiguous launch never automatically retries. For evidence-bearing checkpoints reject direct wake, launch, quota-denial retry and transfer paths pending reconciled integration. Legacy mock fixtures remain distinguishable. See [reconciliation contract](design/reconciliation-contract.md).
+
+D028 (offline test protocol): use dedicated disposable test subprocess SIGKILL at exact journal/commit boundaries, real SQLite reopen and shared Git fixture verification, and competing wake consumers. Two GitHub-hosted Linux runs verified 231/231 tests each; M3 offline evidence is complete pending PR #18 review and merge. M4.1 synthetic work may then proceed under D023. Preserve live adapter and release gates. See [fault-injection protocol](design/fault-injection-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

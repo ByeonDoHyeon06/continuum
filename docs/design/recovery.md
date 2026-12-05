@@ -14,6 +14,8 @@ The same provider-neutral checkpoint contract serves both exact-session resume a
 
 Prefer host-declared safe boundaries (after a tool result, before a new operation, after an atomic save). Do not terminate an active external side effect blindly. Drain if possible; if quota is unexpectedly exhausted, persist last known checkpoint and classify ambiguous operations. Inspect workspace/external receipts before resuming; do not automatically roll back, commit, force-push, or replay mutations. An interruption during a non-idempotent operation may require human review.
 
+M3.1 [cooperative drain](drain-contract.md) implements a synthetic fenced event episode with explicit quiescence, settlement and deadline checks. Forced or uncertain interruption blocks without a new wake. M3.2 adds [durable shared-workspace capture](capture-contract.md) for explicitly allowed disposable Git artifacts and synthetic receipts; actual host quiescence, mandatory revalidation on resume, recovery and independent artifact restoration remain gated.
+
 ## Durable same-session resume protocol
 
 1. Atomically persist checkpoint, WAITING state and wake intent.
@@ -35,3 +37,11 @@ Transfer is a separate operation, not a resume fallback. Quiesce and reconcile s
 Required user approval, changed scope, unsafe or missing workspace, authentication loss, missing resume identity, repeated failures with bounded retry budget, or unverifiable permissions → BLOCKED. Quota unavailability → WAITING, within user-approved time/retry limits. Explicit cancellation → CANCELED regardless of scheduled jobs. No unlimited recurring job by default.
 
 Fault injection: crash before/after checkpoint and registration, duplicate and out-of-order wakes, process crash after launch, stale generation, user cancel during wake, clock jump, host sleep/restart, dirty workspace, missing session, ambiguous external action, native auto-resume race, multiple quota windows and terminal-state replay.
+
+## M3.3 extension
+
+[Bounded handoff](handoff-contract.md) adds a pure exact-session continuation candidate and separate explicit local transfer preview from the durable capture. Notes are optional and untrusted, original text digest and criteria preserved. No model call or prompt submission. Reconciliation, revalidation and real host authorization remain gated.
+
+## M3.4 restart reconciliation
+
+[Restart reconciliation](reconciliation-contract.md) adds an explicit transactional recovery path for durable synthetic captures. Recheck exact host/source evidence and workspace; do not reissue ambiguous launches or replay mutations. Captured-checkpoint direct wake/launch/denial and transfer paths are blocked pending their reconciled integration. No actual process or scheduler control; legacy fixtures remain separate.

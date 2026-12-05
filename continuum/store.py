@@ -119,7 +119,33 @@ class OfflineTaskStore:
         cp = decode(PortableCheckpoint, row['payload'])
         if fingerprint(cp) != task.checkpoint_digest or cp.checkpoint_id != task.checkpoint_ref or (cp.task_id,cp.generation,cp.request_digest,cp.scope_digest) != (*_key(task),task.contract.request_digest,task.contract.scope_digest):
             raise ContractError('corrupt checkpoint')
+        if cp.artifact_manifest_ref.startswith('capture:v1:'):
+            self._capture(task,cp)
         return cp
+
+    def _capture(self,task,cp):
+        from .capture import CaptureEvidence, PREFIX
+        try:
+            revision,digest=cp.artifact_manifest_ref[len(PREFIX):].split(':')
+            revision=int(revision)
+            if not 1<=revision<=task.revision: raise ValueError()
+            row=self._row('SELECT * FROM journal WHERE task_id=? AND generation=? AND revision=?',(*_key(task),revision))
+            prior=self._row('SELECT * FROM journal WHERE task_id=? AND generation=? AND revision=?',(*_key(task),revision-1))
+            if row is None or prior is None or row['kind']!='event' or _hash(row['payload'])!=row['payload_digest'] or _hash(prior['payload'])!=prior['payload_digest']:
+                raise ContractError('missing capture journal')
+            payload=json.loads(row['payload']); evidence=decode(CaptureEvidence,canonical(payload['capture']))
+            if fingerprint(evidence)!=digest or evidence.source.revision+1!=revision or _hash(encode(evidence.source))!=prior['state_digest'] or evidence.checkpoint()!=cp:
+                raise ContractError('capture evidence mismatch')
+            return evidence
+        except (ValueError,TypeError,KeyError,AttributeError) as e:
+            raise ContractError('corrupt capture evidence') from e
+
+    def capture_evidence(self,task_id,generation):
+        with self._transaction(False):
+            task=self._load((task_id,generation)); cp=self._checkpoint(task)
+            if not cp.artifact_manifest_ref.startswith('capture:v1:'):
+                raise ContractError('checkpoint has no capture evidence')
+            return self._capture(task,cp)
 
     def _intent(self, task):
         row = self._row('SELECT * FROM transfers WHERE id=?', (task.last_transfer_ref,))
@@ -217,29 +243,41 @@ class OfflineTaskStore:
         self._journal(new,kind,payload,_hash(raw))
         return self._load(_key(new))
 
-    def apply(self, event: Event, *, checkpoint: PortableCheckpoint | None = None, due_at: int | None = None):
+    def apply(self, event: Event, *, checkpoint: PortableCheckpoint | None = None, due_at: int | None = None, capture=None):
         encode(event)
         with self._transaction():
             task = self._load((event.task_id,event.generation))
+            if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
+                if self._checkpoint(task).artifact_manifest_ref.startswith('capture:v1:'):
+                    raise ContractError('captured checkpoint requires reconciliation')
             new = reduce(task,event)
             if event.action == Action.CHECKPOINT:
                 c,b = task.contract,task.binding
                 if checkpoint is None or (checkpoint.task_id,checkpoint.generation,checkpoint.request_digest,checkpoint.scope_digest,checkpoint.source_binding_id,checkpoint.source_epoch,checkpoint.checkpoint_id) != (*_key(task),c.request_digest,c.scope_digest,b.binding_id,b.ownership_epoch,new.checkpoint_ref) or fingerprint(checkpoint) != new.checkpoint_digest or not task.updated_at <= checkpoint.created_at <= event.at or set(x.criterion for x in checkpoint.criteria) != set(c.criteria) or not set(checkpoint.data_classes) <= set(b.data_classes):
                     raise ContractError('checkpoint does not match task and owner')
+                from .capture import CaptureEvidence, PREFIX
+                if checkpoint.artifact_manifest_ref.startswith(PREFIX) or capture is not None:
+                    if type(capture) is not CaptureEvidence or capture.source!=task or capture.captured_at!=event.at or capture.checkpoint()!=checkpoint:
+                        raise ContractError('capture evidence does not match checkpoint')
+                    encode(capture)
                 self.db.execute('INSERT INTO checkpoints VALUES(?,?,?,?,?)', (checkpoint.checkpoint_id,*_key(task),fingerprint(checkpoint),encode(checkpoint)))
-            elif checkpoint is not None:
+            elif checkpoint is not None or capture is not None:
                 raise ContractError('unexpected checkpoint')
             if event.action == Action.WAKE:
                 wake = self._row('SELECT due_at FROM wakes WHERE id=? AND retired_revision IS NULL', (event.wake_ref,))
                 if wake is None or event.at < wake['due_at']:
                     raise ContractError('wake not due')
-            return self._commit(task,new,'event',canonical({'event':asdict(event),'due_at':due_at}),due_at)
+            payload={'event':asdict(event),'due_at':due_at}
+            if capture is not None: payload['capture']=asdict(capture)
+            return self._commit(task,new,'event',canonical(payload),due_at)
 
     def prepare(self, intent: TransferIntent, at: int, *, source_quiescence_ref: str, native_stop_ref: str, workspace_verified_ref: str):
         raw = encode(intent)
         with self._transaction():
             task = self._load((intent.task_id,intent.generation))
             cp = self._checkpoint(task)
+            if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                raise ContractError('captured transfer requires future verified integration')
             receipts = dict(source_quiescence_ref=source_quiescence_ref,native_stop_ref=native_stop_ref,workspace_verified_ref=workspace_verified_ref)
             new = prepare_transfer(task,intent,cp,at,**receipts)
             self.db.execute('INSERT INTO grants VALUES(?,?,?,?)', (intent.approval_ref,*_key(task),'transfer'))
@@ -254,10 +292,55 @@ class OfflineTaskStore:
                 raise ContractError('stale or missing transfer')
             intent = self._intent(task)
             cp = self._checkpoint(task)
+            if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                raise ContractError('captured transfer requires future verified integration')
             receipts = dict(session_receipt_ref=session_receipt_ref,artifact_verified_ref=artifact_verified_ref,quota_ready=quota_ready)
             new = bind_destination(task,intent,cp,destination,at,**receipts)
             self._insert_binding(new)
             return self._commit(task,new,'bind',canonical({'transfer_id':transfer_id,'destination':asdict(destination),'at':at,'receipts':receipts}))
+
+    def reconcile(self, task, now, *, observation=None, root=None, explicitly_authorized=False, quota_ready=None):
+        """Single transactional fake recovery path; never launches a process."""
+        from .reconciliation import HostObservation, RecoveryResult, assess
+        if type(task) is not Task:
+            raise ContractError('invalid recovery snapshot')
+        with self._transaction():
+            current=self._load(_key(task))
+            if current!=task:
+                raise ContractError('stale recovery snapshot')
+            if observation is not None:
+                if type(observation) is not HostObservation or observation.task_digest!=fingerprint(task) or observation.observed_at!=now:
+                    raise ContractError('invalid or stale recovery observation')
+                encode(observation)
+            # Reject non-synthetic lineage, including pending transfers with no binding.
+            bindings=self.db.execute('SELECT payload FROM bindings WHERE task_id=? AND generation=?',_key(task)).fetchall()
+            if not bindings or any(not decode(ExecutionBinding,row['payload']).provider.startswith('fake:') for row in bindings):
+                raise ContractError('recovery supports simulation lineage only')
+            intents=self.db.execute('SELECT payload FROM transfers WHERE task_id=? AND generation=?',_key(task)).fetchall()
+            if any(not decode(TransferIntent,row['payload']).destination_provider.startswith('fake:') for row in intents):
+                raise ContractError('recovery supports simulation lineage only')
+            evidence=None
+            if task.state in (State.WAITING,State.RESUMING):
+                cp=self._checkpoint(task)
+                if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                    evidence=self._capture(task,cp)
+            wake=self._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
+            plan=assess(task,evidence,wake,observation,now,root=root,
+                        explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+            if plan.action is None:
+                return plan
+            fields={}
+            if plan.action==Action.WAKE:
+                fields=dict(wake_ref=task.wake_ref,quota_ready=True)
+            elif plan.action==Action.LAUNCHED:
+                fields=dict(evidence_ref='reconciled:'+observation.launch_digest)
+            event=Event(*_key(task),task.revision,task.attempt,plan.action,now,
+                        task.binding.binding_id if task.binding else None,task.ownership_epoch,
+                        binding=task.binding,**fields)
+            new=reduce(task,event)
+            payload=canonical({'event':asdict(event),'due_at':None,'recovery_reason':plan.reason,
+                               'host_observation':asdict(observation) if observation is not None else None})
+            return RecoveryResult(self._commit(task,new,'event',payload),plan.reason,plan.action)
 
     def pending_wake(self, task_id, generation):
         with self._transaction(False):
