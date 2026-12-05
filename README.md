@@ -1,28 +1,45 @@
+<div align="center">
+
+<img src="assets/readme/continuum-mark.svg" width="72" height="72" alt="" />
+
 # Continuum
 
-**Preserve the task. Respect the limit. Protect the quality.**
+**Keep going when quota returns.**
 
-Continuum is a proposed provider-neutral Agent Skill and execution-control runtime for AI agents. It aims to reserve enough usage capacity for a deliberate handoff before quota exhaustion, then resume the same authorized task when capacity returns.
+Continuum saves long-running agent work before a usage limit interrupts it, then resumes the exact session when quota returns. When you choose a different agent, it hands over the work with a checkpoint that agent can verify.
 
-A second planned capability is explicit cross-provider task transfer: same request, a new user-approved execution binding and a verified portable checkpoint. Automatic same-session resume never changes provider/model; cross-provider transfer is not a quota fallback.
+[English](README.md) · [한국어](README.ko.md)<br />
+[Workflow](#workflow) · [Resume a session](#resume-a-session) · [Hand off the task](#hand-off-the-task) · [Documentation](#documentation)
 
-Unlike a retry loop, Continuum is designed to manage the entire lifecycle of one request: observe, predict, checkpoint, wait, resume, verify, and stop.
+</div>
 
-- Provider-neutral core; native capabilities where available.
-- No extra model inference for normal quota monitoring.
-- No automatic model downgrade, weaker reasoning, skipped verification, or quota circumvention.
-- Explicit opt-in, immutable task scope, and cancellation-aware scheduling.
-- Quality and measured performance take precedence over source size.
+<p align="center">
+  <picture>
+    <source media="(max-width: 640px)" srcset="assets/readme/task-trace-mobile.svg" />
+    <img src="assets/readme/task-trace.svg" width="100%" alt="An active session and a continued session connected by a verified checkpoint." />
+  </picture>
+</p>
 
-**Status:** M1 offline Core implementation in progress. Request/execution contracts, lifecycle reducer, explicit transfer candidate transitions and SQLite durable storage are locally tested (35/35 offline tests). Real provider integration, actual transfer and autonomous resume are not implemented or validated. See [storage contract](docs/design/storage-contract.md). See [lifecycle contract](docs/design/lifecycle-contract.md) and [M0 disposition](docs/research/m0-disposition.md).
+## Workflow
+
+> Finish this refactor and run the tests. If you approach a usage limit, pause at a safe point and continue when quota returns.
+
+Continuum keeps the original request and acceptance criteria fixed. It **runs, checkpoints, waits, resumes, and verifies** the same task. Cancel the task, or leave an approval unresolved, and automatic execution stops.
+
+## Resume a session
+
+![A Codex session saves its state and resumes under the same session ID once quota returns.](assets/readme/session-replay.svg)
+
+As Codex approaches a usage limit, Continuum saves progress at a safe boundary. When quota returns, it checks that the task is still eligible to continue and reopens the exact session. If automatic resume is unavailable, the checkpoint is ready for a manual restart.
+
+## Hand off the task
+
+![Codex hands off a checkpoint containing the goal and work state to a new Claude Code session.](assets/readme/task-transfer.svg)
+
+When you move a task from Codex to Claude Code, the new session receives the goal, workspace state, test evidence, and next action. It verifies the work before continuing. **You choose the destination and grant it fresh permission.** Continuum does not rotate accounts or switch models in response to a limit.
 
 ## Documentation
 
-- [Documentation index](docs/README.md)
-- [Development roadmap](docs/roadmap.md)
-- [Product specification](docs/design/product.md)
-- [Architecture](docs/design/architecture.md)
-- [Task portability (planned)](docs/design/task-portability.md)
-- [Evaluation and release criteria](docs/design/evaluation.md)
+[Compatibility](docs/design/compatibility.md) · [Task portability](docs/design/task-portability.md) · [Architecture](docs/design/architecture.md) · [Evaluation](docs/design/evaluation.md) · [All docs](docs/README.md)
 
-Initial targets are Codex, Claude Code and Gemini CLI. ChatGPT and other hosted interfaces are research targets subject to their supported integration surfaces. See the [compatibility policy](docs/design/compatibility.md).
+<sub>Release-preview copy assumes the roadmap is complete. Illustrations depict the intended workflow, not recorded output or benchmarks. For current implementation and validation status, see the [roadmap](docs/roadmap.md) and [compatibility policy](docs/design/compatibility.md).</sub>
