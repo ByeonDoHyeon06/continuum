@@ -1,0 +1,32 @@
+# Platform compatibility and evidence policy
+
+Review date: 2026-12-05. This is a feasibility matrix, not a supported-platform claim. An Agent Skill format does not grant host-level control by itself.
+
+| Environment | Relevant documented capability | Critical unknown / test |
+| --- | --- | --- |
+| Codex CLI / App Server | Programmatic threads, turns, events; native Goals and resume | Quota freshness, safe boundary control and attaching to an existing UI session; native auto-resume interaction |
+| Claude Code | Skills, hooks and session continuation | Reliable quota/reset signal without model calls, cooperative pause, native limit continuation behavior and coexistence |
+| Gemini CLI | Hooks, session resume by ID, quota information | Machine-readable quota/reset source, safe interruption semantics, noninteractive resume behavior |
+| ChatGPT hosted | Research target | Supported quota visibility, task/session control, scheduler permissions and ability to use the skill in the chosen surface |
+| Claude/Gemini hosted | Research target | Same capability gaps; no assumption of CLI feature parity |
+| API-backed custom agents | Potential extension | API quota semantics, host adapter and persistence; API keys are not subscription quotas |
+
+Sources (official, reviewed for design inputs; actual versions and authentication modes require PoC):
+- [Codex as a platform](https://developers.openai.com/blog/codex-as-a-platform)
+- [Codex Goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex)
+- [Claude Code overview](https://code.claude.com/docs/en/overview)
+- [Claude Code session behavior](https://code.claude.com/docs/en/how-claude-code-works)
+- [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/)
+- [Gemini CLI session management](https://geminicli.com/docs/cli/session-management/)
+- [Gemini CLI quota and pricing](https://geminicli.com/docs/resources/quota-and-pricing/)
+
+## Capability negotiation
+
+Capabilities are granular: observe quota, reset timestamp, event stream, safe boundary, cooperative pause, exact session resume, completion signal, scheduler, cancellation, native continuation, persisted execution settings. Distinguish documented, mocked, locally verified, unsupported and unknown. Record provider version, host, OS, auth mode, API surface and evidence date.
+
+- Proactive managed: verified observation + safe pause + durable resume/scheduler.
+- Native delegated: host supplies required semantics; controller does not duplicate its scheduler.
+- Reactive: reliable exhausted-state/session recovery exists but proactive reserve cannot be supported.
+- Manual: checkpoint only or instructions; no autonomous resume claim.
+
+Different providers may support different modes. No UI scraping, private endpoint, credential extraction or hidden fallback as default. A compatibility decision must be tested against permission boundaries and applicable provider policies. Goals must remain optional so non-Codex hosts can implement the same core request contract. Do not use model provider substitution as a fallback.

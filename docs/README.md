@@ -1,0 +1,34 @@
+# Documentation
+
+Status: **proposed baseline** (2026-12-05). These documents describe intended behavior, not implemented features.
+
+## Reading order
+
+| Document | Responsibility |
+| --- | --- |
+| [roadmap.md](roadmap.md) | Milestone order, dependencies, status and release gates |
+| [design/product.md](design/product.md) | Problem, user experience, scope, principles and success definition |
+| [design/architecture.md](design/architecture.md) | Components, lifecycle, data contracts and invariants |
+| [design/usage-policy.md](design/usage-policy.md) | Quota semantics, predictive reserve, checkpoint triggers and fallback |
+| [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
+| [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
+| [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
+| [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |
+| [decisions.md](decisions.md) | Proposed architectural decisions and unresolved questions |
+
+## Milestone plans
+
+| ID | Plan |
+| --- | --- |
+| M0 | [Documentation and feasibility](milestones/m0-foundation.md) |
+| M1 | [Task lifecycle and skill contract](milestones/m1-lifecycle.md) |
+| M2 | [Quota observation and reserve engine](milestones/m2-reserve.md) |
+| M3 | [Graceful checkpoint and safe pause](milestones/m3-checkpoint.md) |
+| M4 | [Scheduling and reliable resume](milestones/m4-resume.md) |
+| M5 | [Provider integration and portability](milestones/m5-adapters.md) |
+| M6 | [Benchmark and performance optimization](milestones/m6-evaluation.md) |
+| M7 | [Hardening and stable distribution](milestones/m7-release.md) |
+
+## Maintenance rules
+
+The roadmap must not duplicate the detailed implementation plans. Milestone plans specify scope, work packages, deliverables, tests and exit gates. Shared behavioral contracts live in design/. Record changes to architectural decisions in decisions.md before code changes; split into ADRs when appropriate. Experiment outputs should later live in evidence/ (outside docs/) with reproducible manifests; do not create empty placeholder folders. Keep status explicit: proposed, documented, mocked, verified, or unsupported. No completed checkboxes without evidence.
