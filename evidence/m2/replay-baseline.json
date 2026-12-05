@@ -1,0 +1,198 @@
+{
+  "fixtures": {
+    "reactive": {
+      "completed": 4,
+      "paused": 0,
+      "forced": 8,
+      "unknown": 0,
+      "unnecessary_pauses": 0,
+      "work_done": 125,
+      "polls": 0
+    },
+    "fixed-5": {
+      "completed": 2,
+      "paused": 6,
+      "forced": 2,
+      "unknown": 2,
+      "unnecessary_pauses": 0,
+      "work_done": 99,
+      "polls": 109
+    },
+    "fixed-10": {
+      "completed": 2,
+      "paused": 7,
+      "forced": 1,
+      "unknown": 2,
+      "unnecessary_pauses": 0,
+      "work_done": 95,
+      "polls": 105
+    },
+    "fixed-15": {
+      "completed": 1,
+      "paused": 8,
+      "forced": 1,
+      "unknown": 2,
+      "unnecessary_pauses": 1,
+      "work_done": 90,
+      "polls": 101
+    },
+    "adaptive": {
+      "completed": 2,
+      "paused": 7,
+      "forced": 1,
+      "unknown": 2,
+      "unnecessary_pauses": 0,
+      "work_done": 81,
+      "polls": 91
+    }
+  },
+  "generated": {
+    "reactive": {
+      "completed": 9,
+      "paused": 0,
+      "forced": 111,
+      "unknown": 0,
+      "unnecessary_pauses": 0,
+      "work_done": 707,
+      "polls": 0
+    },
+    "fixed-5": {
+      "completed": 7,
+      "paused": 52,
+      "forced": 49,
+      "unknown": 12,
+      "unnecessary_pauses": 1,
+      "work_done": 639,
+      "polls": 584
+    },
+    "fixed-10": {
+      "completed": 6,
+      "paused": 67,
+      "forced": 36,
+      "unknown": 11,
+      "unnecessary_pauses": 2,
+      "work_done": 601,
+      "polls": 558
+    },
+    "fixed-15": {
+      "completed": 5,
+      "paused": 82,
+      "forced": 23,
+      "unknown": 10,
+      "unnecessary_pauses": 3,
+      "work_done": 553,
+      "polls": 522
+    },
+    "adaptive": {
+      "completed": 4,
+      "paused": 81,
+      "forced": 24,
+      "unknown": 11,
+      "unnecessary_pauses": 4,
+      "work_done": 510,
+      "polls": 482
+    }
+  },
+  "fixture_pause_totals": {
+    "reactive": {},
+    "fixed-5": {
+      "short:percent": {
+        "count": 6,
+        "remaining_sum": 132,
+        "handoff_sum": 18
+      },
+      "long:requests": {
+        "count": 6,
+        "remaining_sum": 890,
+        "handoff_sum": 120
+      }
+    },
+    "fixed-10": {
+      "short:percent": {
+        "count": 7,
+        "remaining_sum": 215,
+        "handoff_sum": 21
+      },
+      "long:requests": {
+        "count": 7,
+        "remaining_sum": 1730,
+        "handoff_sum": 140
+      }
+    },
+    "fixed-15": {
+      "short:percent": {
+        "count": 8,
+        "remaining_sum": 246,
+        "handoff_sum": 24
+      },
+      "long:requests": {
+        "count": 8,
+        "remaining_sum": 2930,
+        "handoff_sum": 160
+      }
+    },
+    "adaptive": {
+      "short:percent": {
+        "count": 7,
+        "remaining_sum": 309,
+        "handoff_sum": 21
+      },
+      "long:requests": {
+        "count": 7,
+        "remaining_sum": 2470,
+        "handoff_sum": 140
+      }
+    }
+  },
+  "generated_pause_totals": {
+    "reactive": {},
+    "fixed-5": {
+      "short:percent": {
+        "count": 52,
+        "remaining_sum": 936,
+        "handoff_sum": 156
+      },
+      "long:requests": {
+        "count": 52,
+        "remaining_sum": 15472,
+        "handoff_sum": 1040
+      }
+    },
+    "fixed-10": {
+      "short:percent": {
+        "count": 67,
+        "remaining_sum": 1363,
+        "handoff_sum": 201
+      },
+      "long:requests": {
+        "count": 67,
+        "remaining_sum": 21003,
+        "handoff_sum": 1340
+      }
+    },
+    "fixed-15": {
+      "short:percent": {
+        "count": 82,
+        "remaining_sum": 1857,
+        "handoff_sum": 246
+      },
+      "long:requests": {
+        "count": 82,
+        "remaining_sum": 28579,
+        "handoff_sum": 1640
+      }
+    },
+    "adaptive": {
+      "short:percent": {
+        "count": 81,
+        "remaining_sum": 2067,
+        "handoff_sum": 243
+      },
+      "long:requests": {
+        "count": 81,
+        "remaining_sum": 29551,
+        "handoff_sum": 1620
+      }
+    }
+  }
+}

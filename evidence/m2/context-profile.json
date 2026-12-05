@@ -1,0 +1,7 @@
+{
+  "iterations": 100,
+  "cpu_ns": 48088074,
+  "reason": "joint-completion-below-threshold",
+  "cohort": 274,
+  "fits": 192
+}

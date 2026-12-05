@@ -39,6 +39,18 @@ See [task portability](design/task-portability.md). These extend the approved ba
 
 D017 (candidate, pending replay): preserve exact quota units and require independent window inventory; use bounded observation history and empirical upper consumption-rate quantile with measurement error/age margin, configurable cold-start floor and all-window finish exception. Reject live/unknown coverage in the offline policy. Thresholds and cost estimates are not calibrated; compare against fixed and reactive policies before accepting them. See [quota contract](design/quota-contract.md).
 
+## M2.5 experimental disposition (2026-12-05)
+
+D018 (proposed for review): retain existing experimental implementation, do not adopt the diagnostic configuration or claim adaptive superiority. M2.5 found zero qualifying parameter combinations and the held-out diagnostic failed the proposed practical gate. Decide between redesigned prediction and an explicitly conservative fixed/native fallback before closing the policy gate. Do not relax live verification, task scope or quality requirements. See [calibration contract](design/calibration-contract.md) and [evidence](../evidence/m2/calibration.md).
+
+## M2.6 owner-approved research direction (2026-12-05)
+
+D019: separate quota runway and task-completion ETA; use opt-in, local, scoped metadata and distinguish censored from completed observations. Keep the original reserve policy unchanged unless the combined predictor passes comparative gates. M2.6a uses synthetic records and a conservative empirical interval; no real user history collection or deployment is authorized, and no practical improvement was found. M2.6b/c continue research. See [ETA contract](design/eta-contract.md).
+
+D020 (experimental, not adopted): compare phase-conditioned joint completion demand/time with available native-window budgets, treat censoring conservatively and separate lag risk from future demand. Use only synthetic phase labels and static scoped archives in M2.6b. Both fresh synthetic suites fail the existing practical gate despite limited gains; retain defaults. See [context ETA contract](design/context-eta-contract.md).
+
+D021 (proposed disposition): M2.6c multi-cycle replay fails the predeclared elapsed-time screen. Keep ETA research opt-in/offline and retain defaults; consider a simpler conservative fixed/native fallback and actual telemetry feasibility before further predictor tuning. No fallback adopted and no milestone or release gate waived. See [multi-cycle contract](design/multicycle-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

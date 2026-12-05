@@ -1,0 +1,263 @@
+{
+  "archive_seed": 20261210,
+  "archive_tasks": 900,
+  "archive_phase_records": 2595,
+  "test_count_per_suite": 240,
+  "matched": {
+    "metrics": {
+      "reactive": {
+        "completed": 103,
+        "paused": 0,
+        "forced": 137,
+        "unknown": 0,
+        "unnecessary_pauses": 0,
+        "work_done": 2005,
+        "polls": 0,
+        "pause_totals": {}
+      },
+      "fixed-5": {
+        "completed": 83,
+        "paused": 54,
+        "forced": 77,
+        "unknown": 26,
+        "unnecessary_pauses": 8,
+        "work_done": 1847,
+        "polls": 1544,
+        "pause_totals": {
+          "short:percent": {
+            "count": 54,
+            "remaining_sum": 582,
+            "handoff_sum": 162
+          },
+          "long:requests": {
+            "count": 54,
+            "remaining_sum": 14859,
+            "handoff_sum": 1080
+          }
+        }
+      },
+      "fixed-10": {
+        "completed": 72,
+        "paused": 91,
+        "forced": 52,
+        "unknown": 25,
+        "unnecessary_pauses": 19,
+        "work_done": 1780,
+        "polls": 1504,
+        "pause_totals": {
+          "short:percent": {
+            "count": 91,
+            "remaining_sum": 1221,
+            "handoff_sum": 273
+          },
+          "long:requests": {
+            "count": 91,
+            "remaining_sum": 25470,
+            "handoff_sum": 1820
+          }
+        }
+      },
+      "fixed-15": {
+        "completed": 55,
+        "paused": 134,
+        "forced": 27,
+        "unknown": 24,
+        "unnecessary_pauses": 37,
+        "work_done": 1645,
+        "polls": 1422,
+        "pause_totals": {
+          "short:percent": {
+            "count": 134,
+            "remaining_sum": 2441,
+            "handoff_sum": 402
+          },
+          "long:requests": {
+            "count": 134,
+            "remaining_sum": 40996,
+            "handoff_sum": 2680
+          }
+        }
+      },
+      "adaptive": {
+        "completed": 25,
+        "paused": 174,
+        "forced": 21,
+        "unknown": 20,
+        "unnecessary_pauses": 68,
+        "work_done": 1362,
+        "polls": 1200,
+        "pause_totals": {
+          "short:percent": {
+            "count": 174,
+            "remaining_sum": 4514,
+            "handoff_sum": 522
+          },
+          "long:requests": {
+            "count": 174,
+            "remaining_sum": 61870,
+            "handoff_sum": 3480
+          }
+        }
+      },
+      "context-eta": {
+        "completed": 60,
+        "paused": 129,
+        "forced": 27,
+        "unknown": 24,
+        "unnecessary_pauses": 32,
+        "work_done": 1656,
+        "polls": 1426,
+        "pause_totals": {
+          "short:percent": {
+            "count": 129,
+            "remaining_sum": 2192,
+            "handoff_sum": 387
+          },
+          "long:requests": {
+            "count": 129,
+            "remaining_sum": 40209,
+            "handoff_sum": 2580
+          }
+        }
+      }
+    },
+    "advice_reasons": {
+      "joint-completion-below-threshold": 36,
+      "joint-completion-likely": 10,
+      "lag-risk-unavailable": 28,
+      "next-operation-risk": 80
+    },
+    "gate": false
+  },
+  "shifted": {
+    "metrics": {
+      "reactive": {
+        "completed": 98,
+        "paused": 0,
+        "forced": 142,
+        "unknown": 0,
+        "unnecessary_pauses": 0,
+        "work_done": 2228,
+        "polls": 0,
+        "pause_totals": {}
+      },
+      "fixed-5": {
+        "completed": 67,
+        "paused": 64,
+        "forced": 80,
+        "unknown": 29,
+        "unnecessary_pauses": 15,
+        "work_done": 1983,
+        "polls": 1653,
+        "pause_totals": {
+          "short:percent": {
+            "count": 64,
+            "remaining_sum": 885,
+            "handoff_sum": 192
+          },
+          "long:requests": {
+            "count": 64,
+            "remaining_sum": 17436,
+            "handoff_sum": 1280
+          }
+        }
+      },
+      "fixed-10": {
+        "completed": 54,
+        "paused": 109,
+        "forced": 48,
+        "unknown": 29,
+        "unnecessary_pauses": 28,
+        "work_done": 1862,
+        "polls": 1575,
+        "pause_totals": {
+          "short:percent": {
+            "count": 109,
+            "remaining_sum": 1803,
+            "handoff_sum": 327
+          },
+          "long:requests": {
+            "count": 109,
+            "remaining_sum": 30108,
+            "handoff_sum": 2180
+          }
+        }
+      },
+      "fixed-15": {
+        "completed": 45,
+        "paused": 147,
+        "forced": 20,
+        "unknown": 28,
+        "unnecessary_pauses": 37,
+        "work_done": 1700,
+        "polls": 1466,
+        "pause_totals": {
+          "short:percent": {
+            "count": 147,
+            "remaining_sum": 2969,
+            "handoff_sum": 441
+          },
+          "long:requests": {
+            "count": 147,
+            "remaining_sum": 46818,
+            "handoff_sum": 2940
+          }
+        }
+      },
+      "adaptive": {
+        "completed": 18,
+        "paused": 177,
+        "forced": 23,
+        "unknown": 22,
+        "unnecessary_pauses": 69,
+        "work_done": 1370,
+        "polls": 1199,
+        "pause_totals": {
+          "short:percent": {
+            "count": 177,
+            "remaining_sum": 5061,
+            "handoff_sum": 531
+          },
+          "long:requests": {
+            "count": 177,
+            "remaining_sum": 66278,
+            "handoff_sum": 3540
+          }
+        }
+      },
+      "context-eta": {
+        "completed": 47,
+        "paused": 145,
+        "forced": 20,
+        "unknown": 28,
+        "unnecessary_pauses": 35,
+        "work_done": 1707,
+        "polls": 1470,
+        "pause_totals": {
+          "short:percent": {
+            "count": 145,
+            "remaining_sum": 2929,
+            "handoff_sum": 435
+          },
+          "long:requests": {
+            "count": 145,
+            "remaining_sum": 45378,
+            "handoff_sum": 2900
+          }
+        }
+      }
+    },
+    "advice_reasons": {
+      "insufficient-phase-history": 8,
+      "joint-completion-below-threshold": 33,
+      "joint-completion-likely": 7,
+      "lag-risk-unavailable": 33,
+      "next-operation-risk": 81
+    },
+    "gate": false
+  },
+  "test_seeds": [
+    20261211,
+    20261212
+  ]
+}
