@@ -46,3 +46,7 @@ The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles doc
 ## M5.2 Codex reference preparation
 
 [Codex offline adapter](codex-adapter-contract.md) provides documented-interface discovery and pure synthetic exact-thread request planning, bounded fixture response checks, Goal ownership guard and diagnostic quota parsing. No provider transport, authenticated receipt, verified safe boundary or full settings proof. No live support upgrade.
+
+## M5.3 Claude reference preparation
+
+[Claude offline adapter](claude-adapter-contract.md) parses bounded documented status-line and hook fixture subsets, reports missing/elapsed quota conservatively and distinguishes turn end, rate limit and native work conflict from safe pause or completion. Exact UUID interactive resume candidate preserves the supplied settings subset and rejects native continuation ambiguity. No live hook registration, transport, account, authenticated receipts or actual support upgrade.

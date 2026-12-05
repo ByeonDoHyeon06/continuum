@@ -83,6 +83,8 @@ D034: after PR #19 merged and owner go-ahead, permit reviewed M5 offline prepara
 
 D036: use exact thread-ID-only Codex App Server read/resume fixture planning, fixed native continuation text, bounded response and settings-subset review, and explicit synthetic authority/native coordination. Never infer safe pause from interrupt acknowledgement or mutate a Goal implicitly. No transport or live permission. See [Codex contract](design/codex-adapter-contract.md).
 
+D037: use Claude Code documented status-line and hook inputs as bounded, redacted advisory diagnostics; never infer quiescence, completion or replenishment from missing/elapsed windows or turn-end signals. Pure exact UUID interactive resume candidate only, no mode/settings override or implicit native continuation mutation. No real adapter execution. See [Claude contract](design/claude-adapter-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.
