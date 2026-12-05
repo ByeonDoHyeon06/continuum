@@ -37,3 +37,7 @@ Transfer is a separate operation, not a resume fallback. Quiesce and reconcile s
 Required user approval, changed scope, unsafe or missing workspace, authentication loss, missing resume identity, repeated failures with bounded retry budget, or unverifiable permissions → BLOCKED. Quota unavailability → WAITING, within user-approved time/retry limits. Explicit cancellation → CANCELED regardless of scheduled jobs. No unlimited recurring job by default.
 
 Fault injection: crash before/after checkpoint and registration, duplicate and out-of-order wakes, process crash after launch, stale generation, user cancel during wake, clock jump, host sleep/restart, dirty workspace, missing session, ambiguous external action, native auto-resume race, multiple quota windows and terminal-state replay.
+
+## M3.3 extension
+
+[Bounded handoff](handoff-contract.md) adds a pure exact-session continuation candidate and separate explicit local transfer preview from the durable capture. Notes are optional and untrusted, original text digest and criteria preserved. No model call or prompt submission. Reconciliation, revalidation and real host authorization remain gated.

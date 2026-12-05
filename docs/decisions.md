@@ -63,6 +63,8 @@ D024: require a complete operation inventory, settled outcomes and explicit quie
 
 D025: reuse PortableCheckpoint v1 and SQLite journal transaction for scoped durable capture; reserve capture:v1 references binding source revision and evidence digest. Verify actual allowlisted changed index/worktree hashes in a trusted shared workspace; do not copy arbitrary bytes or assert host quiescence. Legacy mock paths remain distinguishable; mandatory resume verification and independent artifact restoration are future work. See [capture contract](design/capture-contract.md).
 
+D026: use a fixed minimal native continuation signal; create a separate bounded local transfer preview only for an explicit distinct destination. Preserve exact original text digests and criteria; optional notes are untrusted and require approved disclosure. Require exact reviewed packet digest, with no inference or live execution authorization. See [handoff contract](design/handoff-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

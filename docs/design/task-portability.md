@@ -63,3 +63,7 @@ See [architecture](architecture.md), [recovery](recovery.md), [security](securit
 ## M3.2 shared-workspace implementation
 
 [Capture contract](capture-contract.md) implements explicit offline capture of actual allowlisted changed Git index/worktree hashes and synthetic source evidence, reusing PortableCheckpoint v1. This is a shared-workspace verification path, not a portable byte bundle or a real transfer. Mandatory revalidation and restoration/ownership integration remain gated.
+
+## M3.3 bounded handoff preview
+
+[Handoff contract](handoff-contract.md) implements pure synthetic native routing and transfer packet preview with exact source and original request/scope, optional explicitly necessary notes and reviewed digest checks. No actual transfer, authenticated approval, artifact reconstruction or execution authority. M3.4/M4/M5 remain separate gates.
