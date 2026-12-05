@@ -41,3 +41,7 @@ Fault injection: crash before/after checkpoint and registration, duplicate and o
 ## M3.3 extension
 
 [Bounded handoff](handoff-contract.md) adds a pure exact-session continuation candidate and separate explicit local transfer preview from the durable capture. Notes are optional and untrusted, original text digest and criteria preserved. No model call or prompt submission. Reconciliation, revalidation and real host authorization remain gated.
+
+## M3.4 restart reconciliation
+
+[Restart reconciliation](reconciliation-contract.md) adds an explicit transactional recovery path for durable synthetic captures. Recheck exact host/source evidence and workspace; do not reissue ambiguous launches or replay mutations. Captured-checkpoint direct wake/launch/denial and transfer paths are blocked pending their reconciled integration. No actual process or scheduler control; legacy fixtures remain separate.

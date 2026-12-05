@@ -18,4 +18,4 @@ verify_reviewed reconstructs the candidate using the current supplied source/int
 
 The implementation makes zero model calls; the benchmark measures only local construction/validation CPU and canonical byte lengths in a small synthetic fixture, not tokenizer usage, actual semantic completeness, model output quality, transport costs or host-level continuation latency. A model-assisted summarizer, if needed later, requires separately bounded authorization, measured token cost and validation; none is implemented here.
 
-See [evidence](../../evidence/m3/handoff.md), [capture contract](capture-contract.md) and [task portability](task-portability.md). Next M3.4 recovery reconciliation. Original live gates remain open.
+See [evidence](../../evidence/m3/handoff.md), [capture contract](capture-contract.md) and [task portability](task-portability.md). M3.4 [restart reconciliation](reconciliation-contract.md) is implemented offline; direct transfer of evidence-bearing checkpoints remains blocked until later integration. M3.5 fault injection is next. Original live gates remain open.

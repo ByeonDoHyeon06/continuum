@@ -65,6 +65,8 @@ D025: reuse PortableCheckpoint v1 and SQLite journal transaction for scoped dura
 
 D026: use a fixed minimal native continuation signal; create a separate bounded local transfer preview only for an explicit distinct destination. Preserve exact original text digests and criteria; optional notes are untrusted and require approved disclosure. Require exact reviewed packet digest, with no inference or live execution authorization. See [handoff contract](design/handoff-contract.md).
 
+D027: reconcile durable synthetic captured checkpoints transactionally against exact current host/source evidence and an explicitly authorized workspace inspection. Persist wake consumption or blocking with the observation and reason; ambiguous launch never automatically retries. For evidence-bearing checkpoints reject direct wake, launch, quota-denial retry and transfer paths pending reconciled integration. Legacy mock fixtures remain distinguishable. See [reconciliation contract](design/reconciliation-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

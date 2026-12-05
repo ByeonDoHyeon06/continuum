@@ -247,6 +247,9 @@ class OfflineTaskStore:
         encode(event)
         with self._transaction():
             task = self._load((event.task_id,event.generation))
+            if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
+                if self._checkpoint(task).artifact_manifest_ref.startswith('capture:v1:'):
+                    raise ContractError('captured checkpoint requires reconciliation')
             new = reduce(task,event)
             if event.action == Action.CHECKPOINT:
                 c,b = task.contract,task.binding
@@ -273,6 +276,8 @@ class OfflineTaskStore:
         with self._transaction():
             task = self._load((intent.task_id,intent.generation))
             cp = self._checkpoint(task)
+            if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                raise ContractError('captured transfer requires future verified integration')
             receipts = dict(source_quiescence_ref=source_quiescence_ref,native_stop_ref=native_stop_ref,workspace_verified_ref=workspace_verified_ref)
             new = prepare_transfer(task,intent,cp,at,**receipts)
             self.db.execute('INSERT INTO grants VALUES(?,?,?,?)', (intent.approval_ref,*_key(task),'transfer'))
@@ -287,10 +292,55 @@ class OfflineTaskStore:
                 raise ContractError('stale or missing transfer')
             intent = self._intent(task)
             cp = self._checkpoint(task)
+            if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                raise ContractError('captured transfer requires future verified integration')
             receipts = dict(session_receipt_ref=session_receipt_ref,artifact_verified_ref=artifact_verified_ref,quota_ready=quota_ready)
             new = bind_destination(task,intent,cp,destination,at,**receipts)
             self._insert_binding(new)
             return self._commit(task,new,'bind',canonical({'transfer_id':transfer_id,'destination':asdict(destination),'at':at,'receipts':receipts}))
+
+    def reconcile(self, task, now, *, observation=None, root=None, explicitly_authorized=False, quota_ready=None):
+        """Single transactional fake recovery path; never launches a process."""
+        from .reconciliation import HostObservation, RecoveryResult, assess
+        if type(task) is not Task:
+            raise ContractError('invalid recovery snapshot')
+        with self._transaction():
+            current=self._load(_key(task))
+            if current!=task:
+                raise ContractError('stale recovery snapshot')
+            if observation is not None:
+                if type(observation) is not HostObservation or observation.task_digest!=fingerprint(task) or observation.observed_at!=now:
+                    raise ContractError('invalid or stale recovery observation')
+                encode(observation)
+            # Reject non-synthetic lineage, including pending transfers with no binding.
+            bindings=self.db.execute('SELECT payload FROM bindings WHERE task_id=? AND generation=?',_key(task)).fetchall()
+            if not bindings or any(not decode(ExecutionBinding,row['payload']).provider.startswith('fake:') for row in bindings):
+                raise ContractError('recovery supports simulation lineage only')
+            intents=self.db.execute('SELECT payload FROM transfers WHERE task_id=? AND generation=?',_key(task)).fetchall()
+            if any(not decode(TransferIntent,row['payload']).destination_provider.startswith('fake:') for row in intents):
+                raise ContractError('recovery supports simulation lineage only')
+            evidence=None
+            if task.state in (State.WAITING,State.RESUMING):
+                cp=self._checkpoint(task)
+                if cp.artifact_manifest_ref.startswith('capture:v1:'):
+                    evidence=self._capture(task,cp)
+            wake=self._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
+            plan=assess(task,evidence,wake,observation,now,root=root,
+                        explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+            if plan.action is None:
+                return plan
+            fields={}
+            if plan.action==Action.WAKE:
+                fields=dict(wake_ref=task.wake_ref,quota_ready=True)
+            elif plan.action==Action.LAUNCHED:
+                fields=dict(evidence_ref='reconciled:'+observation.launch_digest)
+            event=Event(*_key(task),task.revision,task.attempt,plan.action,now,
+                        task.binding.binding_id if task.binding else None,task.ownership_epoch,
+                        binding=task.binding,**fields)
+            new=reduce(task,event)
+            payload=canonical({'event':asdict(event),'due_at':None,'recovery_reason':plan.reason,
+                               'host_observation':asdict(observation) if observation is not None else None})
+            return RecoveryResult(self._commit(task,new,'event',payload),plan.reason,plan.action)
 
     def pending_wake(self, task_id, generation):
         with self._transaction(False):
