@@ -32,4 +32,4 @@ The offline contracts and reserve candidate are implemented in usage.py and rese
 
 ## M2.7 disposition
 
-Following owner review of PR #16, [baseline and shadow separation](shadow-contract.md) prepares a simple provisional offline fixed policy and optional independent predictor diagnostics. The prior research algorithms and evidence are preserved. No new live safety claim, no live default change and no collection of real history. Local metadata and verified telemetry remain next.
+Following owner review of PR #16, [baseline and shadow separation](shadow-contract.md) prepares a simple provisional offline fixed policy and optional independent predictor diagnostics. The prior research algorithms and evidence are preserved. No new live safety claim, no live default change and no collection of real history. The [synthetic local learning journal](learning-contract.md) is now implemented and tested. Verified telemetry and live collection/quality gates remain open.
