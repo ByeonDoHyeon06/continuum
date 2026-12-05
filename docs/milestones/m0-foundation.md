@@ -1,6 +1,6 @@
 # M0 — Documentation and feasibility
 
-Status: offline exit proposed; live feasibility deferred pending E-M0-02. Depends on: none. Deliverable: accepted design baseline and evidence-backed implementation route.
+Status: offline exit accepted via PR #3; live feasibility deferred pending E-M0-02. Depends on: none. Deliverable: accepted design baseline and evidence-backed implementation route.
 
 ## Scope and work packages
 
@@ -18,4 +18,4 @@ Status: offline exit proposed; live feasibility deferred pending E-M0-02. Depend
 - [x] Provisional runtime and first adapter approach selected from local evidence; live experiments remain unexecuted and require explicit bounded authorization.
 - [x] No unverified capability presented as implemented; no real provider verified.
 
-M0.1 is approved. M0.2 documentation investigation and M0.3 offline quota-observation spike are recorded in [feasibility evidence](../research/m0-feasibility.md). The read-only protocol spike and stack probe are documented. E-M0-02 remains pending; the proposed offline disposition allows M1 to start after acceptance, without claiming real feasibility. No product runtime, live sessions, quota consumption or scheduling has been executed. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).
+M0.1 is approved. M0.2 documentation investigation and M0.3 offline quota-observation spike are recorded in [feasibility evidence](../research/m0-feasibility.md). The read-only protocol spike and stack probe are documented. E-M0-02 remains pending; PR #3 accepted the offline disposition, allowing M1 to start without claiming real feasibility. No product runtime, live sessions, quota consumption or scheduling has been executed. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).
