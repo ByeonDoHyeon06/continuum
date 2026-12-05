@@ -34,3 +34,7 @@ Different providers may support different modes. No UI scraping, private endpoin
 ## M0 investigation update
 
 See [feasibility evidence](../research/m0-feasibility.md) for source-backed capability research, competitor baselines, offline parser assertions and pending live probes. No real provider has been verified.
+
+## M2.7c diagnostic preparation
+
+The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles documented multi-bucket responses and permission signals, with mock-child tests. Codex executable unavailable locally; no live capability has been verified. Reports cannot grant resume eligibility or enter the execution policy.

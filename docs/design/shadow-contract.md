@@ -1,6 +1,6 @@
 # Baseline and shadow predictor separation (M2.7)
 
-Status: owner-approved direction after PR #16 review; M2.7a–b offline implementation only. Neither live policy adoption nor actual collection of personal task history is enabled.
+Status: owner-approved direction after PR #16 review; M2.7a–b offline implementation and M2.7c diagnostic preparation only. Neither live policy adoption nor actual collection of personal task history is enabled.
 
 ## Policy disposition
 
@@ -20,7 +20,7 @@ A positive shadow result is a counterfactual hypothesis, not proof that a stoppe
 
 - M2.7a: baseline/diagnostic API separation and isolation tests (implemented).
 - M2.7b: [local learning journal](learning-contract.md) implemented and locally tested with synthetic data, including exact scope, restart, active time, native-unit observations, forecast linkage, censoring and confirmed deletion/retention. Full training/operation-cost provenance, actual personal history, trustworthy phase capture and authenticated host evidence remain gated.
-- M2.7c: bounded read-only telemetry validation, starting with the existing controller-owned Codex App Server M0 probe. Check installed binary, supported protocol, signed-in user authorization, coverage, precision, timestamp/freshness and actual reset semantics. No inference, session start, background scheduling or actual task interception. Only verified capabilities may enter live adapters. If host is unavailable, document the blocker and keep the gate open.
+- M2.7c: separate Python [read-only diagnostic](codex-telemetry-contract.md) implemented and fake-child tested. Explicit host read blocked: Codex binary unavailable. No live telemetry, account/model binding, freshness or precision verified. Keep gate open; no executable snapshot, inference, session start or background scheduling.
 - M2.7d: review measured telemetry/overhead and integration policy, decide whether to close the M2 gate or explicitly narrow the milestone scope. M3 and release gates are not waived.
 
 See [evidence](../../evidence/m2/shadow.md), [M0 probe](../research/m0-codex-read-probe.md) and [multi-cycle results](multicycle-contract.md).
