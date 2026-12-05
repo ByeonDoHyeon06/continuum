@@ -10,3 +10,7 @@ Implemented slice M1.1–M1.2: immutable Python dataclasses and pure reducer. Th
 - Capability status is UNKNOWN by default, with separate unsupported, mocked and verified values. This does not assert any provider supports the feature.
 
 The reducer computes a candidate, not an executable instruction. M1.3 must validate loaded state, authenticate ingress evidence at the controller boundary, and persist events and revision changes atomically; M4 must enforce exclusive launch ownership, reconcile receipts and durable wake intents before external effects. No model inference or I/O in reduce/register. See [test evidence](../../evidence/m1/lifecycle.md).
+
+## Planned M1.2a correction (not implemented)
+
+Before M1.3 persistence, separate immutable request/scope identity from execution binding, add ownership epoch to event fencing, and define portable checkpoint v1 and explicit transfer-intent schemas. Ordinary resume retains exact binding checks. No implicit rebinding or automatic provider selection. The tests cited above cover the existing single-binding v1 only; new mock tests are required before durable persistence. See [task portability](task-portability.md).
