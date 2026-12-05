@@ -79,6 +79,8 @@ D032 (M4.4): use explicit task-fenced synthetic host events and a durable journa
 
 D033 (M4.5): exercise existing modules in a composed offline multi-cycle trial with actual disposable Git bytes and independent reference, and verify later-cycle failure paths. Offline completion is not a live exit or M5 authorization; require explicit disposition after review. See [E2E contract](design/e2e-contract.md).
 
+D034: after PR #19 merged and owner go-ahead, permit reviewed M5 offline preparation only, retaining real M0/M2/M3/M4 and original M5 transfer/release gates. D035: separate environment-scoped capability evidence and explicit advisory mode negotiation from execution; a shared discovery conformance suite validates stable typed reports but never grants dispatch authority. See [disposition](design/m5-offline-disposition.md) and [contract](design/adapter-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

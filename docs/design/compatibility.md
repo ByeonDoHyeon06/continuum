@@ -38,3 +38,7 @@ See [feasibility evidence](../research/m0-feasibility.md) for source-backed capa
 ## M2.7c diagnostic preparation
 
 The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles documented multi-bucket responses and permission signals, with mock-child tests. Codex executable unavailable locally; no live capability has been verified. Reports cannot grant resume eligibility or enter the execution policy.
+
+## M5.1 offline discovery contract
+
+[Adapter contract](adapter-contract.md) defines typed environment-specific evidence, explicit mode assessment and shared discovery conformance. It does not authenticate evidence, grant live execution or claim any actual provider support. See [offline disposition](m5-offline-disposition.md). Existing compatibility matrix remains feasibility-only.

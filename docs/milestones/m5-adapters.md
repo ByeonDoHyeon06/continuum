@@ -1,10 +1,10 @@
 # M5 — Provider integration and explicit task transfer
 
-Status: planned. Depends on: M1–M4. Provider investigations and first reference adapter can begin during preceding milestones after M0.
+Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation authorized under [disposition](../design/m5-offline-disposition.md). M5.1 contract prepared, CI pending. Original live M1–M4 gates remain mandatory for real integration.
 
 ## Work packages
 
-- M5.1 — Implement shared adapter conformance suite and capability negotiation (proactive, native, reactive, manual).
+- M5.1 — Offline typed discovery and capability evidence contract prepared, CI pending: exact environment, full inventory, explicit mode assessment, strict wire and stable discovery conformance. No execution authority. See [contract](../design/adapter-contract.md) and [evidence](../../evidence/m5/adapter-contract.md).
 - M5.2 — Codex CLI/App Server adapter: verify observation, exact thread resume, safe controls and optional Goal bridge. No Goal requirement in core.
 - M5.3 — Claude Code adapter: verify hooks/session identity, quota/reset data, pause boundary and native limit continuation coexistence.
 - M5.3a — After verified Codex → Codex and Claude adapter prerequisites, implement explicit same-host Codex → Claude Code transfer with fresh authorization, portable checkpoint/artifact validation, source quiescence, durable transfer intent, ownership fencing and new destination session receipt. No automatic quota-driven transfer. See [task portability](../design/task-portability.md).

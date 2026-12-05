@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline preparation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -37,6 +37,8 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/host-lifecycle-contract.md](design/host-lifecycle-contract.md) | M4.4 durable host hold, revalidation and user intervention |
 | [design/e2e-contract.md](design/e2e-contract.md) | M4.5 composed offline multi-cycle trials and live exit boundary |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
+| [design/m5-offline-disposition.md](design/m5-offline-disposition.md) | M5 offline/live scope and preserved gates |
+| [design/adapter-contract.md](design/adapter-contract.md) | M5.1 typed capability evidence and discovery conformance |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |
