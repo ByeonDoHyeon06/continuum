@@ -14,7 +14,7 @@ Unlike a retry loop, Continuum is designed to manage the entire lifecycle of one
 - Explicit opt-in, immutable task scope, and cancellation-aware scheduling.
 - Quality and measured performance take precedence over source size.
 
-**Status:** M1 offline Core implementation in progress. In-memory lifecycle contracts and reducer are locally tested; durable storage, real provider integration and autonomous resume are not implemented or validated. See [lifecycle contract](docs/design/lifecycle-contract.md) and [M0 disposition](docs/research/m0-disposition.md).
+**Status:** M1 offline Core implementation in progress. In-memory request/execution contracts, lifecycle reducer and explicit transfer candidate transitions are locally tested; durable storage, real provider integration, actual transfer and autonomous resume are not implemented or validated. See [lifecycle contract](docs/design/lifecycle-contract.md) and [M0 disposition](docs/research/m0-disposition.md).
 
 ## Documentation
 
