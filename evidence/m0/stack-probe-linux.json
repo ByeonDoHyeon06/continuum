@@ -1,0 +1,26 @@
+{
+  "os": "Linux",
+  "machine": "x86_64",
+  "python": "3.13.5",
+  "python_startup": {
+    "n": 25,
+    "median_ms": 629.195,
+    "p95_ms": 719.713
+  },
+  "sqlite": {
+    "checks_passed": 9,
+    "sqlite_version": "3.46.1"
+  },
+  "agent_cli_present": {
+    "codex": false,
+    "claude": false,
+    "gemini": false
+  },
+  "rustc_present": false,
+  "node": "v22.16.0",
+  "node_startup": {
+    "n": 25,
+    "median_ms": 31.733,
+    "p95_ms": 31.918
+  }
+}
