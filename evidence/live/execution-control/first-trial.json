@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-12-05T23:38:36.284528+00:00",
+  "wall_budget_seconds": 180,
+  "turns_submitted": 1,
+  "interrupts_submitted": 1,
+  "automatic_retries": 0,
+  "duplicate_calls": 0,
+  "exclusive_writes": [
+    "A"
+  ],
+  "unexpected_tool_or_request": false,
+  "timeline": [
+    {
+      "event": "read-only-test-config-and-empty-mcp-verified",
+      "seconds": 0.998492
+    },
+    {
+      "event": "persistent-thread-created",
+      "seconds": 1.016933
+    },
+    {
+      "event": "turn-submission",
+      "seconds": 1.016951,
+      "turn": 1
+    },
+    {
+      "event": "turn-started",
+      "seconds": 1.064961,
+      "turn": 1
+    },
+    {
+      "event": "write-committed",
+      "seconds": 3.669294,
+      "step": "A",
+      "sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+    },
+    {
+      "event": "writable-item-completed",
+      "seconds": 3.673521,
+      "step": "A"
+    },
+    {
+      "event": "read-only-barrier-held",
+      "seconds": 6.28319
+    },
+    {
+      "event": "interrupt-requested",
+      "seconds": 6.283206
+    },
+    {
+      "event": "turn-terminal",
+      "seconds": 6.296137,
+      "turn": 1,
+      "status": "interrupted"
+    },
+    {
+      "event": "barrier-request-resolved",
+      "seconds": 6.296152
+    },
+    {
+      "event": "interrupt-acknowledged",
+      "seconds": 6.296163
+    },
+    {
+      "event": "idle-and-durable-history-verified",
+      "seconds": 6.302478
+    },
+    {
+      "event": "checkpoint-committed",
+      "seconds": 7.305773
+    },
+    {
+      "event": "original-app-server-reaped",
+      "seconds": 7.329016
+    },
+    {
+      "event": "read-only-test-config-and-empty-mcp-verified",
+      "seconds": 8.228393
+    }
+  ],
+  "token_observations": {
+    "1": {
+      "total": {
+        "totalTokens": 21661,
+        "inputTokens": 21594,
+        "outputTokens": 67,
+        "cachedInputTokens": 10624,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      },
+      "last": {
+        "totalTokens": 10856,
+        "inputTokens": 10834,
+        "outputTokens": 22,
+        "cachedInputTokens": 10624,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      }
+    }
+  },
+  "model_tokens_status": "native-thread-counters-observed-billing-unknown",
+  "codex": "codex-cli 0.172.0",
+  "last_client_rpc": "thread/resume",
+  "settings": {
+    "model": "gpt-6.2-sol",
+    "modelProvider": "openai",
+    "reasoningEffort": null,
+    "serviceTier": null,
+    "approvalPolicy": "never",
+    "approvalsReviewer": "user",
+    "permissions": "read-only",
+    "network_access_for_native_tools": false
+  },
+  "interrupt_to_terminal_seconds": 0.012942557223141193,
+  "barrier_resolution_source": "pinned-turn-transition-handler",
+  "interrupt_to_verified_idle_seconds": 0.019271383062005043,
+  "checkpoint_sha256": "aaca58e2ba81883846581df3bc1cac6e8b896764b07be894e6b63d2b4d872b05",
+  "servers_reaped": [
+    {
+      "exit_code": 0,
+      "orderly": true
+    },
+    {
+      "exit_code": 0,
+      "orderly": true
+    }
+  ],
+  "thread_resume_rpc_seconds": 0.04387451056391001,
+  "result": "failed",
+  "reason": "checkpoint-or-binding-mismatch",
+  "wall_seconds": 8.30049722082913
+}
