@@ -61,3 +61,7 @@ The [pull scheduler](scheduler-contract.md) uses existing transactional SQLite w
 ## M4.4 synthetic host lifecycle
 
 [Host lifecycle](host-lifecycle-contract.md) persists task-fenced holds in the journal, excludes unavailable hosts from the pull projection, invalidates interrupted probes without resetting their budget and requires fresh host/workspace/authority revalidation before returning to ordinary quota checking. Explicit intervention, revocation or ambiguous issued launch blocks; cancellation and exact completion criteria retire wake state. No OS listener or unattended host operation.
+
+## M4.5 composed trials
+
+[Offline E2E contract](e2e-contract.md) tests the composed M2–M4 paths through three quota cycles of the same task, comparing actual fixture output against an independent reference. No live dispatch or new controller. Real Codex-to-Codex verification and live gates remain open.

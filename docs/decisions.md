@@ -77,6 +77,8 @@ D031 (M4.3): persist a scoped fixed quota policy and claimed probe/attempt in SQ
 
 D032 (M4.4): use explicit task-fenced synthetic host events and a durable journal-head hold rather than installing OS listeners or introducing a second scheduler store. Invalidate interrupted probes while preserving their budget; require fresh authority, idle session and workspace revalidation on return. Block native intervention or ambiguous issued outcomes; cancellation and exact completion are terminal. See [host lifecycle](design/host-lifecycle-contract.md).
 
+D033 (M4.5): exercise existing modules in a composed offline multi-cycle trial with actual disposable Git bytes and independent reference, and verify later-cycle failure paths. Offline completion is not a live exit or M5 authorization; require explicit disposition after review. See [E2E contract](design/e2e-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.
