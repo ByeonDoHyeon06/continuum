@@ -1,34 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="title desc">
-  <title id="title">Continuum: one task across usage windows</title>
-  <desc id="desc">A signal crosses from an active window through a saved checkpoint to the same task resumed in a new window.</desc>
-  <defs>
-    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <path d="M24 0H0V24" fill="none" stroke="#202932" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="signal">
-      <stop stop-color="#58d9d0"/>
-      <stop offset="1" stop-color="#c8fa79"/>
-    </linearGradient>
-  </defs>
-  <rect width="960" height="330" rx="22" fill="#0d141b"/>
-  <rect x="1" y="1" width="958" height="328" rx="21" fill="url(#grid)" stroke="#35424f"/>
-  <g font-family="monospace">
-    <rect x="42" y="35" width="12" height="12" rx="2" fill="#c8fa79"/>
-    <text x="68" y="48" fill="#dce6ec" font-size="19" letter-spacing="3">CONTINUUM / TASK TRACE</text>
-    <text x="916" y="48" fill="#a8bac7" font-size="17" text-anchor="end">FIG. 01</text>
-    <rect x="42" y="80" width="876" height="200" rx="12" fill="#111b24" stroke="#374756"/>
-    <path d="M340 81V279M620 81V279" stroke="#344351" stroke-dasharray="4 7"/>
-    <path d="M72 190h110l28-34h74l29 34h89M558 190h86l34-36h77l26 36h106" fill="none" stroke="url(#signal)" stroke-width="4"/>
-    <path d="M402 190h156" stroke="#8ba2b2" stroke-width="2" stroke-dasharray="5 8"/>
-    <path d="M480 164l26 26-26 26-26-26z" fill="#242f37" stroke="#c8fa79" stroke-width="2"/>
-    <path d="M469 190l7 7 15-15" fill="none" stroke="#c8fa79" stroke-width="3"/>
-    <g fill="#f2f7f9" font-size="25" font-weight="bold" text-anchor="middle">
-      <text x="191" y="132">Run</text><text x="480" y="132">Checkpoint</text><text x="769" y="132">Resume</text>
-    </g>
-    <g fill="#b4c5d0" font-size="17" text-anchor="middle">
-      <text x="191" y="244">Current window</text><text x="480" y="244">State preserved</text><text x="769" y="244">Same task</text>
-    </g>
-    <text x="42" y="309" fill="#a8bac7" font-size="16" letter-spacing="1">ONE REQUEST · TWO USAGE WINDOWS</text>
-    <text x="918" y="309" fill="#a8bac7" font-size="16" text-anchor="end">CONCEPT</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="438" viewBox="0 0 960 438" role="img" aria-labelledby="title desc">
+<title id="title">Continuum</title><desc id="desc">An unbroken path crosses two execution windows through a verified checkpoint.</desc>
+<defs><linearGradient id="field" x2="1" y2="1"><stop stop-color="#161e35"/><stop offset="1" stop-color="#0d1420"/></linearGradient><linearGradient id="active"><stop stop-color="#7f9dff"/><stop offset="1" stop-color="#a9ffcb"/></linearGradient><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#879bd2" stroke-opacity=".11"/></pattern></defs>
+<rect x="1" y="1" width="958" height="436" rx="24" fill="url(#field)" stroke="#35415a"/>
+<rect x="16" y="16" width="928" height="406" rx="18" fill="url(#grid)" stroke="none"/>
+<text x="45" y="60" fill="#a9ffcb" font-family="monospace" font-size="19" font-weight="500" letter-spacing="1.1">01 / EXECUTION CONTINUITY</text><text x="776" y="60" fill="#a8b8cc" font-family="monospace" font-size="17" font-weight="500" letter-spacing="1.1">TASK  /  014</text>
+<text x="45" y="138" fill="#ecf3fa" font-family="system-ui, sans-serif" font-size="66" font-weight="750">Keep the task.</text><text x="47" y="179" fill="#a8b8cc" font-family="system-ui, sans-serif" font-size="27" font-weight="500">Across usage windows and agent sessions.</text>
+<rect x="47" y="218" width="405" height="152" rx="17" fill="#151e33" stroke="#43547a"/><rect x="508" y="218" width="405" height="152" rx="17" fill="#152529" stroke="#385e56"/>
+<text x="73" y="253" fill="#a6b7ff" font-family="monospace" font-size="18" font-weight="500" letter-spacing="1.1">A / ACTIVE SESSION</text><text x="536" y="253" fill="#a9ffcb" font-family="monospace" font-size="18" font-weight="500" letter-spacing="1.1">B / CONTINUED SESSION</text>
+<path d="M79 315H234c34 0 51-27 83-27h126" fill="none" stroke="#090e19" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/><path d="M79 315H234c34 0 51-27 83-27h126" fill="none" stroke="url(#active)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M79 315H234c34 0 51-27 83-27h126" fill="none" stroke="#e2faff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M444 288h74" fill="none" stroke="#a8b8cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 7"/><path d="M519 288h88c37 0 53 28 88 28h173" fill="none" stroke="#090e19" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/><path d="M519 288h88c37 0 53 28 88 28h173" fill="none" stroke="#a9ffcb" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M519 288h88c37 0 53 28 88 28h173" fill="none" stroke="#e2faff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="79" cy="315" r="9" fill="#a6b7ff"/><circle cx="868" cy="316" r="9" fill="#a9ffcb"/><g transform="translate(480 288)"><rect x="-27" y="-27" width="54" height="54" rx="12" fill="#152830" stroke="#a9ffcb"/><path d="M-11 0l8 8 15-17" fill="none" stroke="#a9ffcb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="73" y="348" fill="#a8b8cc" font-family="monospace" font-size="16" font-weight="500" letter-spacing="1.1">WORK IN PROGRESS</text><text x="536" y="348" fill="#a8b8cc" font-family="monospace" font-size="16" font-weight="500" letter-spacing="1.1">SAME TASK ID</text>
+<text x="480" y="403" fill="#a8b8cc" font-family="monospace" font-size="18" font-weight="500" text-anchor="middle" letter-spacing="1.4">CHECKPOINT  ·  VERIFIED WORKSPACE</text>
 </svg>
