@@ -39,6 +39,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/m5-offline-disposition.md](design/m5-offline-disposition.md) | M5 offline/live scope and preserved gates |
 | [design/adapter-contract.md](design/adapter-contract.md) | M5.1 typed capability evidence and discovery conformance |
+| [design/codex-adapter-contract.md](design/codex-adapter-contract.md) | M5.2 Codex offline fixture planner and live verification boundary |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |

@@ -81,6 +81,8 @@ D033 (M4.5): exercise existing modules in a composed offline multi-cycle trial w
 
 D034: after PR #19 merged and owner go-ahead, permit reviewed M5 offline preparation only, retaining real M0/M2/M3/M4 and original M5 transfer/release gates. D035: separate environment-scoped capability evidence and explicit advisory mode negotiation from execution; a shared discovery conformance suite validates stable typed reports but never grants dispatch authority. See [disposition](design/m5-offline-disposition.md) and [contract](design/adapter-contract.md).
 
+D036: use exact thread-ID-only Codex App Server read/resume fixture planning, fixed native continuation text, bounded response and settings-subset review, and explicit synthetic authority/native coordination. Never infer safe pause from interrupt acknowledgement or mutate a Goal implicitly. No transport or live permission. See [Codex contract](design/codex-adapter-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

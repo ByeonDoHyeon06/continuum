@@ -1,11 +1,11 @@
 # M5 — Provider integration and explicit task transfer
 
-Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation authorized under [disposition](../design/m5-offline-disposition.md). M5.1 offline discovery contract verified (298/298 on two CI runs); M5.2 next after review. Original live M1–M4 gates remain mandatory for real integration.
+Status: M4 offline evidence accepted (PR #19 merged); M5 offline preparation authorized under [disposition](../design/m5-offline-disposition.md). M5.1 offline discovery contract verified (298/298 on two CI runs); M5.2 offline fixture planner prepared, CI pending. Original live M1–M4 gates remain mandatory for real integration.
 
 ## Work packages
 
 - M5.1 — Offline typed discovery and capability evidence contract implemented and verified (298/298 on two CI runs): exact environment, full inventory, explicit mode assessment, strict wire and stable discovery conformance. No execution authority. See [contract](../design/adapter-contract.md) and [evidence](../../evidence/m5/adapter-contract.md).
-- M5.2 — Codex CLI/App Server adapter: verify observation, exact thread resume, safe controls and optional Goal bridge. No Goal requirement in core.
+- M5.2 — Codex App Server offline reference planner prepared, CI pending: exact thread-ID metadata read/resume, bounded fixture response parsing, subset settings and synthetic authority/Goal guards, fixed continuation candidate, explicit interrupt candidate and diagnostic quota reuse. No Goal requirement in core, no live call or safe-stop verification. See [contract](../design/codex-adapter-contract.md) and [evidence](../../evidence/m5/codex-adapter.md).
 - M5.3 — Claude Code adapter: verify hooks/session identity, quota/reset data, pause boundary and native limit continuation coexistence.
 - M5.3a — After verified Codex → Codex and Claude adapter prerequisites, implement explicit same-host Codex → Claude Code transfer with fresh authorization, portable checkpoint/artifact validation, source quiescence, durable transfer intent, ownership fencing and new destination session receipt. No automatic quota-driven transfer. See [task portability](../design/task-portability.md).
 - M5.4 — Gemini CLI adapter: verify hook overhead, quota semantics and session-ID resume.

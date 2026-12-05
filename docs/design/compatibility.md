@@ -42,3 +42,7 @@ The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles doc
 ## M5.1 offline discovery contract
 
 [Adapter contract](adapter-contract.md) defines typed environment-specific evidence, explicit mode assessment and shared discovery conformance. It does not authenticate evidence, grant live execution or claim any actual provider support. See [offline disposition](m5-offline-disposition.md). Existing compatibility matrix remains feasibility-only.
+
+## M5.2 Codex reference preparation
+
+[Codex offline adapter](codex-adapter-contract.md) provides documented-interface discovery and pure synthetic exact-thread request planning, bounded fixture response checks, Goal ownership guard and diagnostic quota parsing. No provider transport, authenticated receipt, verified safe boundary or full settings proof. No live support upgrade.
