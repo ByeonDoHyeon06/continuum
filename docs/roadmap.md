@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Current phase:** M2 — quota observation and predictive reserve (offline only).  
-**Implementation status:** M1 merged via PR #13; M2.1–M2.2 usage contracts, bounded observation buffer and reserve candidate implemented and locally tested (73/73).  
+**Implementation status:** M1 merged via PR #13; M2.1–M2.3 usage contracts, bounded observation buffer, reserve candidate and quota recheck/backoff planner implemented and locally tested (88/88).  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-M0 offline disposition accepted via PR #3; M1 offline gate merged via PR #13. M2.1–M2.2 local usage observation and reserve candidate tests passed (73/73 total); see [quota contract](design/quota-contract.md) and [M2 evidence](../evidence/m2/quota-reserve.md). Next M2.3 UTC eligibility calculation, error classification and bounded backoff, then M2.4–M2.5 replay and calibration. The M2 live telemetry integration gate remains open; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3; M1 offline gate merged via PR #13. M2.1–M2.3 usage observation, reserve and bounded eligibility/recheck tests passed (88/88 total); see [quota contract](design/quota-contract.md), [eligibility contract](design/eligibility-contract.md) and [M2.3 evidence](../evidence/m2/eligibility.md). Next M2.4 deterministic trace replay and comparison against fixed/reactive policies, then M2.5 calibration. The M2 live telemetry integration gate remains open; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
