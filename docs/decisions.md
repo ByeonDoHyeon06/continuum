@@ -69,6 +69,8 @@ D027: reconcile durable synthetic captured checkpoints transactionally against e
 
 D028 (offline test protocol): use dedicated disposable test subprocess SIGKILL at exact journal/commit boundaries, real SQLite reopen and shared Git fixture verification, and competing wake consumers. Two GitHub-hosted Linux runs verified 231/231 tests each; M3 offline evidence is complete pending PR #18 review and merge. M4.1 synthetic work may then proceed under D023. Preserve live adapter and release gates. See [fault-injection protocol](design/fault-injection-contract.md).
 
+D029 (M4.1): select existing transactional SQLite wakes as authoritative outbox, with read-only bounded pull scheduler and disposable projection instead of a second durable timer registry. Exact ticket revalidation is advisory only, not a lease or execution authority. PR #18 merged; M4 offline may proceed under D023. Real timer/host integration and live gates remain open. See [scheduler contract](design/scheduler-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

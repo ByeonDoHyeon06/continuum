@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -31,6 +31,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/handoff-contract.md](design/handoff-contract.md) | M3.3 bounded native signal, transfer preview and review digest |
 | [design/reconciliation-contract.md](design/reconciliation-contract.md) | M3.4 restart reconciliation, conservative blocking and atomic wake fencing |
 | [design/fault-injection-contract.md](design/fault-injection-contract.md) | M3.5 process fault harness, two verified CI runs and offline disposition |
+| [design/scheduler-contract.md](design/scheduler-contract.md) | M4.1 durable pull scheduler and disposable projection |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |

@@ -1,6 +1,6 @@
 # M3 — Graceful checkpoint and safe pause
 
-Status: M3.1–M3.4 offline implemented and tested; M3.5 offline fault injection verified (231/231 on two CI runs); offline review ready, PR #18 merge pending. Live M3 gate open. PR #17 merged. Depends on M1 and accepted [M2 offline disposition](../design/m2-offline-disposition.md) for synthetic work; actual adapter operations remain gated by M2 live validation and E-M0-02. No live execution or scheduler authorization.
+Status: M3.1–M3.4 offline implemented and tested; M3.5 offline fault injection verified (231/231 on two CI runs); offline review accepted, PR #18 merged. Live M3 gate open. PR #17 merged. Depends on M1 and accepted [M2 offline disposition](../design/m2-offline-disposition.md) for synthetic work; actual adapter operations remain gated by M2 live validation and E-M0-02. No live execution or scheduler authorization.
 
 ## Work packages
 
@@ -20,6 +20,6 @@ Status: M3.1–M3.4 offline implemented and tested; M3.5 offline fault injection
 
 ## Offline disposition
 
-M3 offline engineering and fault-injection evidence is complete, pending review and merge of PR #18. M4.1 synthetic scheduling may then proceed under D023; the original M3 live adapter exit, E-M0-02, M2 live policy/telemetry, actual host authority and quality remain open. No real scheduler activation or release.
+M3 offline engineering and fault-injection evidence is complete and PR #18 merged. M4.1 synthetic scheduling may proceed under D023; the original M3 live adapter exit, E-M0-02, M2 live policy/telemetry, actual host authority and quality remain open. No real scheduler activation or release.
 
 Contracts: [recovery](../design/recovery.md), [usage policy](../design/usage-policy.md), [security](../design/security.md).

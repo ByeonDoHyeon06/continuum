@@ -45,3 +45,7 @@ Fault injection: crash before/after checkpoint and registration, duplicate and o
 ## M3.4 restart reconciliation
 
 [Restart reconciliation](reconciliation-contract.md) adds an explicit transactional recovery path for durable synthetic captures. Recheck exact host/source evidence and workspace; do not reissue ambiguous launches or replay mutations. Captured-checkpoint direct wake/launch/denial and transfer paths are blocked pending their reconciled integration. No actual process or scheduler control; legacy fixtures remain separate.
+
+## M4.1 offline scheduler selection
+
+The [pull scheduler](scheduler-contract.md) uses existing transactional SQLite wakes as authoritative outbox; rebuilds an advisory registration projection and revalidates exact callbacks. No OS service or host launch. A due ticket is not a lease or quota permission. Durable launch fencing remains M4.2.
