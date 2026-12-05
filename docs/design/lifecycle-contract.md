@@ -1,6 +1,6 @@
 # Lifecycle contract v1 (offline)
 
-Implemented M1.1–M1.2a: immutable Python request/execution contracts, pure state reducer, portable checkpoint and explicit transfer candidates. Wire serialization, strict decoding and persisted-state validation belong to M1.3; no untrusted provider event should be passed directly into these functions.
+Implemented M1.1–M1.3: immutable Python request/execution contracts, pure state reducer, portable checkpoint and explicit transfer candidates, strict typed wire codec and SQLite persistence. See [storage contract](storage-contract.md); no untrusted provider event should be passed directly into these functions.
 
 - RequestContract: task ID, scope generation, immutable request/scope references and SHA-256 digests, acceptance criteria, workspace, opt-in authorization, allowed actions/disclosures, global expiry and attempt budget. No provider or session fields. A changed objective requires a newly authorized scope generation.
 - ExecutionBinding: binding ID, monotonic ownership epoch, provider/account/exact session/workspace, configuration and authority fingerprints, authority reference, allowed actions and data classes. Initial registration requires epoch 1 and matching original grant; authority cannot exceed the request.
@@ -10,6 +10,6 @@ Implemented M1.1–M1.2a: immutable Python request/execution contracts, pure sta
 - Completion: COMPLETE requires trusted receipt and all original criteria, not merely TURN_ENDED. Terminal states reject all events. BLOCKED cannot resume automatically.
 - Capability status UNKNOWN by default; mocked/verified values do not constitute provider evidence.
 
-The reducer and transfer functions compute candidates, not executable instructions. M1.3 must strictly decode and validate loaded state, authenticate ingress evidence at the controller boundary, persist full intent/receipt lineage, enforce unique intent IDs and revision CAS, and persist wake changes atomically. M4/M5 must enforce actual exclusive launch ownership, source quiescence, reconcile receipts and durable wake intents before external effects. Receipt strings and metadata digests are not proof of approval, artifact validity or stopped processes. No model inference or I/O in these functions.
+The reducer and transfer functions compute candidates, not executable instructions. M1.3 implements strict decoding, loaded-state consistency checks, intent/receipt lineage, unique intent IDs and revision CAS, and atomic wake changes. The current store is trusted synthetic ingress only; controller-side authentication of real evidence remains pending. M4/M5 must enforce actual exclusive launch ownership, source quiescence, reconcile receipts and durable wake intents before external effects. Receipt strings and metadata digests are not proof of approval, artifact validity or stopped processes. No model inference or I/O in these functions.
 
 See [portability design](task-portability.md), [M1.2a test evidence](../../evidence/m1/portability.md) and [historical M1.1–M1.2 evidence](../../evidence/m1/lifecycle.md).
