@@ -35,6 +35,10 @@ See [task portability](design/task-portability.md). These extend the approved ba
 | D015 | Common portable checkpoint and verified artifact manifest | Transfer task evidence, not incompatible native session histories; revalidate workspace and tests |
 | D016 | Same-host Codex → Claude Code after verified Codex → Codex; Gemini follows | Avoid premature remote coordination and unsupported hosted-control claims; direction-specific evidence |
 
+## Experimental M2 policy decision (2026-12-05)
+
+D017 (candidate, pending replay): preserve exact quota units and require independent window inventory; use bounded observation history and empirical upper consumption-rate quantile with measurement error/age margin, configurable cold-start floor and all-window finish exception. Reject live/unknown coverage in the offline policy. Thresholds and cost estimates are not calibrated; compare against fixed and reactive policies before accepting them. See [quota contract](design/quota-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

@@ -1,6 +1,6 @@
 # M1 — Request lifecycle and skill contract
 
-Status: offline implementation gate passed locally; PR review and merge pending. Depends on: accepted M0 offline disposition.
+Status: offline implementation gate passed and merged via PR #13. Real-provider gates remain open. Depends on: accepted M0 offline disposition.
 
 ## Work packages
 

@@ -25,3 +25,7 @@ Determine the next plausible eligibility time from all limiting windows; if reli
 ## Required tests
 
 Multiple overlapping windows, account consumption from another session, stale events, burst exhaustion, reset without recovery, dynamic thresholds vs fixed thresholds, unknown units, provider/model-specific quota, false positives (premature pause), false negatives (forced exhaustion), and zero additional model calls for observation. Trace replay is a prerequisite for tuning; real account experiments need authorization.
+
+## M2.1–M2.2 implementation update
+
+The offline contracts and reserve candidate are implemented in usage.py and reserve.py. See [quota contract](quota-contract.md) for exact units, expected inventory, measurement freshness, poll gating, empirical quantile, cold-start behavior and limitations. M2.3 eligibility/backoff and M2.4–M2.5 comparison/calibration remain pending; no real telemetry is verified.

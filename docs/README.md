@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate passed locally; review pending** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -14,6 +14,7 @@ Status: **approved design baseline; M1 offline gate passed locally; review pendi
 | [design/skill-contract.md](design/skill-contract.md) | M1.4 opt-in skill protocol, fake-provider simulation and manual fallback |
 | [design/operator-contract.md](design/operator-contract.md) | M1.5 local simulation operator and redacted structured events |
 | [design/usage-policy.md](design/usage-policy.md) | Quota semantics, predictive reserve, checkpoint triggers and fallback |
+| [design/quota-contract.md](design/quota-contract.md) | M2.1–M2.2 offline observation contract and reserve candidate |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
