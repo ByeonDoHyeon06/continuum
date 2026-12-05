@@ -1,6 +1,6 @@
 # Task portability and explicit provider handoff
 
-Status: proposed design extension, 2026-12-05. No cross-provider handoff is implemented or verified. This document defines the target contract; the existing M1.1–M1.2 reducer is still single-binding. D013–D016 in [decisions](../decisions.md) record the change.
+Status: approved design extension; M1.2a in-memory contract implemented and locally tested, 2026-12-05. No real cross-provider handoff is implemented or verified. This document defines the full target protocol; see [lifecycle contract](lifecycle-contract.md) for the implemented subset. D013–D016 in [decisions](../decisions.md) record the change.
 
 ## Two distinct operations
 
@@ -16,7 +16,7 @@ Initial activation authorizes same-session continuation only. Low source quota i
 
 ## Identity and ownership contract (M1.2a)
 
-Separate the immutable RequestContract from the execution binding before durable persistence. Proposed logical shape (not a committed Python API):
+Separate the immutable RequestContract from the execution binding before durable persistence. Logical target shape (the current Python subset is in lifecycle-contract.md; persistence and adapter details remain open):
 
 - RequestContract: task_id, scope_generation, original_request_ref/digest, resolved_scope_ref/digest, acceptance criteria, global expiry and attempt budget, opt-in provenance.
 - ExecutionBinding: binding_id, ownership_epoch (monotonic), provider, opaque account ref, exact native session ID, workspace identity, model/reasoning/configuration fingerprint, destination-specific authority envelope and its fingerprint.
@@ -26,7 +26,7 @@ Separate the immutable RequestContract from the execution binding before durable
 
 Task ID and scope generation survive transfer; only binding/ownership epoch changes. A genuinely changed user objective requires a new scope generation, not a transfer. Every launch, wake, completion, lease and mutation receipt is fenced by task ID, generation, binding ID, ownership epoch, revision and attempt as applicable. Native auto-resume is disabled or demonstrably coordinated before transfer. A stale callback must no-op even if cancellation of an external scheduler fails.
 
-The M1.2a design correction is required before M1.3's first persistent schema. Keep exact-binding checks for ordinary resume. Do not reinterpret an arbitrary mismatch as an allowed transfer. Provider-side live execution remains blocked pending E-M0-02 and the M4 gate. Use fake providers for the ownership protocol until M5.
+M1.2a in-memory correction has been implemented before M1.3's first persistent schema. M1.3 must persist the intent, receipt and ownership lineage atomically and validate decoded state. Keep exact-binding checks for ordinary resume. Do not reinterpret an arbitrary mismatch as an allowed transfer. Provider-side live execution remains blocked pending E-M0-02 and the M4 gate. Use fake providers for the ownership protocol until M5.
 
 ## Portable checkpoint v1 (M1 schema, M3 capture)
 
@@ -56,6 +56,6 @@ Start with one verified local worktree and one controller-owned source/destinati
 
 First real path is Codex → Codex (M4); then a separately verified Claude Code adapter and an explicitly approved Codex → Claude Code transfer on the same host (M5); Gemini follows with its own capability evidence. Hosted surfaces remain research targets. Support is direction-specific; a working Codex → Claude transfer does not prove Claude → Codex or any other pair.
 
-M1: mock identity, epoch, cancellation, strict schema, stale-wake and ownership tests; no live launch. M3: checkpoint reproducibility, dirty state, omission, secret redaction and tamper tests. M4: exact-session resume and source-stop evidence remain mandatory. M5: real same-host transfer with source quiescence, fresh destination authorization, equivalent task criteria, verified artifact state, no parallel writers, no duplicate side effects, terminal and stale-wake rejection, cancellation/crash/ambiguous-launch recovery, permission and disclosure rejection. M6: separate matched transfer evaluation with fixed source/target models and same target provider baseline, not mixed with same-model resume results. No general support or stable transfer claim without evidence.
+M1: in-memory identity, epoch, cancellation and old-owner tests passed; strict wire schema, persistence, fake-host stale-wake and ownership tests remain gates; no live launch. M3: checkpoint reproducibility, dirty state, omission, secret redaction and tamper tests. M4: exact-session resume and source-stop evidence remain mandatory. M5: real same-host transfer with source quiescence, fresh destination authorization, equivalent task criteria, verified artifact state, no parallel writers, no duplicate side effects, terminal and stale-wake rejection, cancellation/crash/ambiguous-launch recovery, permission and disclosure rejection. M6: separate matched transfer evaluation with fixed source/target models and same target provider baseline, not mixed with same-model resume results. No general support or stable transfer claim without evidence.
 
 See [architecture](architecture.md), [recovery](recovery.md), [security](security.md), [compatibility](compatibility.md), and [evaluation](evaluation.md).
