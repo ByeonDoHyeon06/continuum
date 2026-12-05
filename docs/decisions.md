@@ -61,6 +61,8 @@ D023 (owner-directed offline scope review; effective after PR #17 merge): M2.7d 
 
 D024: require a complete operation inventory, settled outcomes and explicit quiescence for the new offline checkpoint path; fence the episode by exact task revision/attempt/owner and enforce an exclusive deadline. Forced, unknown or post-drain activity blocks instead of blindly replaying. In-memory synthetic evidence only; durable capture and live authentication remain separate. See [drain contract](design/drain-contract.md).
 
+D025: reuse PortableCheckpoint v1 and SQLite journal transaction for scoped durable capture; reserve capture:v1 references binding source revision and evidence digest. Verify actual allowlisted changed index/worktree hashes in a trusted shared workspace; do not copy arbitrary bytes or assert host quiescence. Legacy mock paths remain distinguishable; mandatory resume verification and independent artifact restoration are future work. See [capture contract](design/capture-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

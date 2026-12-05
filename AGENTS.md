@@ -1,6 +1,6 @@
 # Continuum — Contributor instructions
 
-PR #3 accepted the M0 offline disposition. M1 offline Core and operator gate passed and merged via PR #13; M2 offline integration review is recorded in docs/design/m2-offline-disposition.md; PR #17 merged; M3.1 synthetic drain is implemented and tested. M3.2 is next after review. Real-provider gates remain open.
+PR #3 accepted the M0 offline disposition. M1 offline Core and operator gate passed and merged via PR #13; M2 offline integration review is recorded in docs/design/m2-offline-disposition.md; PR #17 merged; M3.1–M3.2 synthetic drain and shared-workspace capture are implemented and tested. M3.3 is next after review. Real-provider gates remain open.
 
 1. Read [docs/roadmap.md](docs/roadmap.md) and [docs/README.md](docs/README.md).
 2. Identify the first incomplete milestone and its relevant plan. Complete that milestone's next authorized task; do not infer permission to begin a later milestone.

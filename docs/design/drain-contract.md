@@ -17,3 +17,7 @@ persist rechecks the exact original snapshot and fake-provider capability. DRAIN
 The inventory, receipts, sequence and deadline are in-memory assertions. No durable drain episode, evidence authentication, physical process stop, atomic host quiescence lease or real artifact verification is implemented. The single caller must serialize delivery and persistence and reconcile missing events; this is not an event transport or concurrency primitive. The checkpoint still has M1 synthetic evidence; receipt provenance and durable capture are M3.2 work. An interrupted process may have had side effects that cannot be reconstructed. Never automatically replay, commit, roll back or kill an external operation. M3.4 must reconcile incomplete actions and recover conservatively after restart. The live M2/E-M0-02 gates remain mandatory.
 
 See [evidence](../../evidence/m3/drain.md) and [recovery contract](recovery.md).
+
+## M3.2 extension
+
+The explicitly selected capture path retains accepted synthetic events and inventory and atomically binds them to an actual trusted shared-workspace manifest. See [capture contract](capture-contract.md). The earlier persist path remains a mock fixture; no live host quiescence or universal checkpoint enforcement is asserted.

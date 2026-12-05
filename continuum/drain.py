@@ -89,6 +89,10 @@ class DrainEpisode:
                 or len({o.operation_id for o in operations}) != len(operations) or type(inventory_complete) is not bool):
             raise ContractError('invalid operation inventory')
         self._task = task
+        self._started_at = at
+        self._operations = operations
+        self._inventory_receipt = inventory_receipt
+        self._events = []
         self._fence = Fence.of(task)
         self._deadline = deadline
         self._pending = {o.operation_id:o for o in operations}
@@ -131,6 +135,7 @@ class DrainEpisode:
             return self.status
         self._sequence, self._event_at = event.sequence, event.at
         self._receipts.add(event.receipt)
+        self._events.append((event,now))
         if event.signal == Signal.FORCED:
             self._block('forced-interruption')
         elif event.signal == Signal.NEW_OPERATION:
@@ -165,3 +170,24 @@ class DrainEpisode:
             return StepResult('waiting',task,self.reason)
         return controller.checkpoint(provider,task,now,due_at=due_at,
                                      passed_criteria=passed_criteria,data_classes=data_classes)
+
+    def capture(self, controller, provider, task, now, *, root, allowed_paths, due_at,
+                native_history_ref, progress_ref, next_action_ref, criteria, data_classes=(),
+                explicitly_authorized=False):
+        """Durable evidence-bearing path; old checkpoint API remains mock-only."""
+        from .capture import CaptureEvidence, ReceivedBoundary, capture_workspace
+        if type(controller) is not SimulationController or type(provider) is not FakeProvider or task != self._task:
+            raise ContractError('foreign drain capture')
+        controller._current(task, now, provider)
+        self.expire(now)
+        if self.status != DrainStatus.READY or not provider.pause:
+            raise ContractError('capture requires cooperative boundary')
+        manifest=capture_workspace(root,allowed_paths,explicitly_authorized=explicitly_authorized)
+        evidence=CaptureEvidence(task,self._started_at,self._deadline,self._operations,self._inventory_receipt,
+                                 tuple(ReceivedBoundary(e,t) for e,t in self._events),now,manifest,
+                                 native_history_ref,progress_ref,next_action_ref,criteria,data_classes)
+        cp=evidence.checkpoint()
+        from .portability import fingerprint
+        event=controller._event(task,Action.CHECKPOINT,now,checkpoint_ref=cp.checkpoint_id,
+                                checkpoint_digest=fingerprint(cp),wake_ref='wake:'+fingerprint(cp))
+        return controller.store.apply(event,checkpoint=cp,due_at=due_at,capture=evidence)
