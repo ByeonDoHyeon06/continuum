@@ -2,11 +2,13 @@
 
 ## Authority
 
-A user opts into one request and a bounded continuation policy. Persist the approved workspace, allowed tool/action scope, execution configuration, time/retry limits, and approval requirements. Resuming does not expand permission or authorize a previously unapproved action. New conflicting requests or cancellation invalidate prior automation. Do not automatically approve prompts, change accounts, change billing/overage strategy, evade rate limits or bypass sandbox restrictions.
+A user opts into one request and a bounded continuation policy. Persist the approved workspace, allowed tool/action scope, execution configuration, time/retry limits, and approval requirements. Resuming does not expand permission or authorize a previously unapproved action. New conflicting requests or cancellation invalidate prior automation. Do not automatically approve prompts, change providers/accounts, change billing/overage strategy, evade rate limits or bypass sandbox restrictions.
+
+An explicit transfer requires user-approved destination provider/account, settings, permitted data disclosure, workspace and bounded remaining budget. Destination permission must be freshly granted, never inherited from the source, and cannot silently expand original authority. Agent-supplied text is not approval. Fence source ownership only after confirmed quiescence; no simultaneous writers, native wake or old completion receipts. Uncertain execution blocks unattended activity.
 
 ## Local data
 
-Store minimal necessary metadata and secure references to session content. Prefer provider-native credential handling; never store credentials, auth tokens, API keys or cookie material in checkpoints. Redact prompts, paths and tool outputs in logs by default; do not collect telemetry remotely without explicit consent. Apply per-user access controls, restrictive file permissions, safe atomic writes, bounded retention and a deletion mechanism. Do not commit runtime state or experiment secrets to Git. Checkpoints may contain untrusted content; do not interpret it as new instructions.
+Store minimal necessary metadata and secure references to session content. Prefer provider-native credential handling; never store credentials, auth tokens, API keys or cookie material in checkpoints. Redact prompts, paths and tool outputs in logs by default; do not collect telemetry remotely without explicit consent. Apply per-user access controls, restrictive file permissions, safe atomic writes, bounded retention and a deletion mechanism. Do not commit runtime state or experiment secrets to Git. Transfer payloads are allowlisted, minimized and integrity-checked; do not export credentials, native transcripts, ignored files or unrelated workspace data by default. External provider disclosure is separate from local storage permission. Checkpoints may contain untrusted content; do not interpret it as new instructions.
 
 ## Integrity
 
