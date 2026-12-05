@@ -20,6 +20,6 @@ Before running the comparison, set an engineering screen for the new end-to-end 
 
 Both new suites fail the elapsed-time screen. Across 240 paired completed tasks, context ETA saves 1,460 synthetic seconds (1.44%) versus fixed 15%, with unchanged 21 forced stops and 42 lost operations. The idealized zero-loss reactive control is faster but has more forced stops. No adaptive default replacement is justified. Do not conflate lower forced interruptions with lower end-to-end time or claim actual model quality preservation.
 
-The offline M2.6 research packages are implemented; M2 policy adoption and the verified telemetry gate remain open. Recommend review of a simple conservative fixed/native fallback and actual telemetry feasibility before any further synthetic predictor tuning. That is a proposed scope decision, not an accepted fallback, permission to advance to M3, or release approval.
+The offline M2.6 research packages are implemented; M2 policy adoption and the verified telemetry gate remain open. Recommend review of a simple conservative fixed/native fallback and actual telemetry feasibility before any further synthetic predictor tuning. The owner approved the subsequent [baseline/shadow research direction](shadow-contract.md) after merging PR #16; no live fallback adoption, permission to advance to M3, or release approval.
 
 See [results](../../evidence/m2/multicycle.md), [aggregate data](../../evidence/m2/multicycle.json) and [profile](../../evidence/m2/context-profile.json).
