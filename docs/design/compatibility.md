@@ -29,7 +29,7 @@ Capabilities are granular: observe quota, reset timestamp, event stream, safe bo
 - Reactive: reliable exhausted-state/session recovery exists but proactive reserve cannot be supported.
 - Manual: checkpoint only or instructions; no autonomous resume claim.
 
-Different providers may support different modes. No UI scraping, private endpoint, credential extraction or hidden fallback as default. A compatibility decision must be tested against permission boundaries and applicable provider policies. Goals must remain optional so non-Codex hosts can implement the same core request contract. Do not use model provider substitution as a fallback.
+Different providers may support different modes. No UI scraping, private endpoint, credential extraction or hidden fallback as default. A compatibility decision must be tested against permission boundaries and applicable provider policies. Goals must remain optional so non-Codex hosts can implement the same core request contract. Do not use model provider substitution as a fallback. Track same-session resume and explicit transfer separately: source safe-stop/export, destination new-session/import, fresh authority and exclusive ownership must be verified per direction. First planned real path is Codex → Codex (M4), then Codex → Claude Code same-host transfer (M5), then Gemini. Cross-host and hosted interfaces remain research/deferred. See [task portability](task-portability.md).
 
 ## M0 investigation update
 
