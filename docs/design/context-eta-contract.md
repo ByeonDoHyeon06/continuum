@@ -25,4 +25,4 @@ Use a new synthetic archive (seed 20261210; 900 tasks) and two unseen sets of 24
 
 M2.6b result: 17 DRAIN overrides across 480 traces; both suites improve first-stop completion and useful work without increasing forced stops, but neither meets the minimum 5% work improvement or 10% forced-stop reduction in the existing gate. No default change. Retain [raw results](../../evidence/m2/context-eta.json) and [evidence](../../evidence/m2/context-eta.md). The disclosed sets are no longer unseen.
 
-M2.6c remains next: evaluate full task continuation across multiple quota cycles, including actual modeled handoff/recheck/recovery costs and overhead profiling, with fresh tests and explicit disposition. Do not infer live safety or skip real telemetry/host integration gates.
+M2.6c [multi-cycle evaluation](multicycle-contract.md) completed offline with fresh tests, modeled checkpoint/recheck/recovery costs and advisor CPU profiling. Both paired elapsed-time screens fail. No default change; do not infer live safety or skip real telemetry/host integration gates.

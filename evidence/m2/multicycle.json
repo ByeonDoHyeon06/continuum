@@ -1,0 +1,427 @@
+{
+  "schema_version": 1,
+  "seeds": [
+    20261213,
+    20261214
+  ],
+  "cases_per_suite": 120,
+  "wall_ticks": 400,
+  "redo": 2,
+  "max_cycles": 24,
+  "matched": {
+    "metrics": {
+      "native-zero-loss": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 35940,
+        "completed_seconds_sum": 35940,
+        "pauses": 0,
+        "forced": 72,
+        "unknown": 0,
+        "recoveries": 72,
+        "rework": 0,
+        "polls": 152,
+        "overrides": 0,
+        "wait_seconds": 20140,
+        "recovery_seconds": 720,
+        "checkpoint_seconds": 0,
+        "operation_seconds": 15080,
+        "work_spent": [
+          7357,
+          59186
+        ],
+        "overhead_spent": [
+          72,
+          720
+        ]
+      },
+      "reactive": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 38800,
+        "completed_seconds_sum": 38800,
+        "pauses": 0,
+        "forced": 77,
+        "unknown": 0,
+        "recoveries": 77,
+        "rework": 154,
+        "polls": 162,
+        "overrides": 0,
+        "wait_seconds": 21360,
+        "recovery_seconds": 770,
+        "checkpoint_seconds": 0,
+        "operation_seconds": 16670,
+        "work_spent": [
+          8412,
+          67295
+        ],
+        "overhead_spent": [
+          77,
+          770
+        ]
+      },
+      "fixed-5": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 41590,
+        "completed_seconds_sum": 41590,
+        "pauses": 69,
+        "forced": 39,
+        "unknown": 39,
+        "recoveries": 108,
+        "rework": 78,
+        "polls": 1370,
+        "overrides": 0,
+        "wait_seconds": 24290,
+        "recovery_seconds": 1080,
+        "checkpoint_seconds": 760,
+        "operation_seconds": 15460,
+        "work_spent": [
+          7612,
+          60688
+        ],
+        "overhead_spent": [
+          300,
+          2381
+        ]
+      },
+      "fixed-10": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 43190,
+        "completed_seconds_sum": 43190,
+        "pauses": 96,
+        "forced": 20,
+        "unknown": 37,
+        "recoveries": 116,
+        "rework": 40,
+        "polls": 1354,
+        "overrides": 0,
+        "wait_seconds": 26110,
+        "recovery_seconds": 1160,
+        "checkpoint_seconds": 1040,
+        "operation_seconds": 14880,
+        "work_spent": [
+          7282,
+          58112
+        ],
+        "overhead_spent": [
+          391,
+          3000
+        ]
+      },
+      "fixed-15": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 45660,
+        "completed_seconds_sum": 45660,
+        "pauses": 120,
+        "forced": 8,
+        "unknown": 37,
+        "recoveries": 128,
+        "rework": 16,
+        "polls": 1366,
+        "overrides": 0,
+        "wait_seconds": 28580,
+        "recovery_seconds": 1280,
+        "checkpoint_seconds": 1230,
+        "operation_seconds": 14570,
+        "work_spent": [
+          7069,
+          56635
+        ],
+        "overhead_spent": [
+          447,
+          3382
+        ]
+      },
+      "adaptive": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 63970,
+        "completed_seconds_sum": 63970,
+        "pauses": 185,
+        "forced": 6,
+        "unknown": 42,
+        "recoveries": 191,
+        "rework": 12,
+        "polls": 1478,
+        "overrides": 0,
+        "wait_seconds": 45670,
+        "recovery_seconds": 1910,
+        "checkpoint_seconds": 1860,
+        "operation_seconds": 14530,
+        "work_spent": [
+          7073,
+          56597
+        ],
+        "overhead_spent": [
+          685,
+          5210
+        ]
+      },
+      "context-eta": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 44390,
+        "completed_seconds_sum": 44390,
+        "pauses": 117,
+        "forced": 8,
+        "unknown": 37,
+        "recoveries": 125,
+        "rework": 16,
+        "polls": 1360,
+        "overrides": 8,
+        "wait_seconds": 27370,
+        "recovery_seconds": 1250,
+        "checkpoint_seconds": 1200,
+        "operation_seconds": 14570,
+        "work_spent": [
+          7069,
+          56635
+        ],
+        "overhead_spent": [
+          435,
+          3292
+        ]
+      }
+    },
+    "paired": {
+      "both_completed": 120,
+      "fixed_seconds": 45660,
+      "eta_seconds": 44390,
+      "eta_faster": 4,
+      "eta_slower": 0
+    },
+    "gate": false
+  },
+  "shifted": {
+    "metrics": {
+      "native-zero-loss": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 44670,
+        "completed_seconds_sum": 44670,
+        "pauses": 0,
+        "forced": 90,
+        "unknown": 0,
+        "recoveries": 90,
+        "rework": 0,
+        "polls": 193,
+        "overrides": 0,
+        "wait_seconds": 25740,
+        "recovery_seconds": 900,
+        "checkpoint_seconds": 0,
+        "operation_seconds": 18030,
+        "work_spent": [
+          8539,
+          68779
+        ],
+        "overhead_spent": [
+          90,
+          900
+        ]
+      },
+      "reactive": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 47550,
+        "completed_seconds_sum": 47550,
+        "pauses": 0,
+        "forced": 94,
+        "unknown": 0,
+        "recoveries": 94,
+        "rework": 188,
+        "polls": 204,
+        "overrides": 0,
+        "wait_seconds": 26660,
+        "recovery_seconds": 940,
+        "checkpoint_seconds": 0,
+        "operation_seconds": 19950,
+        "work_spent": [
+          9639,
+          77269
+        ],
+        "overhead_spent": [
+          94,
+          940
+        ]
+      },
+      "fixed-5": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 49290,
+        "completed_seconds_sum": 49290,
+        "pauses": 91,
+        "forced": 40,
+        "unknown": 45,
+        "recoveries": 131,
+        "rework": 80,
+        "polls": 1637,
+        "overrides": 0,
+        "wait_seconds": 28740,
+        "recovery_seconds": 1310,
+        "checkpoint_seconds": 1020,
+        "operation_seconds": 18220,
+        "work_spent": [
+          8757,
+          70065
+        ],
+        "overhead_spent": [
+          396,
+          3153
+        ]
+      },
+      "fixed-10": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 53170,
+        "completed_seconds_sum": 53170,
+        "pauses": 125,
+        "forced": 18,
+        "unknown": 43,
+        "recoveries": 143,
+        "rework": 36,
+        "polls": 1627,
+        "overrides": 0,
+        "wait_seconds": 32820,
+        "recovery_seconds": 1430,
+        "checkpoint_seconds": 1320,
+        "operation_seconds": 17600,
+        "work_spent": [
+          8324,
+          66774
+        ],
+        "overhead_spent": [
+          502,
+          3834
+        ]
+      },
+      "fixed-15": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 55440,
+        "completed_seconds_sum": 55440,
+        "pauses": 139,
+        "forced": 13,
+        "unknown": 43,
+        "recoveries": 152,
+        "rework": 26,
+        "polls": 1661,
+        "overrides": 0,
+        "wait_seconds": 35010,
+        "recovery_seconds": 1520,
+        "checkpoint_seconds": 1450,
+        "operation_seconds": 17460,
+        "work_spent": [
+          8260,
+          66288
+        ],
+        "overhead_spent": [
+          547,
+          4152
+        ]
+      },
+      "adaptive": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 75090,
+        "completed_seconds_sum": 75090,
+        "pauses": 228,
+        "forced": 7,
+        "unknown": 48,
+        "recoveries": 235,
+        "rework": 14,
+        "polls": 1788,
+        "overrides": 0,
+        "wait_seconds": 53120,
+        "recovery_seconds": 2350,
+        "checkpoint_seconds": 2310,
+        "operation_seconds": 17310,
+        "work_spent": [
+          8157,
+          65400
+        ],
+        "overhead_spent": [
+          856,
+          6470
+        ]
+      },
+      "context-eta": {
+        "cases": 120,
+        "completed": 120,
+        "blocked": 0,
+        "deadline": 0,
+        "cycle_limit": 0,
+        "elapsed_sum": 55250,
+        "completed_seconds_sum": 55250,
+        "pauses": 137,
+        "forced": 13,
+        "unknown": 42,
+        "recoveries": 150,
+        "rework": 26,
+        "polls": 1657,
+        "overrides": 9,
+        "wait_seconds": 34860,
+        "recovery_seconds": 1500,
+        "checkpoint_seconds": 1430,
+        "operation_seconds": 17460,
+        "work_spent": [
+          8260,
+          66288
+        ],
+        "overhead_spent": [
+          539,
+          4092
+        ]
+      }
+    },
+    "paired": {
+      "both_completed": 120,
+      "fixed_seconds": 55440,
+      "eta_seconds": 55250,
+      "eta_faster": 6,
+      "eta_slower": 0
+    },
+    "gate": false
+  }
+}

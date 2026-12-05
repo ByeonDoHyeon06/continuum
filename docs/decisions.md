@@ -49,6 +49,8 @@ D019: separate quota runway and task-completion ETA; use opt-in, local, scoped m
 
 D020 (experimental, not adopted): compare phase-conditioned joint completion demand/time with available native-window budgets, treat censoring conservatively and separate lag risk from future demand. Use only synthetic phase labels and static scoped archives in M2.6b. Both fresh synthetic suites fail the existing practical gate despite limited gains; retain defaults. See [context ETA contract](design/context-eta-contract.md).
 
+D021 (proposed disposition): M2.6c multi-cycle replay fails the predeclared elapsed-time screen. Keep ETA research opt-in/offline and retain defaults; consider a simpler conservative fixed/native fallback and actual telemetry feasibility before further predictor tuning. No fallback adopted and no milestone or release gate waived. See [multi-cycle contract](design/multicycle-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

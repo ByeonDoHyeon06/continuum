@@ -13,11 +13,11 @@ Status: in progress (offline only). Depends on: merged M1 offline gate (PR #13).
 - M2.6 — Owner-approved predictive reserve redesign: separate time-to-quota from time-to-completion, using historical task metadata without model calls.
   - M2.6a — Implemented and locally tested: bounded duration samples including right-censoring, same-reset quota runway, conditional empirical completion interval, explicit simulation advisor, 480 held-out cases; no policy improvement or default change.
   - M2.6b — Implemented and locally tested: phase-conditioned censored cohort and joint native-window residual-demand/time prediction, telemetry-age margin separated from future cost, next-operation error guard, cold-start abstention. 900 archive tasks, 480 new evaluation cases including shifted phase duration. 17 overrides; limited first-stop gains, neither adoption gate passed. See [context ETA contract](../design/context-eta-contract.md).
-  - M2.6c — Pending: multi-cycle continuation/recheck, measured new observer/ETA overhead, quality and cost comparison, explicit go/no-go. See [ETA contract](../design/eta-contract.md).
+  - M2.6c — Offline multi-cycle experiment implemented and locally tested: common M2.3 recheck, independent wall demand, assumed checkpoint/recovery costs, bounded redo and native-zero-loss control. 240 fresh tasks, seven policies, 1,680 runs; all complete, context ETA saves 1.44% elapsed versus fixed 15% but fails both 5% screens. Local advisor CPU profile recorded; actual quality/overhead and live gate unverified. No policy adoption. See [contract](../design/multicycle-contract.md).
 
 ## Implementation evidence
 
-125/125 local tests passed: 115 prior regression, 10 context ETA. [M2.6b evidence](../../evidence/m2/context-eta.md): 2,880 matched runs across 480 new traces. [M2.6a evidence](../../evidence/m2/eta-redesign.md): 2,880 matched synthetic runs, zero ETA overrides. See [M2.4 baseline](../../evidence/m2/replay.md). See [M2.3 evidence](../../evidence/m2/eligibility.md). See [quota contract](../design/quota-contract.md) and [evidence](../../evidence/m2/quota-reserve.md). The code is a simulation-only observation/policy layer with no external I/O. Synthetic first-stop replay and calibration are implemented; the calibration acceptance gate failed. Full task continuation, actual quota reads, accepted replacement policy and live observer resource measurement remain pending. The M2 milestone exit remains open.
+134/134 local tests passed: 125 prior regression, 9 multi-cycle. [M2.6c evidence](../../evidence/m2/multicycle.md). [M2.6b evidence](../../evidence/m2/context-eta.md): 2,880 matched runs across 480 new traces. [M2.6a evidence](../../evidence/m2/eta-redesign.md): 2,880 matched synthetic runs, zero ETA overrides. See [M2.4 baseline](../../evidence/m2/replay.md). See [M2.3 evidence](../../evidence/m2/eligibility.md). See [quota contract](../design/quota-contract.md) and [evidence](../../evidence/m2/quota-reserve.md). The code is a simulation-only observation/policy layer with no external I/O. Synthetic first-stop replay and calibration are implemented; the calibration acceptance gate failed. Synthetic multi-cycle task continuation is now tested; actual quota reads, accepted policy and live observer resource measurement remain pending. The M2 milestone exit remains open.
 
 ## Verification and gate
 
@@ -25,7 +25,7 @@ Status: in progress (offline only). Depends on: merged M1 offline gate (PR #13).
 - [ ] No unit conflation or false certainty from missing/reset data; unsafe mode explicitly unavailable.
 - [x] Offline replay tests demonstrate deterministic decisions and bounded polling (no live observer loop).
 - [ ] Reserve never forces reduced reasoning, model change or skipped required verification.
-- [ ] Comparative traces, uncertainty and local profiling recorded in M2.4–M2.5; no new threshold justified for adoption. M2.6a evaluated without improvement; M2.6b limited gains but both gates false; M2.6c and explicit policy decision pending (do not mark passed).
+- [ ] Comparative traces, uncertainty and local profiling recorded in M2.4–M2.5; no new threshold justified for adoption. M2.6a evaluated without improvement; M2.6b limited gains, M2.6c below paired elapsed-time screen; offline research no-go. Explicit fallback decision and verified telemetry pending (do not mark passed).
 - [ ] At least one verified telemetry source from M0 is exercised in a bounded integration test.
 
 Contract: [usage policy](../design/usage-policy.md).
