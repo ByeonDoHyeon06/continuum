@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" role="img" aria-labelledby="title desc"><title id="title">Continuum</title><desc id="desc">열린 C 안의 작은 체크포인트.</desc><g transform="translate(0 0) scale(1)">
-<rect x="0" y="0" width="80" height="80" rx="24" fill="#E6DDFB" stroke="#D6C8F0"/>
-<path d="M49.8 28.6a15.4 15.4 0 1 0 0 22.8" fill="none" stroke="#6851A9" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="50.7" y="35.7" width="8.6" height="8.6" rx="2.1" fill="#326C59" transform="rotate(45 55 40)"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" role="img" aria-labelledby="title desc"><title id="title">Continuum</title><desc id="desc">모서리가 열린 각진 C와 같은 크기의 체크포인트.</desc><g transform="translate(4 4) scale(1)"><rect x="0" y="0" width="72" height="72" fill="#465B66" stroke="none" rx="4"/><path d="M16 18h37v8H24v20h16v8H16z" fill="#F4F3EE"/><rect x="46" y="46" width="8" height="8" fill="#F4F3EE" stroke="none" rx="0"/></g></svg>
