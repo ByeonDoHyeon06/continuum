@@ -1,20 +1,24 @@
 from dataclasses import FrozenInstanceError, replace
 import unittest
-from continuum.lifecycle import (Action, Binding, Capabilities, ContractError, Event,
-                                 State, Support, TaskContract, reduce, register)
+from continuum.lifecycle import (Action, ExecutionBinding, Capabilities, ContractError, Event,
+                                 State, Support, RequestContract, reduce, register)
 
 
 class LifecycleTests(unittest.TestCase):
     def setUp(self):
-        self.binding = Binding('fake', 'account', 'session', 'workspace', 'config', 'authority')
-        self.contract = TaskContract('task', 1, 'request-ref', 'scope-ref', ('test', 'review'),
-                                     self.binding, 100, 3, True)
-        self.task = register(self.contract, 1)
+        self.binding = ExecutionBinding('fake', 'account', 'session', 'workspace', 'config', 'authority',
+                                        'binding1', 1, 'grant1', ('write',), ('code',))
+        self.contract = RequestContract('task', 1, 'request-ref', 'scope-ref', ('test', 'review'),
+                                        100, 3, True, 'a' * 64, 'b' * 64, 'workspace',
+                                        'grant1', ('write',), ('code',))
+        self.task = register(self.contract, self.binding, 1)
 
     def event(self, task, action, **kw):
         values = dict(task_id=task.contract.task_id, generation=task.contract.generation,
                       revision=task.revision, attempt=task.attempt, action=action,
-                      at=task.updated_at + 1, binding=self.binding)
+                      at=task.updated_at + 1, binding=task.binding,
+                      binding_id=task.binding.binding_id if task.binding else None,
+                      ownership_epoch=task.ownership_epoch)
         values.update(kw)
         return Event(**values)
 
@@ -26,7 +30,7 @@ class LifecycleTests(unittest.TestCase):
 
     def waiting(self):
         return self.step(self.step(self.running(), Action.DRAIN), Action.CHECKPOINT,
-                         checkpoint_ref='cp', wake_ref='wake1')
+                         checkpoint_ref='cp', checkpoint_digest='c'*64, wake_ref='wake1')
 
     def resuming(self):
         return self.step(self.waiting(), Action.WAKE, quota_ready=True, wake_ref='wake1')
@@ -39,11 +43,11 @@ class LifecycleTests(unittest.TestCase):
     def test_contract_rejects_invalid_values(self):
         for changes in ({'opted_in': False}, {'generation': True}, {'schema_version': 2},
                         {'criteria': []}, {'criteria': ('a', 'a')}, {'max_attempts': 0},
-                        {'scope_ref': ' '}, {'binding': None}):
+                        {'scope_ref': ' '}, {'request_digest': 'invalid'}):
             with self.subTest(changes=changes), self.assertRaises(ContractError):
                 replace(self.contract, **changes)
         with self.assertRaises(ContractError):
-            register(self.contract, 100)
+            register(self.contract, self.binding, 100)
         with self.assertRaises(ContractError):
             Capabilities(observation='verified')
         self.assertEqual(Capabilities().observation, Support.UNKNOWN)
@@ -67,13 +71,13 @@ class LifecycleTests(unittest.TestCase):
         t = self.running()
         for i in (1, 2):
             t = self.step(t, Action.DRAIN)
-            t = self.step(t, Action.CHECKPOINT, checkpoint_ref=f'cp{i}', wake_ref=f'w{i}')
+            t = self.step(t, Action.CHECKPOINT, checkpoint_ref=f'cp{i}', checkpoint_digest='c'*64, wake_ref=f'w{i}')
             t = self.step(t, Action.WAKE, quota_ready=True, wake_ref=f'w{i}')
             t = self.step(t, Action.LAUNCHED, evidence_ref=f'launch{i}')
             self.assertIs(t.contract, self.contract)
             self.assertEqual(t.attempt, i + 1)
             self.assertIsNone(t.wake_ref)
-        t = self.step(self.step(t, Action.DRAIN), Action.CHECKPOINT, checkpoint_ref='cp3', wake_ref='w3')
+        t = self.step(self.step(t, Action.DRAIN), Action.CHECKPOINT, checkpoint_ref='cp3', checkpoint_digest='c'*64, wake_ref='w3')
         with self.assertRaises(ContractError):
             self.step(t, Action.WAKE, quota_ready=True, wake_ref='w3')
 
@@ -116,7 +120,7 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             self.step(t, Action.DEFER, checkpoint_ref='different', wake_ref='wake2')
         with self.assertRaises(ContractError):
-            self.step(t, Action.DEFER, checkpoint_ref='cp', wake_ref='wake1')
+            self.step(t, Action.DEFER, checkpoint_ref='cp', checkpoint_digest='c'*64, wake_ref='wake1')
         t = self.step(t, Action.DEFER, checkpoint_ref='cp', wake_ref='wake2')
         with self.assertRaises(ContractError):
             self.step(t, Action.WAKE, quota_ready=True, wake_ref='wake1')
@@ -144,7 +148,7 @@ class LifecycleTests(unittest.TestCase):
         for t in states:
             for action in Action:
                 allowed = t.state in edges and action in edges[t.state] | {Action.BLOCK, Action.CANCEL, Action.SUPERSEDE, Action.FAIL}
-                kw = dict(checkpoint_ref='cp', wake_ref='wake2', quota_ready=True,
+                kw = dict(checkpoint_ref='cp', checkpoint_digest='c'*64, wake_ref='wake2', quota_ready=True,
                           evidence_ref='receipt', verified_criteria=('test', 'review'))
                 if action == Action.WAKE:
                     kw['wake_ref'] = t.wake_ref
