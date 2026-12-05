@@ -47,6 +47,8 @@ D018 (proposed for review): retain existing experimental implementation, do not 
 
 D019: separate quota runway and task-completion ETA; use opt-in, local, scoped metadata and distinguish censored from completed observations. Keep the original reserve policy unchanged unless the combined predictor passes comparative gates. M2.6a uses synthetic records and a conservative empirical interval; no real user history collection or deployment is authorized, and no practical improvement was found. M2.6b/c continue research. See [ETA contract](design/eta-contract.md).
 
+D020 (experimental, not adopted): compare phase-conditioned joint completion demand/time with available native-window budgets, treat censoring conservatively and separate lag risk from future demand. Use only synthetic phase labels and static scoped archives in M2.6b. Both fresh synthetic suites fail the existing practical gate despite limited gains; retain defaults. See [context ETA contract](design/context-eta-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

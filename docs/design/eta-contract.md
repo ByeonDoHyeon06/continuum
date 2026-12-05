@@ -1,6 +1,6 @@
 # Task-completion ETA and quota runway (M2.6)
 
-Status: M2.6a offline experimental model implemented; no policy adoption. This direction was authorized by the owner on 2026-12-05: learn from task start time, quota change and prior usage/task patterns rather than predicting exhaustion alone.
+Status: M2.6a/b offline experimental models implemented; no policy adoption. This direction was authorized by the owner on 2026-12-05: learn from task start time, quota change and prior usage/task patterns rather than predicting exhaustion alone.
 
 ## Two independent estimates
 
@@ -17,7 +17,7 @@ An explicitly injected ETA advisor can reconsider only fixed-15% DRAIN in the of
 ## Next work and gates
 
 - M2.6a: dual-time contract, censored history, replay advisor and initial held-out experiments (implemented; policy result NO-GO).
-- M2.6b: improve operation-risk prediction and task-phase features; separate observation age from future consumption, examine censoring/selection bias and cold starts, compare calibrated models with fixed and original adaptive controls on new untouched traces. Do not reuse the disclosed seeds as independent tests.
+- M2.6b: [phase-conditioned joint ETA](context-eta-contract.md) implemented with gross-demand trajectories, operation-risk guard, lag-only rate margin, censored cohorts and cold-start abstention. Two fresh synthetic sets show limited gains (17 overrides) but fail the practical adoption gate. No default change. Do not reuse disclosed seeds as independent tests.
 - M2.6c: multi-cycle continuation/recheck experiment including checkpoint and recovery cost, quality preservation, measured observer/ETA overhead and explicit go/no-go. Real telemetry/host verification and authorization remain mandatory. No M3 advancement or release gate without an accepted M2 disposition.
 
 See [evidence](../../evidence/m2/eta-redesign.md) and [previous calibration](calibration-contract.md).
