@@ -1,14 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 463" width="480" height="463" role="img" aria-labelledby="title desc"><title id="title">작업은 이어집니다</title><desc id="desc">작업 실행과 재개 사이에 체크포인트가 저장됩니다.</desc><rect x="0.5" y="0.5" width="479" height="462" rx="22" fill="#F5F2EB" stroke="#D6D1C6"/>
-<text x="27" y="51" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="16" font-weight="550" text-anchor="start" fill="#595B54">CONTINUUM</text><text x="453" y="51" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="16" font-weight="550" text-anchor="end" fill="#595B54">01</text>
-<path d="M27 71H453M27 390H453" fill="none" stroke="#D6D1C6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M114 109v98q0 23 23 23h4M114 253v98" fill="none" stroke="#20211E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M114 253v98" fill="none" stroke="#BB3926" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="114" cy="109" r="8" fill="#20211E"/><circle cx="114" cy="351" r="8" fill="#BB3926"/>
-<g transform="translate(52 178) scale(.76)">
-<g transform="translate(0 0)">
-<g transform="rotate(-11 79 67)"><rect x="6" y="3" width="146" height="118" rx="12" fill="#E6DED1" stroke="#D6D1C6"/></g>
-<g transform="rotate(9 79 67)"><rect x="14" y="5" width="146" height="118" rx="12" fill="#EDE7DD" stroke="#D6D1C6"/></g>
-<rect x="7" y="5" width="151" height="118" rx="12" fill="#FCFAF6" stroke="#D6D1C6"/>
-<g transform="translate(46 28)" color="#20211E"><path d="M54 23a22 22 0 1 0 0 30" fill="none" stroke="currentColor" stroke-width="7.75" stroke-linecap="round"/><rect x="53" y="33.5" width="9" height="9" rx="1.8" fill="#BB3926" stroke="none"/></g>
-</g></g>
-<text x="181" y="118" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="680" text-anchor="start" fill="#20211E">작업 실행</text><text x="181" y="240" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="680" text-anchor="start" fill="#20211E">체크포인트</text>
-<text x="181" y="359" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="680" text-anchor="start" fill="#20211E">같은 작업 재개</text><text x="240" y="434" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="23" font-weight="550" text-anchor="middle" fill="#595B54">작업 상태는 그대로</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 460" width="480" height="460" role="img" aria-labelledby="title desc"><title id="title">한 작업을 이어가는 흐름</title><desc id="desc">실행·체크포인트·재개를 위에서 아래로 보여줍니다.</desc><rect x="0.5" y="0.5" width="479" height="459" rx="26" fill="#FCFBFE" stroke="#DDD9E9"/>
+<rect x="17" y="17" width="446" height="426" rx="19" fill="#F5F2FD" stroke="none"/>
+<text x="40" y="58" fill="#6851A9" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="17" font-weight="750" text-anchor="start">CONTINUUM</text>
+<text x="440" y="58" fill="#6851A9" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="17" font-weight="650" text-anchor="end">01</text>
+<path d="M126 115v46c0 38 21 39 21 75" fill="none" stroke="#FFF" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/><path d="M126 115v46c0 38 21 39 21 75" fill="none" stroke="#E6DDFB" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/><path d="M126 115v46c0 38 21 39 21 75" fill="none" stroke="#6851A9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M147 235c0 37-21 38-21 76v43" fill="none" stroke="#FFF" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/><path d="M147 235c0 37-21 38-21 76v43" fill="none" stroke="#DEF2EB" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/><path d="M147 235c0 37-21 38-21 76v43" fill="none" stroke="#326C59" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="126" cy="115" r="8" fill="#6851A9"/><circle cx="126" cy="354" r="8" fill="#326C59"/>
+<g transform="translate(147 235) scale(0.77)">
+<rect x="-32" y="-32" width="64" height="64" rx="21" transform="rotate(45)" fill="#FBE8DC" stroke="#EDCDC1" stroke-width="1.6"/>
+<path d="M-11 0l8 8 16-17" fill="none" stroke="#9A5B42" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="210" y="112" fill="#6851A9" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="16" font-weight="750" text-anchor="start">01 / RUN</text><text x="209" y="144" fill="#25243D" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="720" text-anchor="start">작업 실행</text>
+<text x="209" y="241" fill="#25243D" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="720" text-anchor="start">체크포인트</text>
+<text x="210" y="344" fill="#326C59" font-family="SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="16" font-weight="750" text-anchor="start">03 / RESUME</text><text x="209" y="377" fill="#25243D" font-family="Pretendard, Noto Sans CJK KR, Noto Sans KR, Apple SD Gothic Neo, system-ui, sans-serif" font-size="26" font-weight="720" text-anchor="start">같은 작업 재개</text></svg>
