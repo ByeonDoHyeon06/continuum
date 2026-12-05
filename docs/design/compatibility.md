@@ -38,3 +38,15 @@ See [feasibility evidence](../research/m0-feasibility.md) for source-backed capa
 ## M2.7c diagnostic preparation
 
 The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles documented multi-bucket responses and permission signals, with mock-child tests. Codex executable unavailable locally; no live capability has been verified. Reports cannot grant resume eligibility or enter the execution policy.
+
+## M5.1 offline discovery contract
+
+[Adapter contract](adapter-contract.md) defines typed environment-specific evidence, explicit mode assessment and shared discovery conformance. It does not authenticate evidence, grant live execution or claim any actual provider support. See [offline disposition](m5-offline-disposition.md). Existing compatibility matrix remains feasibility-only.
+
+## M5.2 Codex reference preparation
+
+[Codex offline adapter](codex-adapter-contract.md) provides documented-interface discovery and pure synthetic exact-thread request planning, bounded fixture response checks, Goal ownership guard and diagnostic quota parsing. No provider transport, authenticated receipt, verified safe boundary or full settings proof. No live support upgrade.
+
+## M5.3 Claude reference preparation
+
+[Claude offline adapter](claude-adapter-contract.md) parses bounded documented status-line and hook fixture subsets, reports missing/elapsed quota conservatively and distinguishes turn end, rate limit and native work conflict from safe pause or completion. Exact UUID interactive resume candidate preserves the supplied settings subset and rejects native continuation ambiguity. No live hook registration, transport, account, authenticated receipts or actual support upgrade.

@@ -1,6 +1,6 @@
 # M4 — Durable scheduling and reliable same-session resume
 
-Status: PR #18 merged; M4.1 offline verified (241/241 on two CI runs); M4.2 offline lease verified (254/254 on two CI runs); M4.3 offline quota recheck verified (267/267 on two CI runs); M4.4 offline host lifecycle verified (281/281 on two CI runs); M4.5 composed offline trials verified (285/285 on two CI runs); M4 offline evidence complete, PR #19 review pending. Depends on reviewed M3 offline evidence for synthetic work; real M3 safe-pause/host evidence and M2/E-M0-02 gates for live operation. No actual scheduler or host launch authorized.
+Status: PR #18 merged; M4.1 offline verified (241/241 on two CI runs); M4.2 offline lease verified (254/254 on two CI runs); M4.3 offline quota recheck verified (267/267 on two CI runs); M4.4 offline host lifecycle verified (281/281 on two CI runs); M4.5 composed offline trials verified (285/285 on two CI runs); M4 offline evidence complete, PR #19 merged. Depends on reviewed M3 offline evidence for synthetic work; real M3 safe-pause/host evidence and M2/E-M0-02 gates for live operation. No actual scheduler or host launch authorized.
 
 ## Work packages
 
@@ -19,8 +19,8 @@ Status: PR #18 merged; M4.1 offline verified (241/241 on two CI runs); M4.2 offl
 - [ ] Offline multi-cycle E2E verified against deterministic reference with later-cycle failure tests. A verified real environment demonstrating controlled end-to-end flow is still required.
 - [ ] Offline M4.4 explicit host holds, restart, intervention and completion fences verified; local controller cannot act on a powered-off machine. Actual host power/sleep listeners and resident execution requirements remain unverified.
 
-## Offline disposition pending review
+## Offline disposition accepted
 
-M4 offline engineering evidence is complete; PR #19 review and merge pending. Original live M4 exit, v0.2.0, E-M0-02, M2 telemetry/policy and M3 safe-pause requirements remain open. M5 is not authorized by this offline result; obtain an explicit scope disposition before advancing. No release tag or actual scheduler activation.
+M4 offline engineering evidence is complete; PR #19 merged. Original live M4 exit, v0.2.0, E-M0-02, M2 telemetry/policy and M3 safe-pause requirements remain open. M5 offline preparation separately authorized under [M5 offline disposition](../design/m5-offline-disposition.md); original real-provider gates remain. No release tag or actual scheduler activation.
 
 Contract: [recovery](../design/recovery.md).

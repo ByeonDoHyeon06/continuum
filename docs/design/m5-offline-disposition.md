@@ -1,0 +1,9 @@
+# M5 offline disposition
+
+Date: 2026-12-05. PR #19 merged at 82d22b6371de26e5bc7b6a4845ece3d291387161; final CI successful. Following the owner's go-ahead after the proposed offline/live split, proceed with M5.1 shared adapter contract and conformance, followed by reviewed offline adapter preparation in roadmap order. This is not an acceptance of a live gate. Preserve the original M5 work packages, including M5.3a, M5.5 research and M5.6 packaging.
+
+Allowed: pure capability/evidence negotiation, local mock transports and bounded parser/command-planning fixtures, documented public interface investigations, and independently reviewed synthetic contract tests. Provider diagnostics on an installed/authenticated host and any actual quota-consuming operations, host registrations or real transfer require separate explicit authorization and verified prerequisites. A documented or mock capability never upgrades itself to verified. No automatic provider/account/model switch, no real dispatch or credential acquisition.
+
+The first real verification remains E-M0-02 / M2 observation and policy, M3 safe pause, then M4 real Codex-to-Codex. Real same-host Codex-to-Claude transfer remains behind that gate and verified Claude capability/authority; no automatic quota-driven transfer. M5.3a may only prepare mock conformance and test designs pending those prerequisites, not claim actual transfer or relax its gate. Gemini follows in roadmap order; hosted surfaces research only. Do not tag v0.2.0/v0.3.0 or begin M6 without separate reviewed disposition. Preserve public README and imagery.
+
+The offline engineering path is deliberately narrower than verified integration. Record each capability's evidence and limitations and fail closed when unverified. See [M4 evidence](../../evidence/m4/e2e.md), [M5 plan](../milestones/m5-adapters.md), [adapter contract](adapter-contract.md).

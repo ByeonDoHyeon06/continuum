@@ -9,6 +9,7 @@ on:
     branches:
       - 'feat/m3-cooperative-drain'
       - 'feat/m4-*'
+      - 'feat/m5-*'
     paths:
       - 'continuum/**'
       - 'tests/**'
