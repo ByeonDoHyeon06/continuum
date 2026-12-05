@@ -1,10 +1,10 @@
 # M6 — Comparative evaluation and optimization
 
-Status: planned. Depends on: M4–M5.
+Status: M6.1 offline protocol submitted for review; [offline disposition](../design/m6-offline-disposition.md) permits only M6.1 and reviewed M6.2. Real work depends on original M4–M5 live gates.
 
 ## Work packages
 
-- M6.1 — Freeze representative workload fixtures, baseline implementations, scoring rubrics, sample-size rationale, primary endpoint and practical thresholds before experiments.
+- M6.1 — [Frozen offline protocol v1](../design/m6-benchmark-protocol.md), 288 matched synthetic cases, five arms and preregistered endpoint submitted; CI pending. Real workload/rubric and sample-size registration remains required before M6.3.
 - M6.2 — Run deterministic replay and fault-injection suites against native/manual/reactive and proactive modes.
 - M6.3 — Run authorized matched real-environment trials. Measure quota and model tokens separately, normal-path overhead, checkpoint cost, correctness, recovery, rework and end-to-end time.
 - M6.4 — Optimize measured bottlenecks (event batching, startup, storage, checkpoint size or policy prediction). Add complexity when evidence supports it; keep model and verification settings unchanged.

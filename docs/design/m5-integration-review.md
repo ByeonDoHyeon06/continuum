@@ -1,6 +1,6 @@
 # M5 offline integration review and proposed next disposition
 
-Date: 2026-12-05. PR #24 merged. All seven offline work packages have recorded evidence (345/345 on two CI runs at M5.6). This review adds package smoke tests and narrow corrections; their CI is pending. This is not a real M5 exit or authorization to start M6.
+Date: 2026-12-05. PR #24 merged. All seven offline work packages have recorded evidence (345/345 on two CI runs at M5.6). This review adds package smoke tests and narrow corrections; their CI passed twice (348/348), PR #25 merged; see [evidence](../../evidence/m5/integration-review.md). This is not a real M5 exit or authorization to start M6.
 
 | Slice | Evidence | Remaining live gap |
 | --- | --- | --- |
@@ -16,10 +16,10 @@ Review findings: M0 chose Python >=3.11; packaging mistakenly reported 3.10 as s
 
 ## Gate decision
 
-- Offline M5 preparation: evidence complete for original slices; integration review pending its CI and acceptance.
+- Offline M5 preparation: evidence complete for original slices; integration review verified and merged via PR #25.
 - Real M5 exit: NO-GO. No verified real provider operation, no installed-host capability upgrade, no v0.2.0/v0.3.0 tag.
 - Original M2 live and policy-adoption gates, M3 safe pause and M4 exact same-session trial remain mandatory. Real M5.3a requires them plus verified Claude authority and quiescence.
-- M6 is NOT authorized by this review. Two next choices for owner review:
+- M6 was NOT authorized by this review alone; subsequent owner approval of the offline direction is recorded in [M6 disposition](m6-offline-disposition.md). Two next choices for owner review:
 
 1. Prefer authorized installed-host E-M0-02 one-shot read-only Codex diagnostic, verify complete quota windows, scope, freshness and precision. Do not induce exhaustion; stop if evidence incomplete. Proceed to live safe-pause/resume only via separately approved bounded tests.
 2. If host is unavailable, separately approve an offline-only M6.1/M6.2 disposition: freeze workload fixtures, endpoints and baseline/rubric; deterministic replay/fault tests only, label synthetic results. No real quality/overhead/benefit conclusion, policy adoption, M6.3 live trials or stable release. M6.4 optimization only against separately reviewed measured offline bottlenecks; M6.4a real transfer and M6.5 stable decision remain gated. A subsequent explicit disposition is required.

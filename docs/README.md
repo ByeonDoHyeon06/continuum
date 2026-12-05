@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline preparation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline review merged; M6.1 offline evaluation protocol submitted** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -48,6 +48,8 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/packaging-contract.md](design/packaging-contract.md) | M5.6 deterministic offline skill packages and setup diagnostics |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
+| [design/m6-offline-disposition.md](design/m6-offline-disposition.md) | Authorized narrow M6 offline scope and retained live gates |
+| [design/m6-benchmark-protocol.md](design/m6-benchmark-protocol.md) | M6.1 frozen synthetic fixtures, baselines and scoring |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |
 | [decisions.md](decisions.md) | Proposed architectural decisions and unresolved questions |
 

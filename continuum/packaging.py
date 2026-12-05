@@ -86,6 +86,8 @@ FILES = (
     'docs/design/m5-integration-review.md',
     'docs/design/m5-offline-disposition.md',
     'docs/design/m5-transfer-conformance.md',
+    'docs/design/m6-benchmark-protocol.md',
+    'docs/design/m6-offline-disposition.md',
     'docs/design/multicycle-contract.md',
     'docs/design/operator-contract.md',
     'docs/design/packaging-contract.md',
@@ -144,6 +146,7 @@ FILES = (
     'evidence/m5/claude-adapter.md',
     'evidence/m5/codex-adapter.md',
     'evidence/m5/gemini-adapter.md',
+    'evidence/m5/integration-review.md',
     'evidence/m5/packaging.md',
     'evidence/m5/transfer-conformance.md',
 )
