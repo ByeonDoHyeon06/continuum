@@ -67,7 +67,7 @@ D026: use a fixed minimal native continuation signal; create a separate bounded 
 
 D027: reconcile durable synthetic captured checkpoints transactionally against exact current host/source evidence and an explicitly authorized workspace inspection. Persist wake consumption or blocking with the observation and reason; ambiguous launch never automatically retries. For evidence-bearing checkpoints reject direct wake, launch, quota-denial retry and transfer paths pending reconciled integration. Legacy mock fixtures remain distinguishable. See [reconciliation contract](design/reconciliation-contract.md).
 
-D028 (offline test protocol): use dedicated disposable test subprocess SIGKILL at exact journal/commit boundaries, real SQLite reopen and shared Git fixture verification, and competing wake consumers. Require actual runner results before declaring M3 offline complete. Preserve live adapter and release gates. See [fault-injection protocol](design/fault-injection-contract.md).
+D028 (offline test protocol): use dedicated disposable test subprocess SIGKILL at exact journal/commit boundaries, real SQLite reopen and shared Git fixture verification, and competing wake consumers. Two GitHub-hosted Linux runs verified 231/231 tests each; M3 offline evidence is complete pending PR #18 review and merge. M4.1 synthetic work may then proceed under D023. Preserve live adapter and release gates. See [fault-injection protocol](design/fault-injection-contract.md).
 
 ## Open decisions for M1 onward
 

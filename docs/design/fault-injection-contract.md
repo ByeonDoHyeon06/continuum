@@ -1,6 +1,6 @@
 # M3.5 — Process interruption fault-injection protocol
 
-Status: test harness prepared; execution evidence required before offline exit.
+Status: verified offline on two GitHub-hosted Ubuntu runs (231/231 each); review/merge pending, live gate open. See [measured evidence](../../evidence/m3/fault-injection.md).
 
 Exercise the real SQLite and trusted disposable Git workspace implementations with fake provider assertions. A dedicated Python child opens a fixture database and performs one capture, wake, or launch-confirmation transition. Kill only that child with SIGKILL after the journal write but before transaction commit, or after the public operation returns (commit complete). Emit a stage marker first; the parent requires the marker and signal exit, then opens a fresh store. Do not infer the intended crash point from a generic failure or a timeout.
 
