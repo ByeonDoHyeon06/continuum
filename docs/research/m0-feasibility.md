@@ -55,3 +55,7 @@ Node/TypeScript: natural JSON/event-driven I/O and provider ecosystem; Node depe
 ## M0 disposition
 
 Continue feasibility, not release: offline evidence is positive for parsing known data; live quota freshness, safe pause, native scheduler arbitration and exact resume are still unverified. The M0 exit gate remains open. Before M1, complete E-M0-02 or explicitly document a justified redesign/no-go and select the runtime using evidence. Follow the benchmark design in ../design/evaluation.md, adding the strongest practical proactive baseline alongside native/reactive controls.
+
+## Follow-up disposition
+
+[E-M0-03 and proposed M0 offline exit](m0-disposition.md) records the later read-only protocol spike, local runtime evidence and revised sequencing. The original live E-M0-02 is not executed or waived.
