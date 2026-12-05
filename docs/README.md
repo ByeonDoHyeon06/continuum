@@ -44,6 +44,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/m5-transfer-conformance.md](design/m5-transfer-conformance.md) | M5.3a offline transfer conformance |
 | [design/gemini-adapter-contract.md](design/gemini-adapter-contract.md) | M5.4 Gemini CLI offline discovery, hook fixtures and exact session candidate |
 | [design/hosted-api-research.md](design/hosted-api-research.md) | M5.5 hosted and API-backed surfaces research and acceptance design |
+| [design/packaging-contract.md](design/packaging-contract.md) | M5.6 deterministic offline skill packages and setup diagnostics |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
 | [design/evaluation.md](design/evaluation.md) | Comparative benchmarks, metrics, acceptance and go/no-go |
