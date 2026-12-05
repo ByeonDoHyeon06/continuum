@@ -16,7 +16,7 @@ Status: D001–D009 baseline approved by the owner on 2026-12-05; open implement
 
 ## Provisional decisions from E-M0-03
 
-See [M0 disposition](research/m0-disposition.md). Pending acceptance of this change:
+See [M0 disposition](research/m0-disposition.md). Accepted for offline implementation via PR #3; subject to measured product performance:
 
 | ID | Decision | Rationale |
 | --- | --- | --- |
