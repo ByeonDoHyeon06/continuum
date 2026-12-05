@@ -1,6 +1,6 @@
 # M6.1 — Preregistered offline comparison protocol v1
 
-Status: input panel and scoring plan submitted for review; no comparative results yet. Scope: [offline disposition](m6-offline-disposition.md). Original M6 live criteria in [evaluation](evaluation.md) remain unchanged.
+Status: input panel and scoring plan reviewed and merged via PR #26; no comparative results yet. Scope: [offline disposition](m6-offline-disposition.md). Original M6 live criteria in [evaluation](evaluation.md) remain unchanged.
 
 ## Frozen inputs
 

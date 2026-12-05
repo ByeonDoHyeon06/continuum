@@ -88,6 +88,7 @@ FILES = (
     'docs/design/m5-transfer-conformance.md',
     'docs/design/m6-benchmark-protocol.md',
     'docs/design/m6-offline-disposition.md',
+    'docs/design/m6-replay-execution.md',
     'docs/design/multicycle-contract.md',
     'docs/design/operator-contract.md',
     'docs/design/packaging-contract.md',
@@ -149,6 +150,7 @@ FILES = (
     'evidence/m5/integration-review.md',
     'evidence/m5/packaging.md',
     'evidence/m5/transfer-conformance.md',
+    'evidence/m6/protocol.md',
 )
 MANIFEST = 'continuum/bundle-manifest.json'
 

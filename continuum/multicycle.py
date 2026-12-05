@@ -51,10 +51,12 @@ def wall_trace(trace, seed, length):
                  for _ in range(length))
 
 
-def run(trace, signals, wall, policy, *, history=None, redo=2, max_cycles=24):
+def run(trace, signals, wall, policy, *, history=None, redo=2, max_cycles=24, manual_delay=0):
     if (not isinstance(trace, Trace) or policy not in POLICIES or len(signals)!=len(trace.ticks)
             or not wall or len(wall)>10000 or type(redo) is not int or not 0<=redo<=20
-            or type(max_cycles) is not int or not 1<=max_cycles<=100):
+            or type(max_cycles) is not int or not 1<=max_cycles<=100
+            or type(manual_delay) is not int or not 0<=manual_delay<=100
+            or (manual_delay and policy!='reactive')):
         raise ContractError('invalid multi-cycle experiment')
     n=len(trace.limits); dt=trace.interval
     if any(type(x) is not WallTick or len(x.external)!=n or any(type(v) is not int or v<0 for v in x.external)
@@ -68,7 +70,7 @@ def run(trace, signals, wall, policy, *, history=None, redo=2, max_cycles=24):
     spent=[0]*n; overhead=[0]*n
     cursor=saved=pauses=forced=unknown=recoveries=rework=polls=overrides=0
     wait_ticks=recovery_ticks=checkpoint_ticks=operation_ticks=0
-    planner=None; recovering=False
+    planner=None; recovering=False; manual_until=None
     handoff=tuple(w.handoff for w in limits)
     recovery=tuple(max(1,w.handoff//2) if w.handoff else 0 for w in limits)
     # This is a scenario assumption: a failed action burns available quota,
@@ -94,14 +96,26 @@ def run(trace, signals, wall, policy, *, history=None, redo=2, max_cycles=24):
                              (index//w.period+1)*w.period*dt) for j,w in enumerate(limits))
         b.ingest(UsageSnapshot(SCOPE,i*dt,Support.MOCKED,not missing,windows[:-1] if missing else windows))
         last=index
-    def begin(now):
+    def new_planner(now):
         return EligibilityPlanner(b,costs(True),now=now,deadline=len(wall)*dt,seed=trace.name) if now<len(wall)*dt else None
+    def begin(now):
+        nonlocal manual_until
+        if manual_delay:
+            manual_until=now+manual_delay*dt
+            return None
+        return new_planner(now)
     for i,event in enumerate(wall):
         now=i*dt
         for j,w in enumerate(limits):
             if i and i%w.period==0: remaining[j]=w.capacity
             remaining[j]=max(0,remaining[j]-event.external[j])
         snapshots.append(tuple(remaining))
+        if manual_until is not None:
+            if now<manual_until:
+                wait_ticks+=1
+                continue
+            manual_until=None
+            planner=new_planner(now)
         if planner is not None:
             if planner.state.phase==Phase.BLOCKED: return result('blocked',now)
             wait_ticks+=1
