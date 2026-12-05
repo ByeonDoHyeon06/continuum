@@ -57,6 +57,10 @@ D022: keep experimental predictors isolated from execution decisions; prepare a 
 
 D023 (owner-directed offline scope review; effective after PR #17 merge): M2.7d closes offline integration review, not the original live M2 exit. Proceed with M3.1 and later reviewed M3/M4 synthetic work in order under D012. Explicit fixed baseline selection for recheck; adaptive research/default APIs and shadow separation retained. Live telemetry, policy adoption, authenticated host authority and release gates remain open. See [offline disposition](design/m2-offline-disposition.md).
 
+## M3.1 synthetic drain contract (2026-12-05)
+
+D024: require a complete operation inventory, settled outcomes and explicit quiescence for the new offline checkpoint path; fence the episode by exact task revision/attempt/owner and enforce an exclusive deadline. Forced, unknown or post-drain activity blocks instead of blindly replaying. In-memory synthetic evidence only; durable capture and live authentication remain separate. See [drain contract](design/drain-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

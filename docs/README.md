@@ -1,6 +1,6 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
+Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline implementation in progress** (2026-12-05). These documents describe intended behavior, not implemented features.
 
 ## Reading order
 
@@ -26,6 +26,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline implement
 | [design/codex-telemetry-contract.md](design/codex-telemetry-contract.md) | M2.7c one-shot Codex diagnostic, unknown precision/coverage and blocked live gate |
 | [design/m2-offline-disposition.md](design/m2-offline-disposition.md) | M2.7d offline/live gate split and next M3.1 scope |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
+| [design/drain-contract.md](design/drain-contract.md) | M3.1 synthetic cooperative drain, fences, deadline and safe boundary |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |
