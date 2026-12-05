@@ -12,7 +12,7 @@ Unlike a retry loop, Continuum is designed to manage the entire lifecycle of one
 - Explicit opt-in, immutable task scope, and cancellation-aware scheduling.
 - Quality and measured performance take precedence over source size.
 
-**Status:** documentation baseline; no implementation or compatibility claim has been validated.
+**Status:** approved design baseline; M0 local feasibility experiments completed for offline development review. No production runtime or real-provider compatibility claim has been validated. See [M0 disposition](docs/research/m0-disposition.md).
 
 ## Documentation
 

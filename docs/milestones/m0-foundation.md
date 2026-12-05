@@ -1,6 +1,6 @@
 # M0 — Documentation and feasibility
 
-Status: in progress. Depends on: none. Deliverable: accepted design baseline and evidence-backed implementation route.
+Status: offline exit proposed; live feasibility deferred pending E-M0-02. Depends on: none. Deliverable: accepted design baseline and evidence-backed implementation route.
 
 ## Scope and work packages
 
@@ -14,8 +14,8 @@ Status: in progress. Depends on: none. Deliverable: accepted design baseline and
 
 - [x] User-reviewed baseline and architecture decision log (approved 2026-12-05).
 - [x] Documented vs verified capabilities distinguished, with evidence links and unsupported cases (see feasibility evidence; no live capability verified).
-- [ ] At least one environment demonstrates a feasible end-to-end control path or a documented no-go/redesign.
-- [ ] Runtime and first adapter approach chosen with rationale; experiments have explicit authorization and bounded costs.
-- [ ] No unverified capability presented as implemented.
+- [x] Documented redesign: offline Core may proceed; real-provider end-to-end validation explicitly deferred and still mandatory before M4 exit. See [disposition](../research/m0-disposition.md).
+- [x] Provisional runtime and first adapter approach selected from local evidence; live experiments remain unexecuted and require explicit bounded authorization.
+- [x] No unverified capability presented as implemented; no real provider verified.
 
-M0.1 is approved. M0.2 documentation investigation and M0.3 offline quota-observation spike are recorded in [feasibility evidence](../research/m0-feasibility.md). Live E-M0-02 and final stack selection remain pending; no product runtime, live sessions, quota consumption or scheduling has been executed. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).
+M0.1 is approved. M0.2 documentation investigation and M0.3 offline quota-observation spike are recorded in [feasibility evidence](../research/m0-feasibility.md). The read-only protocol spike and stack probe are documented. E-M0-02 remains pending; the proposed offline disposition allows M1 to start after acceptance, without claiming real feasibility. No product runtime, live sessions, quota consumption or scheduling has been executed. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).

@@ -19,6 +19,8 @@ Status: **approved design baseline; feasibility in progress** (2026-12-05). Thes
 ## Research
 
 - [M0 feasibility investigation and probe protocol](research/m0-feasibility.md)
+- [Read-only Codex protocol probe](research/m0-codex-read-probe.md)
+- [M0 disposition and runtime evidence](research/m0-disposition.md)
 
 ## Milestone plans
 

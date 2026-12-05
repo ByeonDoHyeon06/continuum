@@ -14,9 +14,19 @@ Status: D001–D009 baseline approved by the owner on 2026-12-05; open implement
 | D008 | Verified support matrix with explicit degraded modes | No unsupported cross-platform promises |
 | D009 | Local-first default; no autonomous cross-account/model changes | Respect privacy, permissions and provider limits |
 
-## Open decisions for M0/M1
+## Provisional decisions from E-M0-03
 
-- Runtime language, distribution and state store (compare Python, TypeScript/Rust or native primitives by startup cost, portability, atomicity, dependency/security, developer ergonomics).
+See [M0 disposition](research/m0-disposition.md). Pending acceptance of this change:
+
+| ID | Decision | Rationale |
+| --- | --- | --- |
+| D010 | Python >=3.11 resident Core; SQLite transactional local state | Local transaction checks pass; avoid high measured Python subprocess startup overhead with persistent process; revisit after profiling |
+| D011 | Controller-owned reference adapter; fake scheduler first | Codex app-server candidate, no assumption of arbitrary UI session access; native scheduling deferred to M4 |
+| D012 | Offline development separated from live provider gate | No installed CLI; live E-M0-02 required before actual operation and M4 exit; no provider support claim |
+
+## Open decisions for M1 onward
+
+- Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.
 - Host-controlled wrapper vs attach-to-existing-session integration; no assumption that an installed skill can control arbitrary desktop sessions.
 - Per-provider quota telemetry and cooperative safe-pause mechanisms, especially hosted chat surfaces.
 - Threshold calibration, observation cost, semantic handoff budget and handling unknown completion signals.
