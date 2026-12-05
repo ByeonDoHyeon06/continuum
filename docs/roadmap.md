@@ -1,7 +1,7 @@
 # Development roadmap
 
-**Current phase:** M1 — request-scoped lifecycle (offline only).  
-**Implementation status:** M1.1–M1.4 offline contracts, reducer, portability, strict decoding, SQLite durable store, opt-in skill and fake-provider simulation implemented and locally tested; operator interface pending.  
+**Current phase:** M1 — offline implementation complete, PR review pending; M2 next.  
+**Implementation status:** M1.1–M1.5 offline lifecycle, portability, durable store, opt-in skill, fake-provider simulation and operator CLI implemented and locally tested (55/55).  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -17,8 +17,8 @@
 | ID | Target | Depends on | Status | Exit summary |
 | --- | --- | --- | --- | --- |
 | M0 | Design & feasibility | — | Offline disposition accepted; live gate deferred | Baseline reviewed; evidence-backed integration decisions and experiment authorization |
-| M1 | Request-scoped lifecycle | Accepted M0 offline disposition | In progress (offline only) | Task state machine, separated request/execution identity, portable checkpoint schema, ownership fencing and skill contract verified |
-| M2 | Quota & predictive reserve | M1 | Planned | Non-inference monitoring, uncertainty-aware decisions and trace replay |
+| M1 | Request-scoped lifecycle | Accepted M0 offline disposition | Offline gate passed; review pending | Task state machine, separated request/execution identity, portable checkpoint schema, ownership fencing and skill contract verified |
+| M2 | Quota & predictive reserve | M1 | Next after M1 merge | Non-inference monitoring, uncertainty-aware decisions and trace replay |
 | M3 | Safe pause & checkpoint | M1, M2 | Planned | Coherent provider-neutral checkpoint, safe boundaries and failure recovery tests |
 | M4 | Reliable same-session resume | M3 | Planned | Persistent scheduling, quota recheck, task identity and duplicate prevention |
 | M5 | Multi-provider integration & explicit task transfer | M1–M4 | Planned | Per-provider capabilities assessed; Codex → Claude Code same-host transfer verified before expanding directions |
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-M0 offline disposition accepted via PR #3. M1.1–M1.4 contracts, lifecycle, portability, durable store and fake-provider skill integration are locally tested (45/45); next M1.5 minimal operator interface and structured local events. See [storage contract](design/storage-contract.md), [skill contract](design/skill-contract.md) and [M1.4 evidence](../evidence/m1/skill-simulation.md). M1.5 remains pending; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3. M1.1–M1.5 offline lifecycle and operator gate tests passed (55/55); see [operator contract](design/operator-contract.md) and [M1 evidence](../evidence/m1/operator.md). After review and merge, next is M2.1 UsageSnapshot and quota semantics per the M2 plan; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
