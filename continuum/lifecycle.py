@@ -1,4 +1,4 @@
-"""Version-1 deterministic lifecycle contracts. No provider, I/O or scheduler."""
+"""Deterministic lifecycle contracts. No provider, I/O or scheduler."""
 from dataclasses import dataclass, replace
 from enum import Enum
 
@@ -13,6 +13,7 @@ class State(str, Enum):
     DRAINING = 'draining'
     WAITING = 'waiting'
     RESUMING = 'resuming'
+    TRANSFERRING = 'transferring'
     BLOCKED = 'blocked'
     COMPLETED = 'completed'
     CANCELED = 'canceled'
@@ -69,32 +70,59 @@ def _integer(value, minimum=0):
         raise ContractError('invalid integer')
 
 
+def _refs(values):
+    if type(values) is not tuple:
+        raise ContractError('expected unique immutable references')
+    for value in values:
+        _ref(value)
+    if len(set(values)) != len(values):
+        raise ContractError('duplicate reference')
+
+
+def _digest(value):
+    if not isinstance(value, str) or len(value) != 64 or any(c not in '0123456789abcdef' for c in value):
+        raise ContractError('invalid sha256 digest')
+
+
 @dataclass(frozen=True, slots=True)
-class Binding:
+class ExecutionBinding:
     provider: str
     account_ref: str
     session_id: str
     workspace_id: str
     config_fingerprint: str
     authority_fingerprint: str
+    binding_id: str
+    ownership_epoch: int
+    authority_ref: str
+    allowed_actions: tuple[str, ...]
+    data_classes: tuple[str, ...]
 
     def __post_init__(self):
         for value in (self.provider, self.account_ref, self.session_id, self.workspace_id,
-                      self.config_fingerprint, self.authority_fingerprint):
+                      self.config_fingerprint, self.authority_fingerprint, self.binding_id, self.authority_ref):
             _ref(value)
+        _integer(self.ownership_epoch, 1)
+        _refs(self.allowed_actions)
+        _refs(self.data_classes)
 
 
 @dataclass(frozen=True, slots=True)
-class TaskContract:
+class RequestContract:
     task_id: str
     generation: int
     request_ref: str
     scope_ref: str
     criteria: tuple[str, ...]
-    binding: Binding
     expires_at: int
     max_attempts: int
     opted_in: bool
+    request_digest: str
+    scope_digest: str
+    workspace_id: str
+    authorization_ref: str
+    allowed_actions: tuple[str, ...]
+    data_classes: tuple[str, ...]
     schema_version: int = 1
 
     def __post_init__(self):
@@ -105,8 +133,14 @@ class TaskContract:
         _integer(self.max_attempts, 1)
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ContractError('unsupported task schema')
-        if self.opted_in is not True or not isinstance(self.binding, Binding):
-            raise ContractError('explicit opt-in and binding required')
+        if self.opted_in is not True:
+            raise ContractError('explicit opt-in required')
+        _digest(self.request_digest)
+        _digest(self.scope_digest)
+        _ref(self.workspace_id)
+        _ref(self.authorization_ref)
+        _refs(self.allowed_actions)
+        _refs(self.data_classes)
         if type(self.criteria) is not tuple or not self.criteria:
             raise ContractError('criteria must be a nonempty immutable tuple')
         for criterion in self.criteria:
@@ -117,14 +151,20 @@ class TaskContract:
 
 @dataclass(frozen=True, slots=True)
 class Task:
-    contract: TaskContract
+    contract: RequestContract
+    binding: ExecutionBinding | None
+    ownership_epoch: int
     state: State = State.REGISTERED
     revision: int = 0
     attempt: int = 0
     updated_at: int = 0
     checkpoint_ref: str | None = None
+    checkpoint_digest: str | None = None
     wake_ref: str | None = None
     completion_ref: str | None = None
+    pending_transfer_digest: str | None = None
+    last_transfer_ref: str | None = None
+    transfer_receipts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,8 +175,11 @@ class Event:
     attempt: int
     action: Action
     at: int
-    binding: Binding | None = None
+    binding_id: str | None
+    ownership_epoch: int
+    binding: ExecutionBinding | None = None
     checkpoint_ref: str | None = None
+    checkpoint_digest: str | None = None
     wake_ref: str | None = None
     evidence_ref: str | None = None
     verified_criteria: tuple[str, ...] = ()
@@ -151,11 +194,16 @@ class Event:
             raise ContractError('unsupported event schema')
         if not isinstance(self.action, Action) or type(self.quota_ready) is not bool:
             raise ContractError('invalid event')
-        if self.binding is not None and not isinstance(self.binding, Binding):
+        _integer(self.ownership_epoch, 1)
+        if self.binding_id is not None:
+            _ref(self.binding_id)
+        if self.binding is not None and not isinstance(self.binding, ExecutionBinding):
             raise ContractError('invalid binding')
         for value in (self.checkpoint_ref, self.wake_ref, self.evidence_ref):
             if value is not None:
                 _ref(value)
+        if self.checkpoint_digest is not None:
+            _digest(self.checkpoint_digest)
         if type(self.verified_criteria) is not tuple:
             raise ContractError('invalid criteria evidence')
         for value in self.verified_criteria:
@@ -171,15 +219,26 @@ _TRANSITIONS = {
                      Action.COMPLETE: State.COMPLETED},
     State.WAITING: {Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING},
     State.RESUMING: {Action.LAUNCHED: State.RUNNING, Action.QUOTA_DENIED: State.WAITING},
+    State.TRANSFERRING: {},
     State.BLOCKED: {},
 }
 
 
-def register(contract: TaskContract, at: int) -> Task:
+def validate_binding(contract: RequestContract, binding: ExecutionBinding) -> None:
+    if not isinstance(binding, ExecutionBinding) or binding.workspace_id != contract.workspace_id:
+        raise ContractError('workspace or binding mismatch')
+    if not set(binding.allowed_actions) <= set(contract.allowed_actions) or not set(binding.data_classes) <= set(contract.data_classes):
+        raise ContractError('binding expands request authority')
+
+
+def register(contract: RequestContract, binding: ExecutionBinding, at: int) -> Task:
     _integer(at)
-    if not isinstance(contract, TaskContract) or at >= contract.expires_at:
+    if not isinstance(contract, RequestContract) or at >= contract.expires_at:
         raise ContractError('invalid or expired authorization')
-    return Task(contract=contract, updated_at=at)
+    validate_binding(contract, binding)
+    if binding.ownership_epoch != 1 or binding.authority_ref != contract.authorization_ref:
+        raise ContractError('initial binding authorization mismatch')
+    return Task(contract=contract, binding=binding, ownership_epoch=1, updated_at=at)
 
 
 def reduce(task: Task, event: Event) -> Task:
@@ -193,6 +252,11 @@ def reduce(task: Task, event: Event) -> Task:
         raise ContractError('terminal task')
     if (event.task_id, event.generation, event.revision, event.attempt) != (c.task_id, c.generation, task.revision, task.attempt):
         raise ContractError('stale or foreign event')
+    active_id = task.binding.binding_id if task.binding else None
+    if (event.binding_id, event.ownership_epoch) != (active_id, task.ownership_epoch):
+        raise ContractError('stale or foreign execution owner')
+    if event.binding is not None and event.binding != task.binding:
+        raise ContractError('binding mismatch')
     if event.at < task.updated_at:
         raise ContractError('nonmonotonic event time')
     action = event.action
@@ -207,7 +271,7 @@ def reduce(task: Task, event: Event) -> Task:
         if target is None:
             raise ContractError('illegal transition')
     if action in (Action.START, Action.WAKE, Action.LAUNCHED, Action.COMPLETE):
-        if event.binding != c.binding:
+        if task.binding is None or event.binding != task.binding:
             raise ContractError('binding mismatch')
     if action in (Action.START, Action.WAKE, Action.LAUNCHED):
         if event.at >= c.expires_at:
@@ -218,16 +282,21 @@ def reduce(task: Task, event: Event) -> Task:
             raise ContractError('attempt budget exhausted')
         attempt += 1
     checkpoint, wake, completion = task.checkpoint_ref, task.wake_ref, task.completion_ref
+    checkpoint_digest = task.checkpoint_digest
     if action in (Action.CHECKPOINT, Action.DEFER, Action.QUOTA_DENIED):
         if event.checkpoint_ref is None or event.wake_ref is None:
             raise ContractError('checkpoint and wake required')
-        if action != Action.CHECKPOINT and event.checkpoint_ref != checkpoint:
+        if action == Action.CHECKPOINT:
+            if event.checkpoint_digest is None:
+                raise ContractError('checkpoint digest required')
+            checkpoint_digest = event.checkpoint_digest
+        elif event.checkpoint_ref != checkpoint or (event.checkpoint_digest is not None and event.checkpoint_digest != checkpoint_digest):
             raise ContractError('checkpoint mismatch')
         if event.wake_ref == wake:
             raise ContractError('wake must be replaced')
         checkpoint, wake = event.checkpoint_ref, event.wake_ref
     if action == Action.WAKE:
-        if not event.quota_ready or wake is None or event.wake_ref != wake or checkpoint is None:
+        if not event.quota_ready or wake is None or event.wake_ref != wake or checkpoint is None or checkpoint_digest is None:
             raise ContractError('wake not eligible')
     if action == Action.LAUNCHED and event.evidence_ref is None:
         raise ContractError('launch receipt required')
@@ -238,5 +307,6 @@ def reduce(task: Task, event: Event) -> Task:
     if target != State.WAITING:
         wake = None
     return replace(task, state=target, revision=task.revision + 1, attempt=attempt,
-                   updated_at=event.at, checkpoint_ref=checkpoint, wake_ref=wake,
-                   completion_ref=completion)
+                   updated_at=event.at, checkpoint_ref=checkpoint, checkpoint_digest=checkpoint_digest, wake_ref=wake,
+                   completion_ref=completion,
+                   pending_transfer_digest=task.pending_transfer_digest if target == State.TRANSFERRING else None)
