@@ -53,3 +53,7 @@ The [pull scheduler](scheduler-contract.md) uses existing transactional SQLite w
 ## M4.2 offline lease extension
 
 [Lease coordinator](lease-contract.md) atomically claims a due ticket in SQLite, then commits RESUMING and an issued command digest before returning the one-shot native continuation candidate. An ambiguous issued outcome cannot be reissued on lease expiry. No real host call or independently authenticated launch evidence.
+
+## M4.3 durable quota recheck
+
+[Quota coordinator](quota-recheck-contract.md) persists exact policy, probe and attempt before accepting a mocked response. A complete fresh fixed-policy ALLOW is composed with one-shot lease issuance; other outcomes atomically defer or block with bounded retry and original authorization deadline. No live provider read or actual scheduler.

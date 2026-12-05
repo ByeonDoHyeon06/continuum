@@ -13,7 +13,10 @@ from .lifecycle import Action, ContractError, Event, ExecutionBinding, RequestCo
 from .portability import PortableCheckpoint, TransferIntent, bind_destination, fingerprint, prepare_transfer
 
 APP_ID = 0x434F4E54
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+QUOTA_DDL = (
+    'CREATE TABLE quota_checks (task_id TEXT NOT NULL, generation INTEGER NOT NULL, payload TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(task_id,generation), FOREIGN KEY(task_id,generation) REFERENCES tasks)',
+)
 LEASE_DDL = (
     'CREATE TABLE leases (task_id TEXT NOT NULL, generation INTEGER NOT NULL, session_digest TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(task_id,generation), FOREIGN KEY(task_id,generation) REFERENCES tasks)',
 )
@@ -83,12 +86,16 @@ class OfflineTaskStore:
                         raise ContractError('uninitialized database')
                     if self.db.execute("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchone():
                         raise ContractError('refusing unrelated database')
-                    for sql in DDL + LEASE_DDL:
+                    for sql in DDL + LEASE_DDL + QUOTA_DDL:
                         self.db.execute(sql)
                     self.db.execute(f'PRAGMA application_id={APP_ID}')
                     self.db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
                 elif (app, version) == (APP_ID, 1):
-                    for sql in LEASE_DDL:
+                    for sql in LEASE_DDL + QUOTA_DDL:
+                        self.db.execute(sql)
+                    self.db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
+                elif (app, version) == (APP_ID, 2):
+                    for sql in QUOTA_DDL:
                         self.db.execute(sql)
                     self.db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
                 elif (app, version) != (APP_ID, SCHEMA_VERSION):
@@ -248,6 +255,8 @@ class OfflineTaskStore:
         if self.db.execute('UPDATE tasks SET revision=?,snapshot=?,digest=? WHERE task_id=? AND generation=? AND revision=?', (new.revision,raw,_hash(raw),*_key(old),old.revision)).rowcount != 1:
             raise ContractError('revision conflict')
         self.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',_key(old))
+        if new.state != State.WAITING:
+            self.db.execute('DELETE FROM quota_checks WHERE task_id=? AND generation=?',_key(old))
         self._journal(new,kind,payload,_hash(raw))
         return self._load(_key(new))
 
@@ -258,6 +267,8 @@ class OfflineTaskStore:
             if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
                 if self._checkpoint(task).artifact_manifest_ref.startswith('capture:v1:'):
                     raise ContractError('captured checkpoint requires reconciliation')
+            if event.action == Action.DEFER and self._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',_key(task)) is not None:
+                raise ContractError('managed quota check requires coordinated deferral')
             new = reduce(task,event)
             if event.action == Action.CHECKPOINT:
                 c,b = task.contract,task.binding
@@ -322,6 +333,8 @@ class OfflineTaskStore:
                 if type(observation) is not HostObservation or observation.task_digest!=fingerprint(task) or observation.observed_at!=now:
                     raise ContractError('invalid or stale recovery observation')
                 encode(observation)
+            if self._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',_key(task)) is not None:
+                raise ContractError('managed quota check requires coordinated recovery')
             # Reject non-synthetic lineage, including pending transfers with no binding.
             bindings=self.db.execute('SELECT payload FROM bindings WHERE task_id=? AND generation=?',_key(task)).fetchall()
             if not bindings or any(not decode(ExecutionBinding,row['payload']).provider.startswith('fake:') for row in bindings):

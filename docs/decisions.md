@@ -73,6 +73,8 @@ D029 (M4.1): select existing transactional SQLite wakes as authoritative outbox,
 
 D030 (M4.2): use transactional SQLite v2 pre-dispatch leases and a one-shot issued launch candidate, not a renewable launch permission. A held lease can expire before issue; an issued outcome requires reconciliation and cannot be reissued. Exact native continuation and command-bound receipt are synthetic only; real native arbitration and launch remain gated. See [lease contract](design/lease-contract.md).
 
+D031 (M4.3): persist a scoped fixed quota policy and claimed probe/attempt in SQLite v3 before observation. Use shared M2 bounded backoff and conservative limiting reset hints; atomically defer or issue once only after a fresh mocked ALLOW. No legacy bypass while managed, no real provider read or post-dispatch retry. Live verification remains mandatory. See [quota recheck](design/quota-recheck-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

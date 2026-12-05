@@ -102,22 +102,28 @@ class LeaseCoordinator:
             raise ContractError('invalid lease claim')
         key=self._key(ticket)
         with self.store._transaction():
-            if self.store._row('SELECT 1 FROM tasks WHERE task_id=? AND generation=?',key) is None: return None
-            task=self.store._load(key)
-            current,_=self.scheduler._entry(task,now)
-            if current!=ticket or now<ticket.due_at: return None
-            session=self._session(task)
-            prior=self._get(key)
-            if prior is not None:
-                if prior.ticket!=ticket or prior.session_digest!=session: raise ContractError('stale durable lease')
-                if prior.issued_at is not None or now<prior.expires_at: return None
-            other=self._read(self.store._row('SELECT * FROM leases WHERE session_digest=?',(session,)))
-            if other is not None:
-                if other.issued_at is not None or now<other.expires_at: return None
-                self.store.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',self._key(other.ticket))
-            lease=Lease(ticket,secrets.token_hex(32),session,now,min(now+ttl,ticket.expires_at))
-            self._write(lease)
-            return lease
+            if self.store._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',key) is not None:
+                raise ContractError('managed quota check requires coordinated claim')
+            return self._claim(ticket,now,ttl)
+
+    def _claim(self,ticket,now,ttl):
+        key=self._key(ticket)
+        if self.store._row('SELECT 1 FROM tasks WHERE task_id=? AND generation=?',key) is None: return None
+        task=self.store._load(key)
+        current,_=self.scheduler._entry(task,now)
+        if current!=ticket or now<ticket.due_at: return None
+        session=self._session(task)
+        prior=self._get(key)
+        if prior is not None:
+            if prior.ticket!=ticket or prior.session_digest!=session: raise ContractError('stale durable lease')
+            if prior.issued_at is not None or now<prior.expires_at: return None
+        other=self._read(self.store._row('SELECT * FROM leases WHERE session_digest=?',(session,)))
+        if other is not None:
+            if other.issued_at is not None or now<other.expires_at: return None
+            self.store.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',self._key(other.ticket))
+        lease=Lease(ticket,secrets.token_hex(32),session,now,min(now+ttl,ticket.expires_at))
+        self._write(lease)
+        return lease
 
     def _require(self,lease):
         if type(lease) is not Lease: raise ContractError('invalid lease')
@@ -142,32 +148,39 @@ class LeaseCoordinator:
     def issue(self,lease,now,*,observation=None,root=None,explicitly_authorized=False,quota_ready=None):
         _time(now)
         with self.store._transaction():
-            task=self._require(lease)
-            if lease.issued_at is not None or not lease.acquired_at<=now<lease.expires_at:
-                raise ContractError('lease unavailable for issue')
-            current,_=self.scheduler._entry(task,now)
-            if current!=lease.ticket or self._session(task)!=lease.session_digest:
-                raise ContractError('lease task mismatch')
-            evidence=self._evidence(task)
-            wake=self.store._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
-            plan=assess(task,evidence,wake,observation,now,root=root,
-                        explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
-            if plan.action is None: return IssueResult(task,plan.reason)
-            if plan.action==Action.BLOCK:
-                new=self._transition(task,Action.BLOCK,now,plan.reason,observation,{'lease_token':lease.token})
-                return IssueResult(new,plan.reason)
-            if plan.action!=Action.WAKE: raise ContractError('unexpected issue action')
-            from .lifecycle import reduce
-            cont=native_continuation(task,evidence,now)
-            event=Event(*_key(task),task.revision,task.attempt,Action.WAKE,now,task.binding.binding_id,
-                        task.ownership_epoch,binding=task.binding,wake_ref=task.wake_ref,quota_ready=True)
-            candidate=LaunchCandidate(lease.token,cont,fingerprint(reduce(task,event)),now)
-            digest=fingerprint(candidate)
-            new=self._transition(task,Action.WAKE,now,plan.reason,observation,
-                                 {'lease_token':lease.token,'command_digest':digest},wake_ref=task.wake_ref,quota_ready=True)
-            if fingerprint(new)!=candidate.resuming_digest: raise ContractError('candidate mismatch')
-            self._write(replace(lease,issued_at=now,command_digest=digest))
-            return IssueResult(new,plan.reason,candidate)
+            if type(lease) is not Lease:
+                raise ContractError('invalid lease')
+            if self.store._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?',self._key(lease.ticket)) is not None:
+                raise ContractError('managed quota check requires fresh observation')
+            return self._issue(lease,now,observation=observation,root=root,explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+
+    def _issue(self,lease,now,*,observation,root,explicitly_authorized,quota_ready,quota_evidence=None):
+        task=self._require(lease)
+        if lease.issued_at is not None or not lease.acquired_at<=now<lease.expires_at:
+            raise ContractError('lease unavailable for issue')
+        current,_=self.scheduler._entry(task,now)
+        if current!=lease.ticket or self._session(task)!=lease.session_digest:
+            raise ContractError('lease task mismatch')
+        evidence=self._evidence(task)
+        wake=self.store._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
+        plan=assess(task,evidence,wake,observation,now,root=root,
+                    explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+        if plan.action is None: return IssueResult(task,plan.reason)
+        if plan.action==Action.BLOCK:
+            new=self._transition(task,Action.BLOCK,now,plan.reason,observation,{'lease_token':lease.token})
+            return IssueResult(new,plan.reason)
+        if plan.action!=Action.WAKE: raise ContractError('unexpected issue action')
+        from .lifecycle import reduce
+        cont=native_continuation(task,evidence,now)
+        event=Event(*_key(task),task.revision,task.attempt,Action.WAKE,now,task.binding.binding_id,
+                    task.ownership_epoch,binding=task.binding,wake_ref=task.wake_ref,quota_ready=True)
+        candidate=LaunchCandidate(lease.token,cont,fingerprint(reduce(task,event)),now)
+        digest=fingerprint(candidate)
+        new=self._transition(task,Action.WAKE,now,plan.reason,observation,
+                             {'lease_token':lease.token,'command_digest':digest,**(quota_evidence or {})},wake_ref=task.wake_ref,quota_ready=True)
+        if fingerprint(new)!=candidate.resuming_digest: raise ContractError('candidate mismatch')
+        self._write(replace(lease,issued_at=now,command_digest=digest))
+        return IssueResult(new,plan.reason,candidate)
 
     def resolve(self,lease,now,*,receipt=None,root=None,explicitly_authorized=False):
         """Confirm existing synthetic launch or block ambiguity; never reissue."""

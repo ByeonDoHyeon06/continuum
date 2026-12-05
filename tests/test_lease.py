@@ -140,10 +140,11 @@ class LeaseTests(unittest.TestCase):
     def test_v1_upgrade_preserves_task_and_wake(self):
         t=self.waiting(); before=self.store.history('task',1); wake=self.store.pending_wake('task',1)
         with self.store._transaction():
+            self.store.db.execute('DROP TABLE quota_checks')
             self.store.db.execute('DROP TABLE leases')
             self.store.db.execute('PRAGMA user_version=1')
         self.store.close(); self.store=OfflineTaskStore(self.path,existing_only=True)
-        self.assertEqual(self.store.db.execute('PRAGMA user_version').fetchone()[0],2)
+        self.assertEqual(self.store.db.execute('PRAGMA user_version').fetchone()[0],3)
         self.assertEqual((self.store.get('task',1),self.store.history('task',1),self.store.pending_wake('task',1)),(t,before,wake))
         self.assertIsNotNone(self.claim())
 
