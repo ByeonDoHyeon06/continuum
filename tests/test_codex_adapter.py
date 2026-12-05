@@ -66,7 +66,7 @@ class CodexAdapterTests(unittest.TestCase):
 
     def test_authority_and_receipt_binding(self):
         for k,v in (('account_ref','other'),('authority_fingerprint','other'),('config_fingerprint','other'),
-                    ('workspace_id','other'),('continuation_digest','0'*64),('read_digest','0'*64'),
+                    ('workspace_id','other'),('continuation_digest','0'*64),('read_digest','0'*64),
                     ('resume_digest','0'*64),('exclusive_idle',False),('effects_settled',False)):
             with self.subTest(k=k),self.assertRaises(ContractError): self.candidate(**{k:v})
 
