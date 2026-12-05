@@ -59,6 +59,17 @@ class ProbeTicket:
     prior_measurements: tuple[tuple[str, int], ...]
 
 
+def retry_delay(config,seed,attempt):
+    """Shared bounded deterministic backoff; attempt is one-based."""
+    if type(config) is not RetryConfig or type(attempt) is not int or not 1<=attempt<=config.max_attempts:
+        raise ContractError('invalid retry attempt')
+    ref(seed)
+    base=min(config.max_delay,config.base_delay*2**(attempt-1))
+    span=min(config.max_jitter,config.max_delay-base)
+    entropy=sha256(f'{seed}:{attempt}'.encode('utf-8',errors='surrogatepass')).digest()
+    return base+int.from_bytes(entropy[:8],'big')%(span+1)
+
+
 class EligibilityPlanner:
     """Single-caller, in-memory simulation episode with an exclusive deadline.
 
@@ -136,10 +147,7 @@ class EligibilityPlanner:
 
     def _backoff(self, now, hint, reason):
         attempts = self._state.attempts
-        base = min(self._retry.max_delay, self._retry.base_delay * (2 ** (attempts - 1)))
-        span = min(self._retry.max_jitter, self._retry.max_delay - base)
-        entropy = sha256(f'{self._seed}:{attempts}'.encode('utf-8', errors='surrogatepass')).digest()
-        delay = base + int.from_bytes(entropy[:8], 'big') % (span + 1)
+        delay = retry_delay(self._retry,self._seed,attempts)
         return self._schedule(now + delay, hint, reason)
 
     def claim(self, now):

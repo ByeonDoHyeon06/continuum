@@ -33,3 +33,11 @@ Require an owner-only local POSIX state directory and private regular database/s
 See [M1.3 evidence](../../evidence/m1/storage.md) and [lifecycle contract](lifecycle-contract.md).
 
 M1.5 adds existing-only store opening and a consistent simulation inspection transaction for the local operator; see [operator contract](operator-contract.md). No schema change.
+
+## M4.2 schema extension
+
+SQLite user_version 2 adds the same-database lease table with unique session digest and task/generation primary key. Version 1 is upgraded transactionally without rewriting existing task/wake/journal payloads. Prior v1 readers reject the new schema. Wire contracts remain version 1. See [lease contract](lease-contract.md).
+
+## M4.3 schema extension
+
+SQLite user_version 3 adds quota_checks, one row per managed task generation while waiting. It binds the current checkpoint, immutable synthetic policy, claimed probe count and pending lease/probe in typed JSON with a digest. v1/v2 upgrade transactionally to v3 without rewriting existing snapshots, leases or history. A deferral preserves check history; cancellation, issue or other exit from WAITING clears the row. Older schema readers reject v3. See [quota recheck](quota-recheck-contract.md).

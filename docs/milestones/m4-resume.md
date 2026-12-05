@@ -1,22 +1,26 @@
 # M4 — Durable scheduling and reliable same-session resume
 
-Status: M4.1 offline next after review and merge of PR #18. Depends on reviewed M3 offline evidence for synthetic work; real M3 safe-pause/host evidence and M2/E-M0-02 gates for live operation. No actual scheduler or host launch authorized.
+Status: PR #18 merged; M4.1 offline verified (241/241 on two CI runs); M4.2 offline lease verified (254/254 on two CI runs); M4.3 offline quota recheck verified (267/267 on two CI runs); M4.4 offline host lifecycle verified (281/281 on two CI runs); M4.5 composed offline trials verified (285/285 on two CI runs); M4 offline evidence complete, PR #19 review pending. Depends on reviewed M3 offline evidence for synthetic work; real M3 safe-pause/host evidence and M2/E-M0-02 gates for live operation. No actual scheduler or host launch authorized.
 
 ## Work packages
 
-- M4.1 — Select and implement the offline scheduler backend contract and durable wake intent with atomic state transition/outbox reconciliation. Use injected time and synthetic workers; no OS timer/service registration or provider calls until separately authorized and verified.
-- M4.2 — Implement leases, fencing, exact-session resume and launch receipts; prevent duplicate or concurrent native/managed resumes. Fence events and wakes by binding/ownership epoch as well as task generation. No transfer fallback.
-- M4.3 — Implement actual quota recheck, multi-window deferral, bounded backoff and retry/deadline controls. No model wake probes.
-- M4.4 — Handle completion, explicit cancellation, changed permissions, user intervention, workspace drift, and restart/sleep/offline.
-- M4.5 — Run end-to-end controlled trials: initial request → proactive pause → wait → resume → verified completion. Demonstrate multiple quota cycles for one request, targeting Codex → Codex first on a verified host.
+- M4.1 — Implemented and verified offline (241/241 tests on two CI runs): pull-based SQLite outbox and advisory schedule, exact fenced wake tickets, bounded consistent scan, missing/stale/duplicate projection reconciliation and callback revalidation. No new schema, real scheduler registration or execution authority. See [contract](../design/scheduler-contract.md) and [evidence](../../evidence/m4/scheduler.md).
+- M4.2 — Implemented and verified offline (254/254 tests on two CI runs): durable exclusive pre-dispatch lease, one-shot exact-session launch candidate, command-bound synthetic receipt, expiry and ambiguity fencing, v1-to-v2 SQLite upgrade. No actual provider launch, native/managed arbitration or transfer fallback. See [contract](../design/lease-contract.md) and [evidence](../../evidence/m4/lease.md).
+- M4.3 — Implemented and verified offline (267/267 tests on two CI runs): durable quota policy/probe and claimed attempt count; fixed-baseline fresh mocked recheck, latest limiting reset, bounded backoff, retry/deadline fences, atomic deferral or lease issuance. SQLite v3 upgrades v1/v2. Actual provider quota reads and verified host authorization remain gated. See [contract](../design/quota-recheck-contract.md) and [evidence](../../evidence/m4/quota-recheck.md).
+- M4.4 — Implemented and verified offline (281/281 tests on two CI runs): explicit task-fenced synthetic host events, durable hold across offline/sleep/restart, invalidate interrupted probe while preserving budget, revalidate authority/session/workspace on return, block intervention or ambiguous issued launch, cancel and require original completion criteria. No OS listeners or real process management. See [contract](../design/host-lifecycle-contract.md) and [evidence](../../evidence/m4/host-lifecycle.md).
+- M4.5 — Offline composed trials verified (285/285 tests on two CI runs): three quota-triggered cooperative pauses, durable capture, reset deferral, sleep/interrupted probe and timeout/reopen, fresh recheck, exact native candidate and synthetic launch confirmation, reference artifact and original criteria completion. Later-cycle drift, ambiguity and cancel negative trials. [Contract](../design/e2e-contract.md), [evidence](../../evidence/m4/e2e.md). Both CI runs observed three cycles, six probes, four deferrals, three unique candidates, four execution attempts, twelve correct rows, and byte-exact reference artifact. Verified real Codex-to-Codex trial remains mandatory.
 
 ## Verification and gate
 
-- [ ] Durable wake survives process restart; lost scheduler registration is detected and reconciled.
-- [ ] Duplicate/out-of-order wakes and cancellation races produce no second launch or out-of-scope activity.
-- [ ] Exact session and configuration are verified; no downgrade, provider switch or silent new session; source quiescence evidence required before later transfer.
-- [ ] Actual quota checked before launch; unavailable approvals/identity block.
-- [ ] At least one environment demonstrates complete controlled end-to-end flow with versioned evidence.
-- [ ] Explicitly document whether host needs to remain running; do not claim unattended recovery while an unsupported host is off.
+- [x] Offline durable wake survives process restart; missing/stale/duplicate disposable registrations detected and reconciled. Real OS/backend registration and resident worker remain unverified.
+- [ ] Offline M4.2 competing lease acquisition, one-shot issuance, stale/expired tickets and cancellation verified; real native/managed launch races remain unverified.
+- [ ] Offline exact native continuation candidate and command-bound synthetic receipt preserve session/binding/configuration; actual host session and source quiescence evidence remain required.
+- [ ] Offline M4.3 fresh mocked quota and fixed policy are checked before issuing a candidate; failure, missing/invalid telemetry, bounded retry and expiry are handled. Actual provider quota, approval and identity evidence before real launch remain required.
+- [ ] Offline multi-cycle E2E verified against deterministic reference with later-cycle failure tests. A verified real environment demonstrating controlled end-to-end flow is still required.
+- [ ] Offline M4.4 explicit host holds, restart, intervention and completion fences verified; local controller cannot act on a powered-off machine. Actual host power/sleep listeners and resident execution requirements remain unverified.
+
+## Offline disposition pending review
+
+M4 offline engineering evidence is complete; PR #19 review and merge pending. Original live M4 exit, v0.2.0, E-M0-02, M2 telemetry/policy and M3 safe-pause requirements remain open. M5 is not authorized by this offline result; obtain an explicit scope disposition before advancing. No release tag or actual scheduler activation.
 
 Contract: [recovery](../design/recovery.md).

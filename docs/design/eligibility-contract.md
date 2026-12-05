@@ -32,3 +32,7 @@ This is a single-caller in-memory episode, not durable scheduling or a concurren
 ## M2.7d policy consistency
 
 EligibilityPlanner may explicitly select BaselineConfig for both initial reset hints and subsequent fresh-probe decisions. Omitting it preserves the prior adaptive behavior and replay evidence. An explicit fixed config cannot be combined with a nondefault adaptive config. This remains a synthetic single-caller advisory planner, not a durable policy/authority binding or live integration. See [offline disposition](m2-offline-disposition.md).
+
+## M4.3 durable integration
+
+[Quota coordinator](quota-recheck-contract.md) shares the deterministic retry_delay formula with the prior in-memory planner and uses the explicit fixed baseline for fresh mocked observations. Durable claimed attempts, timeout and reset-hint deferral are composed with the existing lease transaction. This is not a live observer or account-wide throttling mechanism; earlier experimental adaptive defaults remain unchanged.
