@@ -50,3 +50,11 @@ The [Python Codex read-only diagnostic](codex-telemetry-contract.md) handles doc
 ## M5.3 Claude reference preparation
 
 [Claude offline adapter](claude-adapter-contract.md) parses bounded documented status-line and hook fixture subsets, reports missing/elapsed quota conservatively and distinguishes turn end, rate limit and native work conflict from safe pause or completion. Exact UUID interactive resume candidate preserves the supplied settings subset and rejects native continuation ambiguity. No live hook registration, transport, account, authenticated receipts or actual support upgrade.
+
+## M5.4 Gemini CLI preparation
+
+[Gemini offline adapter](gemini-adapter-contract.md) verifies only bounded hook fixtures and exact session planning; actual hook overhead, quota and safe pause remain unknown. See [evidence](../../evidence/m5/gemini-adapter.md).
+
+## M5.5 hosted/API research
+
+[Research and acceptance design](hosted-api-research.md) distinguishes consumer hosted surfaces (manual/native UI only, no Continuum orchestration) from independently authorized API-backed tasks (candidate integrations, deferred). No verified capability or new execution authority. Native scheduling and stream reconnection do not establish same-task safe resume.
