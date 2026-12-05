@@ -1,6 +1,6 @@
 # M5.3a — Offline Codex → Claude Code transfer conformance
 
-Status: submitted for offline CI and review; no live transfer.
+Status: offline CI verified (329/329 on two runs), PR #21 merged; no live transfer.
 
 The M5 offline disposition authorizes mock conformance and test design only.
 Keep the existing captured-checkpoint transfer guard intact. Two deliberately
@@ -35,5 +35,5 @@ actual process/host evidence and ensure no duplicate writer or effect. No
 blind retry or implicit rollback. Test direction-specific behavior only.
 
 Reproduce offline: python3 -m unittest discover -s tests -p 'test_transfer_conformance.py' -v
-and python3 -m unittest discover -s tests -v. CI evidence pending; do not
-advance M5.4 or claim real capability based on this submission.
+and python3 -m unittest discover -s tests -v. See [evidence](../../evidence/m5/transfer-conformance.md). M5.4 offline
+preparation follows reviewed acceptance; no real capability is claimed.
