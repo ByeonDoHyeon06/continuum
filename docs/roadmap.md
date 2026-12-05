@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Current phase:** M1 — request-scoped lifecycle (offline only).  
-**Implementation status:** M1.1–M1.3 offline request/execution contracts, lifecycle reducer, portability transitions, strict decoding and SQLite durable store implemented and locally tested; skill and fake adapter pending.  
+**Implementation status:** M1.1–M1.4 offline contracts, reducer, portability, strict decoding, SQLite durable store, opt-in skill and fake-provider simulation implemented and locally tested; operator interface pending.  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-M0 offline disposition accepted via PR #3. M1.1–M1.3 contracts, lifecycle, portability transitions, strict decoding and durable store are locally tested (35/35); next M1.4 opt-in skill and fake provider integration, followed by M1.5 operator interface. See [storage contract](design/storage-contract.md) and [M1.3 evidence](../evidence/m1/storage.md). See [task portability](design/task-portability.md). M1.4–M1.5 remain pending; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3. M1.1–M1.4 contracts, lifecycle, portability, durable store and fake-provider skill integration are locally tested (45/45); next M1.5 minimal operator interface and structured local events. See [storage contract](design/storage-contract.md), [skill contract](design/skill-contract.md) and [M1.4 evidence](../evidence/m1/skill-simulation.md). M1.5 remains pending; authenticated ingress, real process/workspace ownership, and scheduler remain gated. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
