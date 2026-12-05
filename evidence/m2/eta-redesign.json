@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "archive_seed": 20261207,
+  "test_seed": 20261208,
+  "generic_seed": 20261209,
+  "archive_samples": 960,
+  "typed_count": 240,
+  "generic_count": 240,
+  "typed": {
+    "metrics": {
+      "reactive": {
+        "completed": 61,
+        "paused": 0,
+        "forced": 179,
+        "unknown": 0,
+        "unnecessary_pauses": 0,
+        "work_done": 1848,
+        "polls": 0,
+        "pause_totals": {}
+      },
+      "fixed-5": {
+        "completed": 47,
+        "paused": 72,
+        "forced": 89,
+        "unknown": 32,
+        "unnecessary_pauses": 9,
+        "work_done": 1655,
+        "polls": 1416,
+        "pause_totals": {
+          "short:percent": {
+            "count": 72,
+            "remaining_sum": 800,
+            "handoff_sum": 216
+          },
+          "long:requests": {
+            "count": 72,
+            "remaining_sum": 18319,
+            "handoff_sum": 1440
+          }
+        }
+      },
+      "fixed-10": {
+        "completed": 39,
+        "paused": 103,
+        "forced": 68,
+        "unknown": 30,
+        "unnecessary_pauses": 17,
+        "work_done": 1592,
+        "polls": 1377,
+        "pause_totals": {
+          "short:percent": {
+            "count": 103,
+            "remaining_sum": 1528,
+            "handoff_sum": 309
+          },
+          "long:requests": {
+            "count": 103,
+            "remaining_sum": 26331,
+            "handoff_sum": 2060
+          }
+        }
+      },
+      "fixed-15": {
+        "completed": 31,
+        "paused": 139,
+        "forced": 41,
+        "unknown": 29,
+        "unnecessary_pauses": 25,
+        "work_done": 1480,
+        "polls": 1296,
+        "pause_totals": {
+          "short:percent": {
+            "count": 139,
+            "remaining_sum": 2699,
+            "handoff_sum": 417
+          },
+          "long:requests": {
+            "count": 139,
+            "remaining_sum": 38907,
+            "handoff_sum": 2780
+          }
+        }
+      },
+      "adaptive": {
+        "completed": 16,
+        "paused": 167,
+        "forced": 34,
+        "unknown": 23,
+        "unnecessary_pauses": 41,
+        "work_done": 1245,
+        "polls": 1105,
+        "pause_totals": {
+          "short:percent": {
+            "count": 167,
+            "remaining_sum": 4536,
+            "handoff_sum": 501
+          },
+          "long:requests": {
+            "count": 167,
+            "remaining_sum": 58163,
+            "handoff_sum": 3340
+          }
+        }
+      },
+      "eta-experiment": {
+        "completed": 31,
+        "paused": 139,
+        "forced": 41,
+        "unknown": 29,
+        "unnecessary_pauses": 25,
+        "work_done": 1480,
+        "polls": 1296,
+        "pause_totals": {
+          "short:percent": {
+            "count": 139,
+            "remaining_sum": 2699,
+            "handoff_sum": 417
+          },
+          "long:requests": {
+            "count": 139,
+            "remaining_sum": 38907,
+            "handoff_sum": 2780
+          }
+        }
+      }
+    },
+    "override_decisions": 0,
+    "advice_reasons": {
+      "completion-probability-below-threshold": 37,
+      "next-operation-risk": 76,
+      "quota-horizon-unavailable": 42
+    },
+    "gate": false
+  },
+  "forecast_diagnostic": {
+    "quick": {
+      "archive_at_risk": 240,
+      "lower": "167/240",
+      "upper": "109/120",
+      "heldout_at_risk": 80,
+      "heldout_completed_within_horizon": 67
+    },
+    "standard": {
+      "archive_at_risk": 240,
+      "lower": "0",
+      "upper": "3/40",
+      "heldout_at_risk": 80,
+      "heldout_completed_within_horizon": 0
+    },
+    "deep": {
+      "archive_at_risk": 240,
+      "lower": "0",
+      "upper": "1/20",
+      "heldout_at_risk": 80,
+      "heldout_completed_within_horizon": 0
+    }
+  },
+  "generic": {
+    "metrics": {
+      "reactive": {
+        "completed": 28,
+        "paused": 0,
+        "forced": 212,
+        "unknown": 0,
+        "unnecessary_pauses": 0,
+        "work_done": 1604,
+        "polls": 0,
+        "pause_totals": {}
+      },
+      "fixed-5": {
+        "completed": 20,
+        "paused": 77,
+        "forced": 89,
+        "unknown": 54,
+        "unnecessary_pauses": 0,
+        "work_done": 1319,
+        "polls": 1187,
+        "pause_totals": {
+          "short:percent": {
+            "count": 77,
+            "remaining_sum": 1433,
+            "handoff_sum": 231
+          },
+          "long:requests": {
+            "count": 77,
+            "remaining_sum": 22441,
+            "handoff_sum": 1540
+          }
+        }
+      },
+      "fixed-10": {
+        "completed": 16,
+        "paused": 106,
+        "forced": 67,
+        "unknown": 51,
+        "unnecessary_pauses": 5,
+        "work_done": 1259,
+        "polls": 1145,
+        "pause_totals": {
+          "short:percent": {
+            "count": 106,
+            "remaining_sum": 2165,
+            "handoff_sum": 318
+          },
+          "long:requests": {
+            "count": 106,
+            "remaining_sum": 32665,
+            "handoff_sum": 2120
+          }
+        }
+      },
+      "fixed-15": {
+        "completed": 13,
+        "paused": 129,
+        "forced": 49,
+        "unknown": 49,
+        "unnecessary_pauses": 8,
+        "work_done": 1180,
+        "polls": 1088,
+        "pause_totals": {
+          "short:percent": {
+            "count": 129,
+            "remaining_sum": 2997,
+            "handoff_sum": 387
+          },
+          "long:requests": {
+            "count": 129,
+            "remaining_sum": 43301,
+            "handoff_sum": 2580
+          }
+        }
+      },
+      "adaptive": {
+        "completed": 8,
+        "paused": 145,
+        "forced": 46,
+        "unknown": 41,
+        "unnecessary_pauses": 14,
+        "work_done": 1024,
+        "polls": 956,
+        "pause_totals": {
+          "short:percent": {
+            "count": 145,
+            "remaining_sum": 3959,
+            "handoff_sum": 435
+          },
+          "long:requests": {
+            "count": 145,
+            "remaining_sum": 54506,
+            "handoff_sum": 2900
+          }
+        }
+      },
+      "eta-experiment": {
+        "completed": 13,
+        "paused": 129,
+        "forced": 49,
+        "unknown": 49,
+        "unnecessary_pauses": 8,
+        "work_done": 1180,
+        "polls": 1088,
+        "pause_totals": {
+          "short:percent": {
+            "count": 129,
+            "remaining_sum": 2997,
+            "handoff_sum": 387
+          },
+          "long:requests": {
+            "count": 129,
+            "remaining_sum": 43301,
+            "handoff_sum": 2580
+          }
+        }
+      }
+    },
+    "override_decisions": 0,
+    "advice_reasons": {
+      "completion-probability-below-threshold": 24,
+      "next-operation-risk": 53,
+      "quota-horizon-unavailable": 70
+    },
+    "gate": false
+  }
+}

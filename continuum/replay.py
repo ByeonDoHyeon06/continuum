@@ -76,7 +76,7 @@ class Outcome:
     handoff_cost: tuple[int, ...]
 
 
-def run(trace: Trace, policy: str, config=ReserveConfig()):
+def run(trace: Trace, policy: str, config=ReserveConfig(), *, completion_advisor=None):
     """Replay matched exogenous costs until first stop or completion.
 
     Only the simulator sees true remaining. Managed policies get delayed or
@@ -84,6 +84,12 @@ def run(trace: Trace, policy: str, config=ReserveConfig()):
     No continuation, wall-clock or quality claim is modeled here.
     """
     fixed = {'fixed-5': Fraction(1,20), 'fixed-10': Fraction(1,10), 'fixed-15': Fraction(3,20)}
+    if policy == 'eta-experiment':
+        if not callable(completion_advisor):
+            raise ContractError('ETA replay requires an explicit experimental advisor')
+        fixed[policy] = fixed['fixed-15']
+    elif completion_advisor is not None:
+        raise ContractError('unexpected experimental advisor')
     if not isinstance(trace, Trace) or policy not in ('reactive','adaptive',*fixed):
         raise ContractError('invalid replay input')
     limits = trace.limits
@@ -136,6 +142,10 @@ def run(trace: Trace, policy: str, config=ReserveConfig()):
                 elif any(a <= r+c.next_operation for a,r,c in zip(available,reserve,costs)):
                     decision = Decision.DRAIN
                 else:
+                    decision = Decision.ALLOW
+            if policy == 'eta-experiment' and decision == Decision.DRAIN:
+                # Advisor receives only current observable state; no trace/tick/future costs.
+                if completion_advisor(buffer,costs,now) is True:
                     decision = Decision.ALLOW
             if decision == Decision.UNKNOWN:
                 return outcome('unknown','telemetry-or-estimate-unavailable')

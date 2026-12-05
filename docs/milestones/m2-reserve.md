@@ -10,9 +10,14 @@ Status: in progress (offline only). Depends on: merged M1 offline gate (PR #13).
 - M2.4 — Offline first-interruption replay implemented and tested: 12 named and 120 seeded traces, five policies (reactive, fixed 5/10/15%, adaptive), separate ground truth and observed telemetry, modeled handoff cost, burst/external demand, overlapping resets, missing/delayed data and polling bound. 660 runs; adaptive does not beat fixed 15% on stress traces. See [replay contract](../design/replay-contract.md).
 - M2.5 — Calibration experiment performed; no-go for adopting a new default. 72 configurations on 120 training traces, separate 240 held-out traces, native-unit pause totals, observer CPU/allocation profiling. Zero configurations meet the practical training gate; selected diagnostic also fails holdout. Defaults preserved. [Evidence](../../evidence/m2/calibration.md). Next: redesign or explicitly accept a fallback and revisit using fresh evidence; live gate remains open.
 
+- M2.6 — Owner-approved predictive reserve redesign: separate time-to-quota from time-to-completion, using historical task metadata without model calls.
+  - M2.6a — Implemented and locally tested: bounded duration samples including right-censoring, same-reset quota runway, conditional empirical completion interval, explicit simulation advisor, 480 held-out cases; no policy improvement or default change.
+  - M2.6b — Pending: operation-risk and task-phase-aware prediction, censoring and cold-start treatment, new independent evaluation.
+  - M2.6c — Pending: multi-cycle continuation/recheck, measured new observer/ETA overhead, quality and cost comparison, explicit go/no-go. See [ETA contract](../design/eta-contract.md).
+
 ## Implementation evidence
 
-106/106 local tests passed: 55 M1 regression, 8 usage, 10 reserve, 15 eligibility, 11 replay, 7 calibration. See [M2.4 baseline](../../evidence/m2/replay.md). See [M2.3 evidence](../../evidence/m2/eligibility.md). See [quota contract](../design/quota-contract.md) and [evidence](../../evidence/m2/quota-reserve.md). The code is a simulation-only observation/policy layer with no external I/O. Synthetic first-stop replay and calibration are implemented; the calibration acceptance gate failed. Full task continuation, actual quota reads, accepted replacement policy and live observer resource measurement remain pending. The M2 milestone exit remains open.
+115/115 local tests passed: 106 previous regression, 9 ETA. [M2.6a evidence](../../evidence/m2/eta-redesign.md): 2,880 matched synthetic runs, zero ETA overrides. See [M2.4 baseline](../../evidence/m2/replay.md). See [M2.3 evidence](../../evidence/m2/eligibility.md). See [quota contract](../design/quota-contract.md) and [evidence](../../evidence/m2/quota-reserve.md). The code is a simulation-only observation/policy layer with no external I/O. Synthetic first-stop replay and calibration are implemented; the calibration acceptance gate failed. Full task continuation, actual quota reads, accepted replacement policy and live observer resource measurement remain pending. The M2 milestone exit remains open.
 
 ## Verification and gate
 
@@ -20,7 +25,7 @@ Status: in progress (offline only). Depends on: merged M1 offline gate (PR #13).
 - [ ] No unit conflation or false certainty from missing/reset data; unsafe mode explicitly unavailable.
 - [x] Offline replay tests demonstrate deterministic decisions and bounded polling (no live observer loop).
 - [ ] Reserve never forces reduced reasoning, model change or skipped required verification.
-- [ ] Comparative traces, uncertainty and local profiling recorded in M2.4–M2.5; no new threshold justified for adoption. Redesign or explicit fallback decision pending (do not mark passed).
+- [ ] Comparative traces, uncertainty and local profiling recorded in M2.4–M2.5; no new threshold justified for adoption. M2.6a redesign evaluated without improvement; M2.6b/c and explicit policy decision pending (do not mark passed).
 - [ ] At least one verified telemetry source from M0 is exercised in a bounded integration test.
 
 Contract: [usage policy](../design/usage-policy.md).

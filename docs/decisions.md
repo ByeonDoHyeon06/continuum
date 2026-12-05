@@ -43,6 +43,10 @@ D017 (candidate, pending replay): preserve exact quota units and require indepen
 
 D018 (proposed for review): retain existing experimental implementation, do not adopt the diagnostic configuration or claim adaptive superiority. M2.5 found zero qualifying parameter combinations and the held-out diagnostic failed the proposed practical gate. Decide between redesigned prediction and an explicitly conservative fixed/native fallback before closing the policy gate. Do not relax live verification, task scope or quality requirements. See [calibration contract](design/calibration-contract.md) and [evidence](../evidence/m2/calibration.md).
 
+## M2.6 owner-approved research direction (2026-12-05)
+
+D019: separate quota runway and task-completion ETA; use opt-in, local, scoped metadata and distinguish censored from completed observations. Keep the original reserve policy unchanged unless the combined predictor passes comparative gates. M2.6a uses synthetic records and a conservative empirical interval; no real user history collection or deployment is authorized, and no practical improvement was found. M2.6b/c continue research. See [ETA contract](design/eta-contract.md).
+
 ## Open decisions for M1 onward
 
 - Runtime packaging, cross-platform compatibility, startup/idle CPU and memory; reevaluate D010 against measured product overhead.

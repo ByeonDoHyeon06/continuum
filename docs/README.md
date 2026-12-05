@@ -18,6 +18,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline implement
 | [design/eligibility-contract.md](design/eligibility-contract.md) | M2.3 offline quota recheck, limiting-window reset hints and bounded retry |
 | [design/replay-contract.md](design/replay-contract.md) | M2.4 synthetic first-stop replay, fixed/reactive comparisons and negative findings |
 | [design/calibration-contract.md](design/calibration-contract.md) | M2.5 calibration, held-out gate, profiling and no-go disposition |
+| [design/eta-contract.md](design/eta-contract.md) | M2.6 dual-time prediction, synthetic history and initial no-go |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |

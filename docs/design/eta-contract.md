@@ -1,0 +1,23 @@
+# Task-completion ETA and quota runway (M2.6)
+
+Status: M2.6a offline experimental model implemented; no policy adoption. This direction was authorized by the owner on 2026-12-05: learn from task start time, quota change and prior usage/task patterns rather than predicting exhaustion alone.
+
+## Two independent estimates
+
+Quota runway: retain native quota units. For each applicable window, use the oldest and newest compatible retained measurements to calculate average gross consumption per second. Use the larger of that average and the empirical 90th percentile interval rate (with measurement errors) for the risk rate. Require at least three intervals in the same reset epoch with monotonic consumption, complete mocked coverage and matching unit/capacity. A reset, upward correction, missing measurement, zero risk rate or stale sample makes the estimate unavailable. Shared account consumption is not attributed to the task. Usable quota is current remaining minus measurement error, age-adjusted risk consumption and handoff/safe-boundary cost, floored at zero. Estimated runway is usable/risk rate, capped at the next known reset. The minimum across all windows limits the horizon. This is an estimate, not a guarantee or provider token conversion.
+
+Completion ETA: an exact TimingProfile identifies quota scope, coarse externally supplied task kind, and configuration reference. TimingHistory holds at most 512 retained samples by default, one opaque task reference with accumulated active seconds and a verified-completion label. Interrupted observations are right-censored; replacing them with a later observation avoids double-counting the same retained task. Reject conflicts, regressed durations and foreign profiles. Exclude the current task when estimating. No prompt text, raw repository content, cross-profile pooling, model inference or external I/O. This slice is in-memory and synthetic; no actual personal history is collected or persisted. Any real collector must be opt-in, retain only necessary metadata, support deletion and verify completion evidence and active-time accounting across resumes.
+
+Conditional completion: for elapsed active time e and additional horizon h, exclude known completions at/before e. Retain all censored records, including those censored before e, as uncertain rather than presuming they completed. With N retained at-risk/ambiguous records, count K known completions in (e,e+h] and C censored at/before e+h. Empirical identification interval is [K/N,(K+C)/N] for positive h. For zero h both endpoints are zero. Require at least 20 applicable records and five observed completions by default; otherwise abstain. This conservative descriptive interval is neither a calibrated individual probability nor a statistical confidence interval; it avoids assuming noninformative censoring. Coarse type and elapsed time are the only completion predictors in this prototype.
+
+## Experimental decision
+
+An explicitly injected ETA advisor can reconsider only fixed-15% DRAIN in the offline replay. It cannot change UNKNOWN or WAIT, and cannot affect the existing adaptive/default policy or live execution. Require available quota after age and handoff protection to exceed next-operation estimate in every window, a positive all-window horizon, sufficient matching history, and empirical lower completion fraction >=90%. This threshold was chosen as a conservative research guard, not calibrated from real usage. A forecast is not verified completion evidence; it must never skip required work, lower reasoning, grant authorization or replace a hard safety guard. The replay passes only current observations, cost estimates and elapsed time to the advisor, not the true future duration/cost.
+
+## Next work and gates
+
+- M2.6a: dual-time contract, censored history, replay advisor and initial held-out experiments (implemented; policy result NO-GO).
+- M2.6b: improve operation-risk prediction and task-phase features; separate observation age from future consumption, examine censoring/selection bias and cold starts, compare calibrated models with fixed and original adaptive controls on new untouched traces. Do not reuse the disclosed seeds as independent tests.
+- M2.6c: multi-cycle continuation/recheck experiment including checkpoint and recovery cost, quality preservation, measured observer/ETA overhead and explicit go/no-go. Real telemetry/host verification and authorization remain mandatory. No M3 advancement or release gate without an accepted M2 disposition.
+
+See [evidence](../../evidence/m2/eta-redesign.md) and [previous calibration](calibration-contract.md).
