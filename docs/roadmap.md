@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Current phase:** M1 — request-scoped lifecycle (offline only).  
-**Implementation status:** M1.1–M1.2 in-memory lifecycle contracts and reducer implemented and locally tested; portability-ready contract correction, durable store, skill and fake adapter pending.  
+**Implementation status:** M1.1–M1.2a in-memory request/execution contracts, lifecycle reducer and portability candidate transitions implemented and locally tested; durable store, skill and fake adapter pending.  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-M0 offline disposition accepted via PR #3. M1.1–M1.2 typed in-memory contracts and lifecycle reducer are locally tested; next M1.2a portability-ready identity and checkpoint contract correction, then M1.3 durable store, strict wire decoding and revision CAS. See [task portability](design/task-portability.md). M1.4–M1.5 remain pending. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
+M0 offline disposition accepted via PR #3. M1.1–M1.2a typed in-memory contracts, lifecycle reducer and explicit handoff candidates are locally tested (21/21); next M1.3 durable store, strict wire decoding, full intent/receipt lineage and revision CAS. See [task portability](design/task-portability.md). M1.4–M1.5 remain pending. Live E-M0-02 remains mandatory before actual proactive execution; M4 cannot close and v0.2.0 cannot ship without a verified real end-to-end path. Same-session resume is the automatic default. Cross-provider transfer requires explicit task-specific user approval and fresh destination authority; real Codex → Codex first, then Codex → Claude Code, then Gemini. No real provider is supported yet. Offline experiments are not a verified runtime release.
