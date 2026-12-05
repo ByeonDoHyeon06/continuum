@@ -9,7 +9,8 @@ Status: **approved design baseline; M1 offline implementation in progress** (202
 | [roadmap.md](roadmap.md) | Milestone order, dependencies, status and release gates |
 | [design/product.md](design/product.md) | Problem, user experience, scope, principles and success definition |
 | [design/architecture.md](design/architecture.md) | Components, lifecycle, data contracts and invariants |
-| [design/lifecycle-contract.md](design/lifecycle-contract.md) | Implemented M1 in-memory lifecycle contract and boundaries |
+| [design/lifecycle-contract.md](design/lifecycle-contract.md) | Implemented M1 lifecycle contract and boundaries |
+| [design/storage-contract.md](design/storage-contract.md) | M1.3 strict serialization, transactional local state and recovery boundaries |
 | [design/usage-policy.md](design/usage-policy.md) | Quota semantics, predictive reserve, checkpoint triggers and fallback |
 | [design/recovery.md](design/recovery.md) | Durable handoff, resume, scheduling and crash consistency |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
