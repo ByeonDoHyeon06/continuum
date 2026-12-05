@@ -148,6 +148,11 @@ class ObservationBuffer:
         self._samples.append(snapshot)
         return True
 
+    @property
+    def next_poll_at(self):
+        """Earliest allowed claim, or None when no read has been claimed."""
+        return None if self._last_poll is None else self._last_poll + self.min_poll_interval
+
     def poll_due(self, now):
         timestamp(now)
         return self._last_poll is None or now >= self._last_poll + self.min_poll_interval

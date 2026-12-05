@@ -28,4 +28,4 @@ Multiple overlapping windows, account consumption from another session, stale ev
 
 ## M2.1–M2.2 implementation update
 
-The offline contracts and reserve candidate are implemented in usage.py and reserve.py. See [quota contract](quota-contract.md) for exact units, expected inventory, measurement freshness, poll gating, empirical quantile, cold-start behavior and limitations. M2.3 eligibility/backoff and M2.4–M2.5 comparison/calibration remain pending; no real telemetry is verified.
+The offline contracts and reserve candidate are implemented in usage.py and reserve.py. See [quota contract](quota-contract.md) for exact units, expected inventory, measurement freshness, poll gating, empirical quantile, cold-start behavior and limitations. M2.3 offline [eligibility/recheck planner](eligibility-contract.md) is implemented and locally tested; M2.4–M2.5 comparison/calibration remain pending. No real telemetry is verified.
