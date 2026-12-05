@@ -30,6 +30,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 | [design/capture-contract.md](design/capture-contract.md) | M3.2 durable synthetic evidence and shared Git artifact integrity |
 | [design/handoff-contract.md](design/handoff-contract.md) | M3.3 bounded native signal, transfer preview and review digest |
 | [design/reconciliation-contract.md](design/reconciliation-contract.md) | M3.4 restart reconciliation, conservative blocking and atomic wake fencing |
+| [design/fault-injection-contract.md](design/fault-injection-contract.md) | M3.5 process fault harness, pending runner evidence |
 | [design/task-portability.md](design/task-portability.md) | Explicit cross-provider transfer target protocol, common checkpoint, identity and ownership (in-memory subset implemented) |
 | [design/compatibility.md](design/compatibility.md) | Provider capabilities, integration strategy and evidence levels |
 | [design/security.md](design/security.md) | Authorization, privacy, safety, and operational controls |

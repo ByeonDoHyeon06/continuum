@@ -1,6 +1,6 @@
 # M3 — Graceful checkpoint and safe pause
 
-Status: M3.1–M3.4 offline implemented and tested; M3.5 offline next after review. PR #17 merged. Depends on M1 and accepted [M2 offline disposition](../design/m2-offline-disposition.md) for synthetic work; actual adapter operations remain gated by M2 live validation and E-M0-02. No live execution or scheduler authorization.
+Status: M3.1–M3.4 offline implemented and tested; M3.5 offline harness prepared; test execution pending. PR #17 merged. Depends on M1 and accepted [M2 offline disposition](../design/m2-offline-disposition.md) for synthetic work; actual adapter operations remain gated by M2 live validation and E-M0-02. No live execution or scheduler authorization.
 
 ## Work packages
 
@@ -8,7 +8,7 @@ Status: M3.1–M3.4 offline implemented and tested; M3.5 offline next after revi
 - M3.2 — Offline shared-workspace capture implemented and locally tested: actual disposable Git index/worktree hashes and exact changed-file allowlist, immutable source snapshot, replayable synthetic drain receipts, native history/progress/criteria references, atomic checkpoint/journal/WAITING/wake persistence and explicit manifest verification. 194/194 tests. No independent byte restoration, live authenticated receipts or mandatory resume/transfer verification. See [contract](../design/capture-contract.md) and [evidence](../../evidence/m3/capture.md).
 - M3.3 — Offline bounded handoff implemented and tested: fixed native continuation signal, exact original request/scope and ordered criterion preview for explicitly selected fake destination, bounded optional notes, source/intent/checkpoint and reviewed digest checks. 203/203 tests; measured synthetic byte/CPU costs, zero model calls. No prompt submission, authenticated approval, verified semantic quality or live cost. See [contract](../design/handoff-contract.md) and [evidence](../../evidence/m3/handoff.md).
 - M3.4 — Offline restart reconciliation implemented and tested: exact synthetic host observation and attempt/owner binding, workspace reinspection, atomic wake consumption or blocking, confirm an already-launched attempt without retry, guard ordinary captured-checkpoint resume/transfer bypasses. 221/221 tests; live host state, authenticated receipt, definitive quota-denial retry and scheduling remain unverified. See [contract](../design/reconciliation-contract.md) and [evidence](../../evidence/m3/reconciliation.md).
-- M3.5 — Exercise verified safe-pause adapter path on controlled workload and fault-injection harness.
+- M3.5 — Offline process fault-injection harness prepared: SIGKILL before/after capture, wake and launch-confirmation commits, two-process wake contention, cancellation, quota surprise and timing sample. Ten cases, actual suite result pending. [Protocol](../design/fault-injection-contract.md) and [evidence](../../evidence/m3/fault-injection.md). Verified real safe-pause adapter trial remains open.
 
 ## Verification and gate
 
