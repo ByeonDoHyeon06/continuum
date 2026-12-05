@@ -30,3 +30,7 @@ Capabilities are granular: observe quota, reset timestamp, event stream, safe bo
 - Manual: checkpoint only or instructions; no autonomous resume claim.
 
 Different providers may support different modes. No UI scraping, private endpoint, credential extraction or hidden fallback as default. A compatibility decision must be tested against permission boundaries and applicable provider policies. Goals must remain optional so non-Codex hosts can implement the same core request contract. Do not use model provider substitution as a fallback.
+
+## M0 investigation update
+
+See [feasibility evidence](../research/m0-feasibility.md) for source-backed capability research, competitor baselines, offline parser assertions and pending live probes. No real provider has been verified.

@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Current phase:** M0 — documentation baseline and feasibility.  
-**Implementation status:** not started.  
+**Implementation status:** M0 offline feasibility spike; product runtime not started.  
 **Planning date:** 2026-12-05.
 
 ## Operating model
@@ -42,4 +42,4 @@ Tags are not issued by this plan. Versions are proposed gates, not deadlines. Pa
 
 ## Next authorized work
 
-Review M0 and the cross-cutting design; then run only authorized feasibility experiments described in M0. No implementation is implied by committing this baseline.
+M0 baseline approved on 2026-12-05. Review [feasibility evidence and probe protocol](research/m0-feasibility.md); complete authorized live E-M0-02 on a suitable host, then select stack and close M0 gates before M1. Offline experiments are not a verified runtime release.

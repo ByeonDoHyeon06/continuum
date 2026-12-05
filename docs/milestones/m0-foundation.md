@@ -12,10 +12,10 @@ Status: in progress. Depends on: none. Deliverable: accepted design baseline and
 
 ## Exit gates
 
-- [ ] User-reviewed baseline and architecture decision log.
-- [ ] Documented vs verified capabilities distinguished, with evidence links and unsupported cases.
+- [x] User-reviewed baseline and architecture decision log (approved 2026-12-05).
+- [x] Documented vs verified capabilities distinguished, with evidence links and unsupported cases (see feasibility evidence; no live capability verified).
 - [ ] At least one environment demonstrates a feasible end-to-end control path or a documented no-go/redesign.
 - [ ] Runtime and first adapter approach chosen with rationale; experiments have explicit authorization and bounded costs.
 - [ ] No unverified capability presented as implemented.
 
-M0.1 is drafted in this documentation change; other tasks are not executed. No runtime code, live sessions, quota consumption or scheduling is included in this document-only phase. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).
+M0.1 is approved. M0.2 documentation investigation and M0.3 offline quota-observation spike are recorded in [feasibility evidence](../research/m0-feasibility.md). Live E-M0-02 and final stack selection remain pending; no product runtime, live sessions, quota consumption or scheduling has been executed. See [compatibility](../design/compatibility.md) and [evaluation](../design/evaluation.md).
