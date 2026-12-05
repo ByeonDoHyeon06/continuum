@@ -1,28 +1,53 @@
+<div align="center">
+
 # Continuum
 
 **Preserve the task. Respect the limit. Protect the quality.**
 
-Continuum is a proposed provider-neutral Agent Skill and execution-control runtime for AI agents. It aims to reserve enough usage capacity for a deliberate handoff before quota exhaustion, then resume the same authorized task when capacity returns.
+A provider-neutral agent skill and runtime designed to pause long tasks safely,<br />
+resume the same session, and hand work to another agent when you choose.
 
-A second planned capability is explicit cross-provider task transfer: same request, a new user-approved execution binding and a verified portable checkpoint. Automatic same-session resume never changes provider/model; cross-provider transfer is not a quota fallback.
+[English](README.md) · [한국어](README.ko.md)<br />
+[How it works](#how-it-works) · [Two ways to continue](#two-ways-to-continue) · [Project status](#project-status) · [Documentation](#documentation)
 
-Unlike a retry loop, Continuum is designed to manage the entire lifecycle of one request: observe, predict, checkpoint, wait, resume, verify, and stop.
+</div>
 
-- Provider-neutral core; native capabilities where available.
-- No extra model inference for normal quota monitoring.
-- No automatic model downgrade, weaker reasoning, skipped verification, or quota circumvention.
-- Explicit opt-in, immutable task scope, and cancellation-aware scheduling.
-- Quality and measured performance take precedence over source size.
+![Concept diagram: a running task saves a checkpoint before a usage limit and resumes in the next usage window.](assets/readme/task-trace.svg)
 
-**Status:** M1 offline Core implementation in progress. In-memory request/execution contracts, lifecycle reducer and explicit transfer candidate transitions are locally tested; durable storage, real provider integration, actual transfer and autonomous resume are not implemented or validated. See [lifecycle contract](docs/design/lifecycle-contract.md) and [M0 disposition](docs/research/m0-disposition.md).
+> [!NOTE]
+> **In development.** This README shows the target experience. The current implementation is an offline core; real provider integrations, automatic resume, and live handoff are not yet verified. See the [roadmap](docs/roadmap.md) for current progress.
+
+## How it works
+
+Say you ask an agent to implement the next approved roadmap step and verify it. Continuum records which step you meant and what “done” requires. Even if the roadmap moves while the task is paused, the agent resumes that original step.
+
+1. **Run.** Let the agent work normally. Monitor usage without extra model calls for routine polling.
+2. **Checkpoint.** When a supported adapter detects that the task is approaching a limit, reserve enough capacity to reach a safe stopping point. Save the workspace reference, completed work, test evidence, and next action.
+3. **Wait and resume.** Recheck quota and task state before reopening the exact session. If the host cannot resume it automatically, keep a checkpoint for manual recovery.
+4. **Verify and stop.** Check the original acceptance criteria and clear pending resumes when the task completes or is canceled. Stop for approval when needed.
+
+## Two ways to continue
+
+| | Resume a session | Hand off a task |
+| --- | --- | --- |
+| **Example** | Codex → same Codex session | Codex → new Claude Code session |
+| **What carries forward** | Exact session and its execution settings | Original goal, acceptance criteria, verified workspace reference, changes, test evidence, and next action |
+| **When** | After quota returns, if the environment supports automatic resume | Only when you choose the destination and grant it fresh task-specific permission |
+
+Continuum does not rotate accounts, switch models behind your back, or reuse one agent’s permissions in another. A checkpoint helps the next session recover the work. It does not copy the source model’s conversation or internal state.
+
+## Project status
+
+Codex CLI / App Server, Claude Code, and Gemini CLI are initial targets, not a compatibility guarantee. The first planned live checks are exact Codex session resume, then explicit same-host Codex → Claude Code handoff. Gemini CLI follows. Cross-host and hosted interfaces are outside the initial scope. See the [compatibility policy](docs/design/compatibility.md) for the evidence needed to support each capability.
+
+The release bar is practical: compare against native resume, measure duplicate work and recovery cost, and show that the finished work still passes the same checks. See the [evaluation criteria](docs/design/evaluation.md).
 
 ## Documentation
 
-- [Documentation index](docs/README.md)
-- [Development roadmap](docs/roadmap.md)
-- [Product specification](docs/design/product.md)
-- [Architecture](docs/design/architecture.md)
-- [Task portability (planned)](docs/design/task-portability.md)
-- [Evaluation and release criteria](docs/design/evaluation.md)
-
-Initial targets are Codex, Claude Code and Gemini CLI. ChatGPT and other hosted interfaces are research targets subject to their supported integration surfaces. See the [compatibility policy](docs/design/compatibility.md).
+| Start here | What it covers |
+| --- | --- |
+| [Roadmap](docs/roadmap.md) | Milestones, current progress, and release gates |
+| [Product](docs/design/product.md) | Task scope, behavior, and guarantees |
+| [Architecture](docs/design/architecture.md) | Core lifecycle, provider adapters, and saved state |
+| [Task portability](docs/design/task-portability.md) | Checkpoint format, ownership, and explicit transfer |
+| [Documentation index](docs/README.md) | Detailed milestone plans and research |
