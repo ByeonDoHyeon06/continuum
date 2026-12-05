@@ -18,7 +18,7 @@ The skill and runtime are separate concerns. The skill is portable instructions 
 
 ## Task identity and immutable contract
 
-Target design (M1.2a before persistence): an immutable RequestContract contains unique task ID, scope generation, original request/reference, resolved scope and completion criteria, global authorization limits and opt-in provenance. Separate ExecutionBinding contains provider, opaque account reference, exact session/workspace ID, execution configuration and authority fingerprints, binding ID and monotonic ownership epoch. ExecutionAttempt and event records track revision, attempt, timestamps, state, evidence and checkpoint/wake references. Bind initial interpretation once; a changed objective requires a newly authorized scope generation. A user-authorized transfer changes execution binding and epoch, not scope. Never use “latest session” to recover a managed task. The currently implemented v1 reducer still has a single immutable binding; see [task portability](task-portability.md) for the required pre-storage correction.
+M1.2a in-memory design (implemented subset; persistence pending): an immutable RequestContract contains unique task ID, scope generation, original request/reference, resolved scope and completion criteria, global authorization limits and opt-in provenance. Separate ExecutionBinding contains provider, opaque account reference, exact session/workspace ID, execution configuration and authority fingerprints, binding ID and monotonic ownership epoch. ExecutionAttempt and event records track revision, attempt, timestamps, state, evidence and checkpoint/wake references. Bind initial interpretation once; a changed objective requires a newly authorized scope generation. A user-authorized transfer changes execution binding and epoch, not scope. Never use “latest session” to recover a managed task. The v1 reducer now separates the request from execution binding; see [lifecycle contract](lifecycle-contract.md) and [task portability](task-portability.md) for implemented versus planned boundaries.
 
 ## State machine
 
@@ -29,6 +29,7 @@ Target design (M1.2a before persistence): an immutable RequestContract contains 
 | DRAINING | New risky operations gated; safe checkpoint → WAITING; unrecoverable uncertainty → BLOCKED; finished task → COMPLETED |
 | WAITING | Persisted checkpoint and wake intent; quota not restored → WAITING; eligible wake → RESUMING |
 | RESUMING | Verify identity, settings and workspace; successful launch → RUNNING; quota denial → WAITING; ambiguous external effects → BLOCKED |
+| TRANSFERRING | Source fenced; no active execution binding; matching explicit intent and destination receipts → RESUMING; cancel/block/fail stops unattended activity |
 | BLOCKED | No unattended execution until authorized resolution |
 | COMPLETED / CANCELED | Terminal; invalidate all scheduled wakes |
 | FAILED | Terminal for non-retryable errors; recovery requires explicit new authorization |
