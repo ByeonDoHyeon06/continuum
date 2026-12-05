@@ -5,7 +5,6 @@ the captured-checkpoint transfer guard must remain closed.
 """
 from dataclasses import replace
 from hashlib import sha256
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,6 +12,7 @@ import unittest
 
 from continuum.adapters import Environment, Mode, check_discovery
 from continuum.capture import verify_workspace
+from continuum.codec import encode
 from continuum.claude_adapter import ClaudeDiscovery
 from continuum.codex_adapter import CodexDiscovery
 from continuum.drain import BoundaryEvent, DrainEpisode, Signal
@@ -133,7 +133,7 @@ class TransferConformanceTests(unittest.TestCase):
         self.assertEqual(tuple(c.criterion for c in packet.criteria), self.contract.criteria)
         self.assertEqual(self.git('show', ':work.txt'), b'staged\n')
         self.assertEqual(self.file.read_bytes(), b'unstaged\n')
-        self.assertNotIn('private-history', json.dumps(packet.request))
+        self.assertNotIn('private-history', encode(packet))
         # Even a reviewed packet and matching workspace cannot open the live gate.
         with self.assertRaisesRegex(ContractError, 'captured transfer requires'):
             self.prepare(t, i)
@@ -170,6 +170,17 @@ class TransferConformanceTests(unittest.TestCase):
                        {'expires_at': 6}):
             with self.subTest(change=change), self.assertRaises(ContractError):
                 self.prepare(t, replace(self.intent(t), **change))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_source_still_running_rejects_transfer(self):
+        t = self.wait()
+        i = self.intent(t)
+        active = self.ctl.begin_resume(self.source, t, 10, quota_ready=True).task
+        active = self.ctl.launched(self.source, active, 11)
+        before = self.snapshot()
+        with self.assertRaises(ContractError):
+            self.ctl.prepare_transfer(self.source, self.target, active, i, 12,
+                                      explicit_approval=True)
         self.assertEqual(self.snapshot(), before)
 
     def test_durable_mock_transfer_and_source_fence(self):
