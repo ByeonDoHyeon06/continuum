@@ -1,6 +1,6 @@
 # M2.7c — Codex read-only telemetry diagnostic
 
-Status: mock transport and parser tested; **live host blocked**. No execution adapter or real learning source is enabled.
+Status: mock transport and parser tested. One live diagnostic read succeeded on Codex CLI 0.172.0. The live gate remains open and the diagnostic has no execution or learning authority.
 
 ## Protocol and source
 
@@ -25,4 +25,4 @@ On a signed-in POSIX host that the operator explicitly authorizes for one read (
 
 No flag: exit 2, no executable lookup or invocation. Missing binary: exit 3, blocked report. Read failure: exit 4, sanitized blocked report. Empty usable window list: exit 5. Exit 0 means diagnostic response only, not verified eligibility. Keep the report local; share only redacted evidence with account and actual usage/reset values removed. Do not sign in, buy credits, reset a limit or start a turn as part of this experiment.
 
-Live gate requires an explicitly authorized installed version/auth context, independent applicable-window and account/model binding evidence, measurement timestamp/freshness and precision semantics, reset and ordinary-usage permission validation, and bounded resource measurement. Do not induce exhaustion to obtain evidence. A successful one-shot read alone cannot establish those semantics. Current environment lacks Codex; E-M0-02 and M2 live gate remain open. See [evidence](../../evidence/m2/codex-telemetry.md).
+Live gate requires an explicitly authorized installed version/auth context, independent applicable-window and account/model binding evidence, measurement timestamp/freshness and precision semantics, reset and ordinary-usage permission validation, and bounded resource measurement. Do not induce exhaustion to obtain evidence. A successful one-shot read alone cannot establish those semantics. See [Phase A live evidence](../../evidence/live/phase-a/report.md) for the observed windows, resource sample and remaining E-M0-02/M2 blockers, and [offline evidence](../../evidence/m2/codex-telemetry.md) for the original mock verification.

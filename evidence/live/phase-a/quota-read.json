@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "environment": {
+    "codex": "codex-cli 0.172.0",
+    "cli_auth_mode": "chatgpt",
+    "cli_login_status_exit_code": 0,
+    "os": "Ubuntu 24.04.4 LTS",
+    "kernel": "6.8.0-139-generic",
+    "architecture": "x86_64",
+    "python": "3.12.3"
+  },
+  "repository_head": "ce01b54dbbbd2547d9a2581a6ef99418b5ad86bd",
+  "diagnostic_source_sha256": "6023932d8d983adf236f83fdbd67421ce8c91c8ea090b647eac85693f702ddd9",
+  "diagnostic_exit_code": 0,
+  "resources": {
+    "wall_seconds": 1.4324846994131804,
+    "user_cpu_seconds": 0.31,
+    "system_cpu_seconds": 0.35,
+    "max_rss_kib": 115328
+  },
+  "observation": {
+    "status": "diagnostic-response",
+    "received_at_utc": "2026-12-05T23:11:57+00:00",
+    "ordinary_usage_permission_reported": true,
+    "support": "unknown",
+    "coverage_complete": false,
+    "eligible_to_resume": null,
+    "windows": [
+      {
+        "bucket": "bucket-1",
+        "window": "primary",
+        "duration_minutes": 300,
+        "reset_hint_at_receipt": "future"
+      },
+      {
+        "bucket": "bucket-1",
+        "window": "secondary",
+        "duration_minutes": 10080,
+        "reset_hint_at_receipt": "future"
+      }
+    ],
+    "issues": [
+      "account-binding-unverified",
+      "coverage-unverified",
+      "credit-or-spend-limit-not-evaluated",
+      "measurement-time-unknown",
+      "precision-unknown",
+      "reset-credit-not-evaluated"
+    ]
+  }
+}

@@ -2,6 +2,8 @@
 
 Status: M3.1–M3.4 offline implemented and tested; M3.5 offline fault injection verified (231/231 on two CI runs); offline review accepted, PR #18 merged. Live M3 gate open. PR #17 merged. Depends on M1 and accepted [M2 offline disposition](../design/m2-offline-disposition.md) for synthetic work; actual adapter operations remain gated by M2 live validation and E-M0-02. No live execution or scheduler authorization.
 
+The [isolated Execution Control trial](../design/execution-control-trial.md) can verify specific real M3 behaviors on a disposable thread with an approved injected signal. The existing real integrated M3 safety and M2 prerequisites continue to apply to proactive operation.
+
 ## Work packages
 
 - M3.1 — Implemented and locally tested: typed task/generation/revision/attempt/owner-fenced boundary events, bounded operation inventory, settlement, explicit quiescence, exclusive deadline, forced/uncertain blocking and synthetic checkpoint/blocked persistence. 183/183 tests. No real process control or durable drain evidence. See [contract](../design/drain-contract.md) and [evidence](../../evidence/m3/drain.md).

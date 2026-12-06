@@ -59,6 +59,10 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [M0 feasibility investigation and probe protocol](research/m0-feasibility.md)
 - [Read-only Codex protocol probe](research/m0-codex-read-probe.md)
 - [M0 disposition and runtime evidence](research/m0-disposition.md)
+- [Live validation gates](design/live-validation-gates.md)
+- [Phase A live quota report and evidence](../evidence/live/phase-a/report.md)
+- [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
+- [Isolated execution control trial](design/execution-control-trial.md)
 
 ## Milestone plans
 

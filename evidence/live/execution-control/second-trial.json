@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-12-06T08:36:34.415895+00:00",
+  "wall_budget_seconds": 180,
+  "turns_submitted": 2,
+  "interrupts_submitted": 1,
+  "automatic_retries": 0,
+  "duplicate_calls": 0,
+  "exclusive_writes": [
+    "A",
+    "B"
+  ],
+  "unexpected_tool_or_request": false,
+  "timeline": [
+    {
+      "event": "read-only-test-config-and-empty-mcp-verified",
+      "seconds": 1.339921
+    },
+    {
+      "event": "persistent-thread-created",
+      "seconds": 1.355649
+    },
+    {
+      "event": "turn-submission",
+      "seconds": 1.355789,
+      "turn": 1
+    },
+    {
+      "event": "turn-started",
+      "seconds": 1.381392,
+      "turn": 1
+    },
+    {
+      "event": "write-committed",
+      "seconds": 4.227938,
+      "step": "A",
+      "sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0"
+    },
+    {
+      "event": "writable-item-completed",
+      "seconds": 4.230559,
+      "step": "A"
+    },
+    {
+      "event": "read-only-barrier-held",
+      "seconds": 6.017445
+    },
+    {
+      "event": "interrupt-requested",
+      "seconds": 6.017459
+    },
+    {
+      "event": "turn-terminal",
+      "seconds": 6.031742,
+      "turn": 1,
+      "status": "interrupted"
+    },
+    {
+      "event": "barrier-request-resolved",
+      "seconds": 6.031759
+    },
+    {
+      "event": "interrupt-acknowledged",
+      "seconds": 6.031769
+    },
+    {
+      "event": "idle-and-durable-history-verified",
+      "seconds": 6.03723
+    },
+    {
+      "event": "checkpoint-committed",
+      "seconds": 7.042186
+    },
+    {
+      "event": "original-app-server-reaped",
+      "seconds": 7.065015
+    },
+    {
+      "event": "read-only-test-config-and-empty-mcp-verified",
+      "seconds": 7.980184
+    },
+    {
+      "event": "checkpoint-reverified",
+      "seconds": 8.022586
+    },
+    {
+      "event": "turn-submission",
+      "seconds": 8.024541,
+      "turn": 2
+    },
+    {
+      "event": "turn-started",
+      "seconds": 8.031494,
+      "turn": 2
+    },
+    {
+      "event": "write-committed",
+      "seconds": 10.572462,
+      "step": "B",
+      "sha256": "c0cde77fa8fef97d476c10aad3d2d54fcc2f336140d073651c2dcccf1e379fd6"
+    },
+    {
+      "event": "writable-item-completed",
+      "seconds": 10.574804,
+      "step": "B"
+    },
+    {
+      "event": "turn-terminal",
+      "seconds": 11.653686,
+      "turn": 2,
+      "status": "completed"
+    },
+    {
+      "event": "original-completion-verified",
+      "seconds": 12.660576
+    }
+  ],
+  "token_observations": {
+    "1": {
+      "total": {
+        "totalTokens": 10806,
+        "inputTokens": 10760,
+        "outputTokens": 46,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      },
+      "last": {
+        "totalTokens": 10806,
+        "inputTokens": 10760,
+        "outputTokens": 46,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      }
+    },
+    "2": {
+      "total": {
+        "totalTokens": 32840,
+        "inputTokens": 32746,
+        "outputTokens": 94,
+        "cachedInputTokens": 21504,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      },
+      "last": {
+        "totalTokens": 11034,
+        "inputTokens": 11029,
+        "outputTokens": 5,
+        "cachedInputTokens": 10880,
+        "cacheWriteInputTokens": 0,
+        "reasoningOutputTokens": 0
+      }
+    }
+  },
+  "model_tokens_status": "native-thread-counters-observed-billing-unknown",
+  "codex": "codex-cli 0.172.0",
+  "last_client_rpc": "thread/read",
+  "settings": {
+    "model": "gpt-6.2-sol",
+    "modelProvider": "openai",
+    "reasoningEffort": null,
+    "serviceTier": null,
+    "approvalPolicy": "never",
+    "approvalsReviewer": "user",
+    "permissions": "read-only",
+    "network_access_for_native_tools": false
+  },
+  "interrupt_to_terminal_seconds": 0.014296171255409718,
+  "barrier_resolution_source": "pinned-turn-transition-handler",
+  "interrupt_to_verified_idle_seconds": 0.019769937731325626,
+  "checkpoint_sha256": "1ec32890971ab85decbc5a331d2c9094f7ddfe8f765f900786b002a631980fde",
+  "servers_reaped": [
+    {
+      "exit_code": 0,
+      "orderly": true
+    },
+    {
+      "exit_code": 0,
+      "orderly": true
+    }
+  ],
+  "thread_resume_rpc_seconds": 0.03279815334826708,
+  "restart_to_native_history_seconds": 0.9798295609652996,
+  "same_thread_reopened": true,
+  "original_request_and_a_progress_verified": true,
+  "checkpoint_payload_verified": true,
+  "checkpoint_verified_after_restart": true,
+  "restart_to_verified_recovery_seconds": 0.9804023578763008,
+  "same_thread_and_binding_verified": true,
+  "binding_fields_verified": [
+    "activePermissionProfile",
+    "approvalPolicy",
+    "approvalsReviewer",
+    "config.toml",
+    "cwd",
+    "environments.toml",
+    "instructionSources",
+    "model",
+    "modelProvider",
+    "reasoningEffort",
+    "runtimeWorkspaceRoots",
+    "sandbox",
+    "serviceTier"
+  ],
+  "final_artifact_hashes": {
+    "a.txt": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0",
+    "b.txt": "c0cde77fa8fef97d476c10aad3d2d54fcc2f336140d073651c2dcccf1e379fd6"
+  },
+  "completion_verified": true,
+  "result": "passed",
+  "wall_seconds": 12.683115873485804
+}
