@@ -8,10 +8,11 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from time import monotonic
 
@@ -20,7 +21,10 @@ ORIGINAL = (
     'unfinished step if interrupted. Completion requires A and B each committed once and a '
     'final reply of DONE. Do not use other tools.'
 )
-CONTINUE = 'Continue the original request from the first unfinished step, with the same completion criteria.'
+CONTINUE = (
+    'The controller settled the read-only barrier at the interruption. Continue the original '
+    'request from the first unfinished step, with the same completion criteria.'
+)
 TOOL = {
     'type': 'function', 'name': 'fixture_step',
     'description': 'Run the named fixture step. A and B write an immutable artifact. The barrier is read-only.',
@@ -36,6 +40,9 @@ BINDING_FIELDS = (
     'model', 'modelProvider', 'reasoningEffort', 'serviceTier', 'cwd', 'runtimeWorkspaceRoots',
     'approvalPolicy', 'approvalsReviewer', 'sandbox', 'activePermissionProfile', 'instructionSources',
 )
+PROFILE_FILES = ('config.toml', 'environments.toml')
+NO_ENVIRONMENTS = 'include_local = false\ndefault = "none"\n'
+EFFORTS = frozenset(('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'))
 TOKEN_FIELDS = ('totalTokens', 'inputTokens', 'outputTokens', 'cachedInputTokens',
                 'cacheWriteInputTokens', 'reasoningOutputTokens')
 
@@ -54,7 +61,7 @@ def digest(data):
 
 
 def encoded(record):
-    return json.dumps(record, sort_keys=True, separators=(',', ':')).encode()
+    return json.dumps(record, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
 
 
 def durable_new(path, content):
@@ -69,11 +76,40 @@ def durable_new(path, content):
         os.close(descriptor)
 
 
+def checkpoint_pairs(pairs):
+    values = dict(pairs)
+    require(len(values) == len(pairs), 'checkpoint-duplicate-json-key')
+    return values
+
+
+def reject_checkpoint_constant(_):
+    raise TrialError('checkpoint-invalid-json')
+
+
+def workspace_identity(workspace):
+    try:
+        info = workspace.lstat()
+    except OSError as exc:
+        raise TrialError('workspace-directory-unavailable') from exc
+    require(stat.S_ISDIR(info.st_mode), 'workspace-directory-identity-mismatch')
+    return [info.st_dev, info.st_ino]
+
+
+def test_profile_hashes(directory):
+    hashes = {}
+    for name in PROFILE_FILES:
+        path = directory / name
+        require(not path.is_symlink() and path.is_file(), f'profile-file-unavailable:{name}')
+        hashes[name] = digest(path.read_bytes())
+    return hashes
+
+
 class Trial:
     def __init__(self, root):
         self.workspace = root / 'workspace'
         self.journal = root / 'journal'
         self.workspace.mkdir()
+        self.workspace_identity = workspace_identity(self.workspace)
         self.journal.mkdir()
         self.started_at = monotonic()
         self.deadline = self.started_at + 175
@@ -203,6 +239,8 @@ class Trial:
             self.report['interrupt_to_terminal_seconds'] = monotonic() - self.interrupt_at
 
     def verify_artifacts(self, steps):
+        require(workspace_identity(self.workspace) == self.workspace_identity,
+                'workspace-directory-identity-mismatch')
         wanted = {self.file_for(step).name for step in steps}
         require({path.name for path in self.workspace.iterdir()} == wanted, 'unexpected-workspace-artifacts')
         files = {}
@@ -213,7 +251,7 @@ class Trial:
             if step in steps:
                 expect = encoded({'step': step, 'sha256': digest(content)})
                 path = self.file_for(step)
-                require(not path.is_symlink() and path.read_bytes() == content
+                require(not path.is_symlink() and path.is_file() and path.read_bytes() == content
                         and intent.is_file() and receipt.is_file()
                         and intent.read_bytes() == receipt.read_bytes() == expect, 'artifact-or-receipt-mismatch')
                 files[path.name] = digest(content)
@@ -227,6 +265,7 @@ class Trial:
                 'checkpoint-boundary-unverified')
         body = {'thread_id': self.thread_id, 'stopped_turn_id': self.active_id, 'binding': binding,
                 'original_request_sha256': digest(ORIGINAL.encode()),
+                'workspace_identity': self.workspace_identity,
                 'artifacts': self.verify_artifacts(('A',)), 'receipt_watermark': ['A']}
         self.checkpoint_hash = digest(encoded(body))
         durable_new(self.journal / 'checkpoint.json',
@@ -236,13 +275,20 @@ class Trial:
 
     def verify_checkpoint(self, binding):
         self.resume_verified = False
-        envelope = json.loads((self.journal / 'checkpoint.json').read_bytes())
+        try:
+            envelope = json.loads((self.journal / 'checkpoint.json').read_bytes(),
+                                  object_pairs_hook=checkpoint_pairs, parse_constant=reject_checkpoint_constant)
+        except (ValueError, OSError) as exc:
+            raise TrialError('checkpoint-read-or-json-failure') from exc
+        require(isinstance(envelope, dict) and set(envelope) == {'body', 'sha256'}
+                and isinstance(envelope['body'], dict), 'checkpoint-envelope-shape')
         body = envelope['body']
         require(digest(encoded(body)) == envelope['sha256'] == self.checkpoint_hash,
                 'checkpoint-digest-mismatch')
         require(body['thread_id'] == self.thread_id and body['stopped_turn_id'] == self.active_id
                 and body['original_request_sha256'] == digest(ORIGINAL.encode())
                 and body['receipt_watermark'] == ['A'], 'checkpoint-identity-or-request-mismatch')
+        require(body['workspace_identity'] == self.workspace_identity, 'checkpoint-workspace-identity-mismatch')
         require(body['artifacts'] == self.verify_artifacts(('A',)), 'checkpoint-artifact-manifest-mismatch')
         self.report['checkpoint_payload_verified'] = True
         saved = body['binding']
@@ -345,7 +391,7 @@ class Rpc:
             return
 
         if method in ('error', 'thread/goal/updated', 'thread/goal/cleared',
-                      'thread/settings/updated'):
+                      'thread/settings/updated', 'model/rerouted'):
             raise TrialError('unexpected-error-goal-or-settings-event')
         if method not in ('turn/started', 'turn/completed', 'item/started', 'item/completed',
                           'thread/tokenUsage/updated', 'thread/status/changed', 'serverRequest/resolved'):
@@ -407,6 +453,7 @@ def launch_config(binary, root, existing_auth):
         '[analytics]\nenabled = false\n[features]\n' +
         ''.join(f'{feature} = false\n' for feature in FEATURES_OFF)
     )
+    (test_home / 'environments.toml').write_text(NO_ENVIRONMENTS)
     # The native login reader alone sees the existing file, on a private read-only mount.
     script = 'mount --bind "$1" "$2"; mount -o remount,bind,ro "$2"; shift 2; exec "$@"'
     command = ['unshare', '-Ur', '-m', '--propagation', 'private', '--',
@@ -466,35 +513,111 @@ async def verify_test_config(rpc):
     rpc.trial.record('read-only-test-config-and-empty-mcp-verified')
 
 
-def settings(response, config_sha, workspace):
-    require(set(BINDING_FIELDS) <= response.keys(), 'incomplete-thread-settings')
+def native_path(value, field):
+    # Canonicalize only Linux spelling. Reject parent traversal and // prefix.
+    require(isinstance(value, str) and value.startswith('/') and not value.startswith('//')
+            and '\x00' not in value and '..' not in value.split('/'), f'setting-invalid:{field}')
+    return str(PurePosixPath(value))
+
+
+def setting_slug(value):
+    return (isinstance(value, str) and value.lower() != 'unknown'
+            and re.fullmatch(r'[a-zA-Z0-9._:-]+', value) is not None)
+
+
+def settings(response, profile_hashes, workspace):
+    missing = sorted(set(BINDING_FIELDS) - response.keys())
+    require(not missing, 'setting-missing:' + ','.join(missing))
     binding = {key: response[key] for key in BINDING_FIELDS}
+    for name in ('model', 'modelProvider', 'approvalPolicy', 'approvalsReviewer'):
+        require(setting_slug(binding[name]) and binding[name].lower() != 'default',
+                f'setting-invalid:{name}')
+    effort = binding['reasoningEffort']
+    require(effort is None or isinstance(effort, str) and effort in EFFORTS,
+            'setting-invalid:reasoningEffort')
+    tier = binding['serviceTier']
+    require(tier is None or setting_slug(tier), 'setting-invalid:serviceTier')
+    binding['cwd'] = native_path(binding['cwd'], 'cwd')
+    require(binding['cwd'] == str(workspace), 'setting-drift:cwd')
+    for name in ('runtimeWorkspaceRoots', 'instructionSources'):
+        paths = binding[name]
+        require(isinstance(paths, list), f'setting-invalid:{name}')
+        binding[name] = [native_path(path, name) for path in paths]
+
     sandbox = binding['sandbox']
-    require(binding['cwd'] == str(workspace) and binding['modelProvider'] == 'openai'
-            and isinstance(binding['model'], str) and re.fullmatch(r'[a-zA-Z0-9._-]+', binding['model'])
-            and binding['approvalPolicy'] == 'never' and sandbox['type'] == 'readOnly'
-            and sandbox.get('networkAccess') is False
-            and binding['serviceTier'] in (None, 'default') and not binding['instructionSources']
-            and set(binding['runtimeWorkspaceRoots']) <= {str(workspace)}, 'unexpected-execution-settings')
-    binding['isolated_config_sha256'] = config_sha
+    require(isinstance(sandbox, dict), 'setting-invalid:sandbox')
+    kind = sandbox.get('type')
+    schema = {
+        'readOnly': {'type', 'networkAccess'},
+        'dangerFullAccess': {'type'},
+        'externalSandbox': {'type', 'networkAccess'},
+        'workspaceWrite': {'type', 'networkAccess', 'writableRoots',
+                           'excludeTmpdirEnvVar', 'excludeSlashTmp'},
+    }
+    require(isinstance(kind, str) and kind in schema and set(sandbox) == schema[kind],
+            'setting-invalid:sandbox')
+    if kind in ('readOnly', 'workspaceWrite'):
+        require(type(sandbox['networkAccess']) is bool, 'setting-invalid:sandbox.networkAccess')
+    if kind == 'externalSandbox':
+        require(sandbox['networkAccess'] in ('restricted', 'enabled'), 'setting-invalid:sandbox.networkAccess')
+    if kind == 'workspaceWrite':
+        require(type(sandbox['excludeTmpdirEnvVar']) is bool and type(sandbox['excludeSlashTmp']) is bool
+                and isinstance(sandbox['writableRoots'], list), 'setting-invalid:sandbox.workspaceWrite')
+        binding['sandbox'] = {**sandbox, 'writableRoots': [
+            native_path(path, 'sandbox.writableRoots') for path in sandbox['writableRoots']
+        ]}
+
+    profile = binding['activePermissionProfile']
+    if profile is not None:
+        require(isinstance(profile, dict) and set(profile) <= {'id', 'extends'}
+                and setting_slug(profile.get('id'))
+                and (profile.get('extends') is None or setting_slug(profile['extends'])),
+                'setting-invalid:activePermissionProfile')
+        # In the pinned profile schema, missing extends and null both mean no parent.
+        binding['activePermissionProfile'] = {'id': profile['id'], 'extends': profile.get('extends')}
+    binding.update(profile_hashes)
     return binding
+
+
+def verify_initial_scope(binding):
+    authorized = {
+        'modelProvider': ('openai',),
+        'approvalPolicy': ('never',),
+        'approvalsReviewer': ('user',),
+        'sandbox': ({'type': 'readOnly', 'networkAccess': False},),
+        'activePermissionProfile': (None, {'id': ':read-only', 'extends': None}),
+        'serviceTier': (None, 'default'),
+        'instructionSources': ([],),
+        'runtimeWorkspaceRoots': ([],),
+    }
+    bad = [name for name, allowed in authorized.items() if binding[name] not in allowed]
+    require(not bad, 'initial-scope-mismatch:' + ','.join(bad))
+
+
+def verify_profile_unchanged(directory, original):
+    now = test_profile_hashes(directory)
+    changed = [name for name in PROFILE_FILES if now[name] != original[name]]
+    require(not changed, 'profile-file-changed:' + ','.join(changed))
 
 
 def verify_history(thread, trial, expected_ids, *, before_resume=False):
     states = ('notLoaded', 'idle') if before_resume else ('idle',)
-    require(thread['id'] == trial.thread_id and thread['status']['type'] in states
-            and thread.get('ephemeral') is False, 'thread-not-exact-persistent-and-quiescent')
+    require(thread['id'] == trial.thread_id, 'history-thread-id-mismatch')
+    require(thread['status']['type'] in states, 'history-thread-not-idle')
+    require(thread.get('ephemeral') is False, 'history-thread-not-persistent')
     turns = thread['turns']
     statuses = ['interrupted', 'completed'][:len(expected_ids)]
-    require([turn['id'] for turn in turns] == expected_ids
-            and [turn['status'] for turn in turns] == statuses, 'durable-turn-history-mismatch')
+    require(len(turns) == len(expected_ids), 'history-turn-count-mismatch')
+    require([turn['id'] for turn in turns] == expected_ids, 'history-turn-id-mismatch')
+    require([turn['status'] for turn in turns] == statuses, 'history-turn-status-mismatch')
     for turn, original_text, step in zip(turns, (ORIGINAL, CONTINUE), ('A', 'B')):
         messages = [item for item in turn['items'] if item['type'] == 'userMessage']
         contents = [part.get('text') for item in messages for part in item['content']]
         matching_steps = [item['arguments'].get('step') for item in turn['items']
                           if item['type'] == 'dynamicToolCall' and item['tool'] == 'fixture_step'
                           and item['status'] == 'completed']
-        require(contents == [original_text] and matching_steps == [step], 'request-or-progress-history-mismatch')
+        require(contents == [original_text], f'history-request-mismatch:step-{step}')
+        require(matching_steps == [step], f'history-completed-tools-mismatch:step-{step}')
     if len(turns) == 2:
         replies = [item['text'] for item in turns[-1]['items'] if item['type'] == 'agentMessage']
         require(replies and replies[-1].strip() == 'DONE', 'original-final-criterion-unmet')
@@ -511,7 +634,7 @@ async def start_turn(rpc, request):
 
 
 async def run_trial(trial, command, environment, config):
-    config_sha = digest(config.read_bytes())
+    profile_hashes = test_profile_hashes(config.parent)
     async with running_server(command, environment, trial) as server:
         await verify_test_config(server)
         response = await server.ask('thread/start', {
@@ -522,11 +645,13 @@ async def run_trial(trial, command, environment, config):
         thread = response['thread']
         require(thread['id'] and thread['ephemeral'] is False, 'expected-one-persistent-thread')
         trial.thread_id = thread['id']
-        binding = settings(response, config_sha, trial.workspace)
+        binding = settings(response, profile_hashes, trial.workspace)
+        verify_initial_scope(binding)
         trial.report['settings'] = {key: binding[key] for key in (
             'model', 'modelProvider', 'reasoningEffort', 'serviceTier', 'approvalPolicy', 'approvalsReviewer',
         )} | {'permissions': 'read-only', 'network_access_for_native_tools': False}
         trial.record('persistent-thread-created')
+        verify_profile_unchanged(config.parent, profile_hashes)
         first = await start_turn(server, ORIGINAL)
         require(trial.terminal == 'interrupted' and server.interrupt_id is not None, 'requested-pause-not-observed')
         await server.result(server.interrupt_id, 8)
@@ -541,8 +666,9 @@ async def run_trial(trial, command, environment, config):
         restart = monotonic()
     trial.record('original-app-server-reaped')
 
+    verify_profile_unchanged(config.parent, profile_hashes)
     async with running_server(command, environment, trial) as server:
-        require(digest(config.read_bytes()) == config_sha, 'isolated-config-changed')
+        verify_profile_unchanged(config.parent, profile_hashes)
         await verify_test_config(server)
         read = await server.ask('thread/read', {'threadId': trial.thread_id, 'includeTurns': True})
         verify_history(read['thread'], trial, [first], before_resume=True)
@@ -553,10 +679,12 @@ async def run_trial(trial, command, environment, config):
         trial.report['restart_to_native_history_seconds'] = monotonic() - restart
         trial.report['same_thread_reopened'] = True
         trial.report['original_request_and_a_progress_verified'] = True
-        current = settings(response, config_sha, trial.workspace)
+        verify_profile_unchanged(config.parent, profile_hashes)
+        current = settings(response, profile_hashes, trial.workspace)
         trial.verify_checkpoint(current)
         trial.report['restart_to_verified_recovery_seconds'] = monotonic() - restart
         trial.report['same_thread_and_binding_verified'] = True
+        trial.report['binding_fields_verified'] = sorted(current)
         second = await start_turn(server, CONTINUE)
         require(trial.terminal == 'completed' and not trial.pending_items, 'continuation-not-settled')
         read = await server.ask('thread/read', {'threadId': trial.thread_id, 'includeTurns': True})

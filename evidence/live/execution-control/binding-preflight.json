@@ -1,0 +1,21 @@
+{
+  "codex": "codex-cli 0.172.0",
+  "mode": "network-isolated-signed-out-injected-history",
+  "provider_model_turns": 0,
+  "default_environment_profile": {
+    "exact_thread_reopened": true,
+    "start_root_count": 0,
+    "resume_root_count": 1,
+    "resume_roots_are_single_trial_cwd": true,
+    "changed_binding_fields": [
+      "runtimeWorkspaceRoots"
+    ]
+  },
+  "disabled_local_environment_profile": {
+    "exact_thread_reopened": true,
+    "start_root_count": 0,
+    "resume_root_count": 0,
+    "resume_roots_are_single_trial_cwd": false,
+    "changed_binding_fields": []
+  }
+}
