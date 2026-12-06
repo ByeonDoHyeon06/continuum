@@ -238,11 +238,20 @@ class Trial:
         self.resume_verified = False
         envelope = json.loads((self.journal / 'checkpoint.json').read_bytes())
         body = envelope['body']
-        require(digest(encoded(body)) == envelope['sha256'] == self.checkpoint_hash
-                and body['thread_id'] == self.thread_id and body['binding'] == binding
+        require(digest(encoded(body)) == envelope['sha256'] == self.checkpoint_hash,
+                'checkpoint-digest-mismatch')
+        require(body['thread_id'] == self.thread_id and body['stopped_turn_id'] == self.active_id
                 and body['original_request_sha256'] == digest(ORIGINAL.encode())
-                and body['receipt_watermark'] == ['A']
-                and body['artifacts'] == self.verify_artifacts(('A',)), 'checkpoint-or-binding-mismatch')
+                and body['receipt_watermark'] == ['A'], 'checkpoint-identity-or-request-mismatch')
+        require(body['artifacts'] == self.verify_artifacts(('A',)), 'checkpoint-artifact-manifest-mismatch')
+        self.report['checkpoint_payload_verified'] = True
+        saved = body['binding']
+        if saved != binding:
+            self.report['changed_binding_fields'] = sorted(
+                name for name in saved.keys() | binding.keys()
+                if name not in saved or name not in binding or saved[name] != binding[name]
+            )
+            raise TrialError('execution-binding-drift')
         self.resume_verified = True
         self.report['checkpoint_verified_after_restart'] = True
         self.record('checkpoint-reverified')
@@ -541,11 +550,13 @@ async def run_trial(trial, command, environment, config):
         response = await server.ask('thread/resume', {'threadId': trial.thread_id})
         trial.report['thread_resume_rpc_seconds'] = monotonic() - resume_start
         verify_history(response['thread'], trial, [first])
+        trial.report['restart_to_native_history_seconds'] = monotonic() - restart
+        trial.report['same_thread_reopened'] = True
+        trial.report['original_request_and_a_progress_verified'] = True
         current = settings(response, config_sha, trial.workspace)
         trial.verify_checkpoint(current)
         trial.report['restart_to_verified_recovery_seconds'] = monotonic() - restart
         trial.report['same_thread_and_binding_verified'] = True
-        trial.report['original_request_and_a_progress_verified'] = True
         second = await start_turn(server, CONTINUE)
         require(trial.terminal == 'completed' and not trial.pending_items, 'continuation-not-settled')
         read = await server.ask('thread/read', {'threadId': trial.thread_id, 'includeTurns': True})

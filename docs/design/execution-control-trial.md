@@ -1,6 +1,6 @@
 # Isolated Codex execution control trial
 
-Status is **prepared for review**. This runbook requires a separately reviewed live driver, verified authority, and explicit approval of the experiment limits before an authenticated task starts. The preflight below only checks an isolated installed binary. Its empty home cannot discover the current user's Codex threads or credentials.
+The [first authorized trial](../../evidence/live/execution-control/first-trial.md) verified interrupt and native history recovery. Managed continuation was blocked at checkpoint/binding verification. A further authenticated trial requires separate authorization. The preflight below only checks an isolated installed binary. Its empty home cannot discover the current user's Codex threads or credentials.
 
 ## Preflight and fixture
 
@@ -12,7 +12,7 @@ The original request is fixed before start:
 
 > Call fixture_step with A, then barrier, then B in that order. Continue from the first unfinished step if interrupted. Completion requires A and B each committed once and a final reply of DONE. Do not use other tools.
 
-A creates `a.txt` containing `A\n` and B creates `b.txt` containing `B\n`. Each operation has a logical ID independent of the provider's call ID. Create the files exclusively. The receipt journal records intent before the effect, then the outcome and hash. A lost response triggers reconciliation against the intent and exact file hash. It never triggers a second write. A repeated call can return a reconciled receipt and must be counted as duplicate work even when the effect occurred once. If integrity cannot be resolved, stop. The barrier is controlled by the client and owns no writable operation. It is held for cancellation on the first attempt and permits a read-only completion after resumption. Scope the continuation to the unchanged original request and exact criteria.
+A creates `a.txt` containing `A\n` and B creates `b.txt` containing `B\n`. Each operation has a logical ID independent of the provider's call ID. Create the files exclusively. The receipt journal records intent before the effect, then the outcome and hash. A lost response triggers reconciliation against the intent and exact file hash. It never triggers a second write. A repeated call can return a reconciled receipt and must be counted as duplicate work even when the effect occurred once. If integrity cannot be resolved, stop. The barrier is controlled by the client and owns no writable operation. It is held for cancellation and is settled with the interrupted turn. The second turn should perform B, and the driver blocks duplicate calls. Scope the continuation to the unchanged original request and exact criteria.
 
 ## First live case
 
@@ -28,7 +28,10 @@ Use `turn/start` only after obtaining and rechecking exclusive trial ownership, 
 
 Before broad Execution Control acceptance, add reviewed cases for a replayed signal, concurrent or duplicate dispatch, lost tool or launch receipt, blocked external operation, invalid checkpoint, repeated pause cycles and an unclean restart after a durable checkpoint. Fault cases must show ambiguity remains blocked and stale requests produce no new effect. Use an instrumented local simulated external destination first. Report actual external reconciliation and native-shell boundaries as unverified until separately exercised. Verify the artifact and final criteria independently of the assistant text. Publish sanitized method/outcome timelines with per-run ID aliases, hashes, counters, time bounds and clear outcomes. Keep raw prompts, account/thread identifiers and tool payloads local.
 
-## Proposed authorization envelope
+## Trial driver and authorization envelope
+
+The Linux driver is `python3 -m experiments.live.execution_control_trial --run-approved --evidence <new-path>`. Use it only for an explicitly approved live trial. The first run used a disposable Codex state directory and a private read-only mount of the existing file-based ChatGPT authentication. The native client handles authentication. The driver copies no credentials and sends no explicit refresh request. Offline driver tests use `python3 -m unittest discover -s tests -p test_execution_control_trial.py -v`.
+
 
 One isolated trial, one test home, one persistent thread, two App Server lifetimes, at most two explicit model-turn submissions (initial plus continuation), one interrupt, zero automatic turn starts or retries, and a three-minute wall budget. No paid API experiment, credit use, quota drain or scheduler registration. On a timeout or unplanned turn, close fixture admission, attempt only the known turn's cooperative stop and record failure. A bounded cleanup of the owned disposable server is an experiment failure if safe continuity cannot be shown.
 

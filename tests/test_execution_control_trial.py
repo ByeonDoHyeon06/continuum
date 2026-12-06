@@ -87,17 +87,19 @@ class ExecutionControlFaultTests(unittest.TestCase):
 
     def test_checkpoint_and_settings_drift_block_continuation(self):
         self.checkpoint()
-        with self.assertRaises(TrialError):
+        with self.assertRaisesRegex(TrialError, 'execution-binding-drift'):
             self.trial.verify_checkpoint({'test_binding': False})
+        self.assertTrue(self.trial.report['checkpoint_payload_verified'])
+        self.assertEqual(self.trial.report['changed_binding_fields'], ['test_binding'])
         (self.trial.workspace / 'a.txt').write_text('tampered')
-        with self.assertRaises(TrialError):
+        with self.assertRaisesRegex(TrialError, 'artifact-or-receipt-mismatch'):
             self.trial.verify_checkpoint({'test_binding': True})
         (self.trial.workspace / 'a.txt').write_bytes(b'A\n')
         path = self.trial.journal / 'checkpoint.json'
         forged = json.loads(path.read_text())
         forged['body']['original_request_sha256'] = 'forged'
         path.write_text(json.dumps(forged))
-        with self.assertRaises(TrialError):
+        with self.assertRaisesRegex(TrialError, 'checkpoint-digest-mismatch'):
             self.trial.verify_checkpoint({'test_binding': True})
         with self.assertRaises(TrialError):
             self.trial.arm_turn()
