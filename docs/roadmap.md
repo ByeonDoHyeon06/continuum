@@ -14,7 +14,7 @@
 
 ## Live validation
 
-[Phase A](../evidence/live/phase-a/report.md) observed a live quota read. The earlier lack of a Codex binary applied to the offline environment. Quota Observation still lacks verified freshness, precision, scope and recovery. The [split live gates](design/live-validation-gates.md) allow separately authorized Execution Control trials with injected signals. The installed-binary preflight passed. In the [first approved live Execution Control trial](../evidence/live/execution-control/first-trial.md), the task paused and native history recovered on the exact thread. Managed checkpoint/binding verification blocked continuation. Execution Control, Integrated Continuity, live M4 exit and the release gates remain open.
+[Phase A](../evidence/live/phase-a/report.md) observed a live quota read. The earlier lack of a Codex binary applied to the offline environment. Quota Observation still lacks verified freshness, precision, scope and recovery. The [split live gates](design/live-validation-gates.md) allow separately authorized Execution Control trials with injected signals. The installed-binary preflight passed. In the [first approved live Execution Control trial](../evidence/live/execution-control/first-trial.md), the task paused and native history recovered on the exact thread. Managed checkpoint/binding verification blocked continuation. The [second live trial](../evidence/live/execution-control/second-trial.md) passed the single injected-signal fixture with exact-thread recovery and verified completion. Broader Execution Control, Integrated Continuity, live M4 exit and the release gates remain open.
 
 ## Milestones
 
