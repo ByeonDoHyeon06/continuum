@@ -1,0 +1,277 @@
+"""Offline Controller restart worker over Codex JSON-RPC fixtures and an existing task store."""
+
+import argparse
+from contextlib import closing
+from dataclasses import replace
+import fcntl
+import json
+import os
+from pathlib import Path
+
+from continuum.capture import capture_workspace, verify_workspace
+from continuum.codex_adapter import (
+    FixtureAuthority, GoalState, MAX_REPLY_BYTES, continuation_candidate, read_request,
+    read_thread_fixture, resume_request, resumed_settings_fixture, settings_digest, started_turn_fixture,
+)
+from continuum.handoff import NATIVE_SIGNAL, native_continuation
+from continuum.lease import LaunchReceipt, LeaseCoordinator
+from continuum.lifecycle import Action, ContractError, State
+from continuum.portability import CriterionEvidence, fingerprint
+from continuum.reconciliation import HostObservation, HostState, RecoveryResult, history_digest
+from continuum.scheduler import PullScheduler
+from continuum.simulation import FakeProvider, SimulationController
+from continuum.store import OfflineTaskStore
+from experiments.live.execution_control_trial import (
+    TrialError, digest, durable_new, encoded, settings, test_profile_hashes,
+    verify_initial_scope, workspace_identity,
+)
+
+PROVIDER = FakeProvider('fake:codex')
+CRITERIA = ('files-exact', 'final-reply')
+
+
+def require(condition, reason):
+    if not condition:
+        raise ContractError(reason)
+
+
+def workspace_fingerprint(workspace):
+    return digest(encoded([str(workspace), workspace_identity(workspace)]))
+
+
+def config_fingerprint(response, workspace, profile):
+    binding = settings(response, test_profile_hashes(profile), workspace)
+    verify_initial_scope(binding)
+    return digest(encoded(binding))
+
+
+def history_ref(task, thread):
+    turns = thread.get('turns')
+    require(isinstance(turns, list) and bool(turns) and all(type(turn) is dict for turn in turns),
+            'fixture-history-missing')
+    ids = [turn.get('id') for turn in turns]
+    require(all(isinstance(turn_id, str) and turn_id for turn_id in ids)
+            and len(set(ids)) == len(ids), 'fixture-history-turn-identity')
+    items = turns[0].get('items')
+    require(type(items) is list and all(type(item) is dict for item in items), 'fixture-history-items-invalid')
+    messages = [item.get('content') for item in items if item.get('type') == 'userMessage']
+    require(len(messages) == 1 and type(messages[0]) is list
+            and all(type(part) is dict for part in messages[0]), 'fixture-history-request-missing')
+    messages = [part.get('text') for part in messages[0]]
+    require(len(messages) == 1 and isinstance(messages[0], str)
+            and digest(messages[0].encode()) == task.contract.request_digest,
+            'fixture-history-request-mismatch')
+    return 'codex-fixture-history:' + digest(encoded(turns))
+
+
+def paused_history(task, thread):
+    ref = history_ref(task, thread)
+    require(thread['turns'][-1].get('status') == 'interrupted'
+            and all(turn.get('status') in ('interrupted', 'completed') for turn in thread['turns']),
+            'fixture-history-not-paused')
+    return ref
+
+
+def turn_receipt(task, turn_id):
+    return digest(encoded([task.binding.session_id, turn_id]))
+
+
+def launch_record(store, task):
+    for row in reversed(store.history(task.contract.task_id, task.contract.generation)):
+        entry = json.loads(row['payload'])
+        event = entry.get('event', {})
+        if event.get('action') == Action.LAUNCHED.value and event['attempt'] == task.attempt:
+            return entry
+    raise ContractError('fixture-launch-receipt-missing')
+
+
+def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, now, *, due_at):
+    PROVIDER.check_binding(task.binding)
+    require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
+    thread = read_thread_fixture(task.binding, read_reply)
+    native_ref = paused_history(task, thread)
+    if task.checkpoint_ref is not None:
+        previous = store.capture_evidence(task.contract.task_id, task.contract.generation)
+        turns = thread['turns']
+        require(history_ref(task, dict(thread, turns=turns[:-1])) == previous.native_history_ref,
+                'fixture-prior-history-digest-mismatch')
+        current = turn_receipt(task, turns[-1]['id'])
+        require(launch_record(store, task)['event']['evidence_ref'] == 'reconciled:' + current,
+                'fixture-paused-turn-lacks-launch-receipt')
+    else:
+        require(len(thread['turns']) == 1, 'fixture-initial-pause-ambiguous')
+    return episode.capture(
+        SimulationController(store), PROVIDER, task, now, root=workspace, allowed_paths=allowed_paths,
+        due_at=due_at, native_history_ref=native_ref, progress_ref='verified-fixture-progress',
+        next_action_ref='resume-injected-fixture', criteria=tuple(CriterionEvidence(c, 'unknown')
+        for c in task.contract.criteria), data_classes=('code',), explicitly_authorized=True,
+    )
+
+
+class FixtureAppServer:
+    """File-only wire simulation. No attached native session or network capability."""
+
+    def __init__(self, directory):
+        self.directory = directory
+
+    def _read(self, name):
+        path = self.directory / name
+        require(path.is_file() and not path.is_symlink(), 'missing-fixture-response')
+        with path.open('rb') as stream:
+            return stream.read(MAX_REPLY_BYTES + 1)
+
+    def read_thread(self, request):
+        require(request['method'] == 'thread/read' and request['params']['includeTurns'],
+                'full exact history must be requested')
+        return self._read('read.json')
+
+    def reopen_thread(self, request):
+        require(request['method'] == 'thread/resume' and set(request['params']) == {'threadId', 'excludeTurns'},
+                'fixture-resume-must-have-no-overrides')
+        return self._read('resume.json')
+
+    def dispatch(self, request, lease):
+        require(request['method'] == 'turn/start' and lease.command_digest is not None,
+                'no-issued-fixture-dispatch')
+        durable_new(self.directory / f'sent-{lease.command_digest}.json', encoded(request))
+        return self._read('start.json')
+
+
+def observe(task, evidence, now, state, receipt, *, launch=None):
+    return HostObservation(fingerprint(task), fingerprint(task.binding), history_digest(evidence),
+                           now, state, True, True, receipt, launch)
+
+
+def resume_fixture(store, task, ticket, now, workspace, profile, server):
+    coordinator = LeaseCoordinator(store)
+    lease = coordinator.claim(ticket, now)
+    if lease is None:
+        return RecoveryResult(task, 'lease-unavailable')
+    observer = SimulationController(store)
+    evidence = store.capture_evidence(ticket.task_id, ticket.generation)
+    try:
+        require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
+        verify_workspace(evidence, workspace, explicitly_authorized=True)
+        continuation = native_continuation(task, evidence, now)
+        read = server.read_thread(read_request(task.binding, continuation, include_turns=True))
+        prior_thread = read_thread_fixture(task.binding, read)
+        require(paused_history(task, prior_thread) == evidence.native_history_ref, 'native-history-digest-mismatch')
+        resumed = server.reopen_thread(resume_request(task.binding, continuation))
+        metadata = resumed_settings_fixture(task.binding, resumed)
+        require(config_fingerprint(metadata, workspace, profile) == task.binding.config_fingerprint,
+                'configuration-binding-mismatch')
+        binding = task.binding
+        authority = FixtureAuthority(
+            fingerprint(continuation), digest(read), digest(resumed), binding.account_ref,
+            binding.authority_fingerprint, binding.config_fingerprint, binding.workspace_id,
+            settings_digest(metadata), True, True, GoalState.ABSENT,
+        )
+        wire_turn = continuation_candidate(binding, continuation, read, resumed, authority)
+    except (ContractError, TrialError, OSError) as exc:
+        blocked = observer.stop(task, now, action=Action.BLOCK)
+        reason = str(exc) if not isinstance(exc, OSError) else 'fixture-preflight-io-error'
+        return RecoveryResult(blocked, reason, Action.BLOCK)
+
+    # Only the injected offline test gate feeds this legacy synthetic readiness input.
+    waiting = observe(task, evidence, now, HostState.IDLE, digest(resumed))
+    issued = coordinator.issue(lease, now, observation=waiting, root=workspace,
+                               explicitly_authorized=True, quota_ready=True)
+    if issued.candidate is None:
+        return RecoveryResult(issued.task, issued.reason)
+    active_lease = coordinator.current(ticket.task_id, ticket.generation)
+    require(active_lease is not None and active_lease.command_digest == fingerprint(issued.candidate)
+            and issued.candidate.continuation == continuation, 'issued-fixture-command-mismatch')
+    try:
+        reply = server.dispatch(wire_turn, active_lease)
+        turn_id = started_turn_fixture(reply)
+        require(turn_id not in {turn['id'] for turn in prior_thread['turns']},
+                'fixture-start-steered-prior-turn')
+    except (ContractError, OSError):
+        return coordinator.resolve(active_lease, now)
+
+    launched = observe(issued.task, evidence, now, HostState.ACTIVE, digest(reply),
+                       launch=turn_receipt(issued.task, turn_id))
+    receipt = LaunchReceipt(active_lease.command_digest, launched)
+    return coordinator.resolve(active_lease, now, receipt=receipt, root=workspace, explicitly_authorized=True)
+
+
+def recover_once(database, task_id, generation, now, workspace, profile, server, *, expected_ticket=None):
+    require(type(server) is FixtureAppServer, 'only the file-only Codex fixture is permitted')
+    # The kernel lock covers the commit/send gap. SQLite still fences the durable ticket and lease.
+    fd = os.open(database, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return RecoveryResult(None, 'controller-already-active')
+        with closing(OfflineTaskStore(database, existing_only=True)) as store:
+            task = store.get(task_id, generation)
+            require(task.binding is not None, 'missing-fixture-binding')
+            PROVIDER.check_binding(task.binding)
+            due = PullScheduler(store).snapshot(now).due if task.state == State.WAITING else ()
+            ticket = next((item for item in due if (item.task_id, item.generation) == (task_id, generation)), None)
+            if expected_ticket is not None and ticket != expected_ticket:
+                return RecoveryResult(task, 'stale-wake')
+            if ticket is not None:
+                return resume_fixture(store, task, ticket, now, workspace, profile, server)
+            if task.state == State.RESUMING:
+                lease = LeaseCoordinator(store).current(task_id, generation)
+                if lease is not None:
+                    return LeaseCoordinator(store).resolve(lease, now)
+            if task.state in (State.RUNNING, State.DRAINING):
+                return RecoveryResult(task, 'no-checkpointed-recovery-for-active-task')
+            return RecoveryResult(task, 'no-due-fixture-work')
+    finally:
+        os.close(fd)
+
+
+def finish_fixture(store, task, workspace, *, read_reply, start_reply, now):
+    PROVIDER.check_binding(task.binding)
+    require(task.contract.criteria == CRITERIA, 'unsupported-fixture-criteria')
+    require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
+    started_turn = started_turn_fixture(start_reply)
+    launch = launch_record(store, task)
+    require(launch['event']['evidence_ref'] == 'reconciled:' + turn_receipt(task, started_turn)
+            and launch['host_observation']['receipt_digest'] == digest(start_reply),
+            'no-matching-launch-receipt')
+    thread = read_thread_fixture(task.binding, read_reply)
+    require(thread['status']['type'] == 'idle', 'fixture-completion-thread-not-idle')
+    history_ref(task, thread)
+    evidence = store.capture_evidence(task.contract.task_id, task.contract.generation)
+    final = thread['turns'][-1]
+    require(history_ref(task, dict(thread, turns=thread['turns'][:-1])) == evidence.native_history_ref
+            and final.get('id') == started_turn
+            and final.get('status') == 'completed', 'fixture-completion-history-mismatch')
+    require(any(item.get('type') == 'userMessage' and item.get('content') == [
+        {'type': 'text', 'text': NATIVE_SIGNAL},
+    ] for item in final.get('items', [])), 'fixture-completion-request-changed')
+    replies = [item.get('text') for item in final['items'] if item.get('type') == 'agentMessage']
+    require(replies and replies[-1] == 'DONE', 'fixture-final-reply-mismatch')
+    after = capture_workspace(workspace, ('a.txt', 'b.txt'), explicitly_authorized=True)
+    first, second = after.artifacts
+    require(replace(after, artifacts=(first,)) == evidence.manifest
+            and first.worktree_digest == digest(b'A\n')
+            and second.worktree_digest == digest(b'B\n'), 'fixture-artifact-oracle-mismatch')
+    return SimulationController(store).complete(PROVIDER, task, now, passed_criteria=CRITERIA)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ('database', 'workspace', 'profile', 'transcript'):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument('task_id')
+    parser.add_argument('generation', type=int)
+    parser.add_argument('now', type=int)
+    args = parser.parse_args()
+    try:
+        result = recover_once(args.database, args.task_id, args.generation, args.now,
+                              args.workspace, args.profile, FixtureAppServer(args.transcript))
+    except (ContractError, TrialError, OSError):
+        print(json.dumps({'state': None, 'reason': 'offline-recovery-refused'}))
+        return 2
+    print(json.dumps({'state': result.task.state.value if result.task else None, 'reason': result.reason}))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

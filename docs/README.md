@@ -62,6 +62,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [Phase A live quota report and evidence](../evidence/live/phase-a/report.md)
 - [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
 - [Isolated execution control trial](design/execution-control-trial.md)
+- [Controller restart validation](design/controller-restart-trial.md)
 
 ## Milestone plans
 

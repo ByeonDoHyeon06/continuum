@@ -1,0 +1,18 @@
+test_active_native_thread_is_fenced (test_controller_restart.ControllerRestartTests.test_active_native_thread_is_fenced) ... ok
+test_changed_workspace_blocks_dispatch (test_controller_restart.ControllerRestartTests.test_changed_workspace_blocks_dispatch) ... ok
+test_competing_processes_and_stale_ticket_emit_one_command (test_controller_restart.ControllerRestartTests.test_competing_processes_and_stale_ticket_emit_one_command) ... ok
+test_controller_killed_after_checkpoint_reconstructs_from_disk (test_controller_restart.ControllerRestartTests.test_controller_killed_after_checkpoint_reconstructs_from_disk) ... ok
+test_controller_killed_after_dispatch_never_resends (test_controller_restart.ControllerRestartTests.test_controller_killed_after_dispatch_never_resends) ... ok
+test_controller_killed_after_issue_does_not_resend (test_controller_restart.ControllerRestartTests.test_controller_killed_after_issue_does_not_resend) ... ok
+test_lost_turn_reply_blocks_without_retry (test_controller_restart.ControllerRestartTests.test_lost_turn_reply_blocks_without_retry) ... ok
+test_missing_or_tampered_checkpoint_never_dispatches (test_controller_restart.ControllerRestartTests.test_missing_or_tampered_checkpoint_never_dispatches) ... ok
+test_model_completion_text_cannot_substitute_for_file_oracle (test_controller_restart.ControllerRestartTests.test_model_completion_text_cannot_substitute_for_file_oracle) ... ok
+test_native_pause_from_unrelated_second_turn_is_rejected (test_controller_restart.ControllerRestartTests.test_native_pause_from_unrelated_second_turn_is_rejected) ... ok
+test_new_process_reconstructs_and_completes_after_two_pauses (test_controller_restart.ControllerRestartTests.test_new_process_reconstructs_and_completes_after_two_pauses) ... ok
+test_profile_hash_drift_blocks_dispatch (test_controller_restart.ControllerRestartTests.test_profile_hash_drift_blocks_dispatch) ... ok
+test_workspace_and_execution_binding_drift_block (test_controller_restart.ControllerRestartTests.test_workspace_and_execution_binding_drift_block) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 4.478s
+
+OK
