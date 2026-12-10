@@ -105,12 +105,13 @@ def test_profile_hashes(directory):
 
 
 class Trial:
-    def __init__(self, root):
+    def __init__(self, root, *, existing=False):
         self.workspace = root / 'workspace'
         self.journal = root / 'journal'
-        self.workspace.mkdir()
+        if not existing:
+            self.workspace.mkdir()
+            self.journal.mkdir()
         self.workspace_identity = workspace_identity(self.workspace)
-        self.journal.mkdir()
         self.started_at = monotonic()
         self.deadline = self.started_at + 175
         self.thread_id = None
@@ -150,12 +151,15 @@ class Trial:
                     'continuation-not-authorized')
         self.turn_number += 1
         if self.turn_number == 2:
-            durable_new(self.journal / 'resume-dispatch', encoded({
-                'thread': self.thread_id, 'checkpoint_sha256': self.checkpoint_hash,
-            }))
+            self.reserve_continuation()
         self.report['turns_submitted'] = self.turn_number
         self.active_id = self.start_reply = self.terminal = None
         self.record('turn-submission', turn=self.turn_number)
+
+    def reserve_continuation(self):
+        durable_new(self.journal / 'resume-dispatch', encoded({
+            'thread': self.thread_id, 'checkpoint_sha256': self.checkpoint_hash,
+        }))
 
     def note_started(self, turn_id):
         require(self.turn_number > 0 and self.active_id is None and self.terminal is None
@@ -238,11 +242,14 @@ class Trial:
         if self.interrupt_at is not None and self.turn_number == 1:
             self.report['interrupt_to_terminal_seconds'] = monotonic() - self.interrupt_at
 
+    def artifact_names(self):
+        return {path.name for path in self.workspace.iterdir()}
+
     def verify_artifacts(self, steps):
         require(workspace_identity(self.workspace) == self.workspace_identity,
                 'workspace-directory-identity-mismatch')
         wanted = {self.file_for(step).name for step in steps}
-        require({path.name for path in self.workspace.iterdir()} == wanted, 'unexpected-workspace-artifacts')
+        require(self.artifact_names() == wanted, 'unexpected-workspace-artifacts')
         files = {}
         for step in ('A', 'B'):
             content = f'{step}\n'.encode()
@@ -454,6 +461,13 @@ def launch_config(binary, root, existing_auth):
         ''.join(f'{feature} = false\n' for feature in FEATURES_OFF)
     )
     (test_home / 'environments.toml').write_text(NO_ENVIRONMENTS)
+    return server_command(binary, root, existing_auth)
+
+
+def server_command(binary, root, existing_auth):
+    test_home = root / 'codex-home'
+    mountpoint = test_home / 'auth.json'
+    config = test_home / 'config.toml'
     # The native login reader alone sees the existing file, on a private read-only mount.
     script = 'mount --bind "$1" "$2"; mount -o remount,bind,ro "$2"; shift 2; exec "$@"'
     command = ['unshare', '-Ur', '-m', '--propagation', 'private', '--',
@@ -463,12 +477,12 @@ def launch_config(binary, root, existing_auth):
 
 
 @asynccontextmanager
-async def running_server(command, environment, trial):
+async def running_server(command, environment, trial, *, separate_group=True):
     trial.remaining()
     process = await asyncio.create_subprocess_exec(
         *command, cwd=trial.workspace, env=environment, stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        limit=2**20, start_new_session=True,
+        limit=2**20, start_new_session=separate_group,
     )
     rpc = Rpc(process, trial)
     exited_orderly = False
@@ -483,18 +497,23 @@ async def running_server(command, environment, trial):
         del account
         yield rpc
     finally:
+        shutdown_started = monotonic()
         try:
             process.stdin.close()
             await asyncio.wait_for(process.wait(), 2)
             exited_orderly = process.returncode == 0
         except TimeoutError:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                if separate_group:
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
             except ProcessLookupError:
                 pass
             await asyncio.wait_for(process.wait(), 2)
         trial.report.setdefault('servers_reaped', []).append({
             'exit_code': process.returncode, 'orderly': exited_orderly,
+            'shutdown_seconds': monotonic() - shutdown_started,
         })
     require(exited_orderly, 'app-server-required-forced-cleanup')
 

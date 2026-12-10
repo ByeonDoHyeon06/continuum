@@ -4,7 +4,7 @@ from hashlib import sha256
 
 from .capture import CaptureEvidence
 from .codec import encode, validate_task
-from .lifecycle import ContractError, State, Task, _integer
+from .lifecycle import ContractError, State, Task, _integer, is_restart_trial
 from .portability import TransferIntent, _check_common, fingerprint
 
 MAX_PACKET_BYTES = 32768
@@ -20,13 +20,15 @@ def _text(value, limit=4096):
     return raw
 
 
-def _source(task,evidence,now):
+def _source(task,evidence,now,*,restart_trial=False):
     _integer(now)
     if type(task) is not Task or type(evidence) is not CaptureEvidence:
         raise ContractError('invalid handoff source')
     validate_task(task); evidence.validate()
     c=task.contract; s=evidence.source; cp=evidence.checkpoint()
-    if (task.state!=State.WAITING or task.binding is None or not task.binding.provider.startswith('fake:')
+    eligible = is_restart_trial(task) if restart_trial else (
+        task.binding is not None and task.binding.provider.startswith('fake:'))
+    if (task.state!=State.WAITING or not eligible
             or task.binding!=s.binding or c!=s.contract or task.ownership_epoch!=s.ownership_epoch
             or task.attempt!=s.attempt or task.revision<=s.revision or not task.updated_at<=now<c.expires_at
             or task.attempt>=c.max_attempts or (task.checkpoint_ref,task.checkpoint_digest)!=(cp.checkpoint_id,fingerprint(cp))):
@@ -49,9 +51,9 @@ class NativeContinuation:
     schema_version: int = 1
 
 
-def native_continuation(task,evidence,now):
+def native_continuation(task,evidence,now,*,restart_trial=False):
     """Local routing metadata and fixed signal only. Never creates a new session."""
-    cp=_source(task,evidence,now)
+    cp=_source(task,evidence,now,restart_trial=restart_trial)
     return NativeContinuation(task.contract.task_id,task.contract.generation,task.revision,
                               task.attempt,task.ownership_epoch,fingerprint(task.binding),
                               fingerprint(cp),task.binding.session_id,evidence.native_history_ref)

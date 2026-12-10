@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from .capture import verify_workspace
 from .codec import encode
-from .lifecycle import Action, ContractError, State, Task, TERMINAL, _digest, _integer
+from .lifecycle import Action, ContractError, State, Task, TERMINAL, _digest, _integer, is_restart_trial
 from .portability import fingerprint
 
 
@@ -51,7 +51,7 @@ def history_digest(evidence):
     return sha256(evidence.native_history_ref.encode('utf-8')).hexdigest()
 
 
-def assess(task, evidence, wake, observation, now, *, root, explicitly_authorized=False, quota_ready=None):
+def assess(task, evidence, wake, observation, now, *, root, explicitly_authorized=False, quota_ready=None, trial_signal=False):
     """Return a conservative candidate; called inside the store transaction.
 
     A fresh synthetic report is an assertion, not proof of host state. The
@@ -60,6 +60,8 @@ def assess(task, evidence, wake, observation, now, *, root, explicitly_authorize
     _integer(now)
     if type(task) is not Task or now < task.updated_at or type(quota_ready) not in (bool,type(None)) or type(explicitly_authorized) is not bool:
         raise ContractError('invalid recovery input')
+    if type(trial_signal) is not bool or trial_signal != is_restart_trial(task) or (trial_signal and quota_ready is not None):
+        raise ContractError('invalid restart trial admission')
     if task.state in TERMINAL or task.state in (State.REGISTERED,State.BLOCKED):
         return RecoveryResult(task,'no-recovery-action')
     def block(reason): return RecoveryResult(task,reason,Action.BLOCK)
@@ -103,6 +105,8 @@ def assess(task, evidence, wake, observation, now, *, root, explicitly_authorize
         return block('attempt-budget-exhausted')
     if wake is None:
         return block('wake-unavailable')
-    if now<wake['due_at'] or quota_ready is not True:
+    if now<wake['due_at'] or (not trial_signal and quota_ready is not True):
         return RecoveryResult(task,'wake-or-quota-not-ready')
+    if trial_signal:
+        return RecoveryResult(task,'injected-controller-restart-signal',Action.TRIAL_WAKE)
     return RecoveryResult(task,'resume-candidate',Action.WAKE)

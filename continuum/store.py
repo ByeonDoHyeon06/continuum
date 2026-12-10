@@ -275,6 +275,8 @@ class OfflineTaskStore:
         encode(event)
         with self._transaction():
             task = self._load((event.task_id,event.generation))
+            if event.action == Action.TRIAL_WAKE:
+                raise ContractError('trial wake requires fenced lease issuance')
             if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
                 if self._checkpoint(task).artifact_manifest_ref.startswith('capture:v1:'):
                     raise ContractError('captured checkpoint requires reconciliation')

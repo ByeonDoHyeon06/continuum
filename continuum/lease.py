@@ -4,7 +4,7 @@ import secrets
 
 from .codec import canonical, decode, encode
 from .handoff import NativeContinuation, native_continuation
-from .lifecycle import Action, ContractError, Event, State, _digest
+from .lifecycle import Action, ContractError, Event, State, _digest, RESTART_TRIAL_SIGNAL, is_restart_trial
 from .portability import fingerprint
 from .reconciliation import HostObservation, RecoveryResult, assess
 from .scheduler import PullScheduler, WakeTicket, _time
@@ -65,9 +65,10 @@ class IssueResult:
 
 class LeaseCoordinator:
     """One local fake-worker coordinator; never sends a host request."""
-    def __init__(self,store):
+    def __init__(self,store,*,restart_trial=False):
         if type(store) is not OfflineTaskStore: raise ContractError('offline store required')
-        self.store=store; self.scheduler=PullScheduler(store)
+        self.store=store; self.scheduler=PullScheduler(store,restart_trial=restart_trial)
+        self.restart_trial=restart_trial
 
     @staticmethod
     def _key(ticket): return ticket.task_id,ticket.generation
@@ -129,7 +130,10 @@ class LeaseCoordinator:
         if type(lease) is not Lease: raise ContractError('invalid lease')
         key=self._key(lease.ticket)
         if self._get(key)!=lease: raise ContractError('stale lease')
-        return self.store._load(key)
+        task = self.store._load(key)
+        if self.restart_trial != is_restart_trial(task):
+            raise ContractError('lease is outside this recovery lane')
+        return task
 
     def _evidence(self,task):
         cp=self.store._checkpoint(task)
@@ -146,6 +150,18 @@ class LeaseCoordinator:
         return self.store._commit(task,new,'event',payload)
 
     def issue(self,lease,now,*,observation=None,root=None,explicitly_authorized=False,quota_ready=None):
+        if self.restart_trial:
+            raise ContractError('use the approved trial signal lane')
+        return self._admit(lease,now,observation=observation,root=root,
+                           explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+
+    def issue_trial(self,lease,now,*,observation,root):
+        if not self.restart_trial:
+            raise ContractError('restart trial lane required')
+        return self._admit(lease,now,observation=observation,root=root,
+                           explicitly_authorized=True,quota_ready=None)
+
+    def _admit(self,lease,now,*,observation,root,explicitly_authorized,quota_ready):
         _time(now)
         with self.store._transaction():
             if type(lease) is not Lease:
@@ -164,20 +180,24 @@ class LeaseCoordinator:
         evidence=self._evidence(task)
         wake=self.store._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
         plan=assess(task,evidence,wake,observation,now,root=root,
-                    explicitly_authorized=explicitly_authorized,quota_ready=quota_ready)
+                    explicitly_authorized=explicitly_authorized,quota_ready=quota_ready,trial_signal=self.restart_trial)
         if plan.action is None: return IssueResult(task,plan.reason)
         if plan.action==Action.BLOCK:
             new=self._transition(task,Action.BLOCK,now,plan.reason,observation,{'lease_token':lease.token})
             return IssueResult(new,plan.reason)
-        if plan.action!=Action.WAKE: raise ContractError('unexpected issue action')
+        action = Action.TRIAL_WAKE if self.restart_trial else Action.WAKE
+        if plan.action != action: raise ContractError('unexpected issue action')
         from .lifecycle import reduce
-        cont=native_continuation(task,evidence,now)
-        event=Event(*_key(task),task.revision,task.attempt,Action.WAKE,now,task.binding.binding_id,
-                    task.ownership_epoch,binding=task.binding,wake_ref=task.wake_ref,quota_ready=True)
+        cont=native_continuation(task,evidence,now,restart_trial=self.restart_trial)
+        fields = {'wake_ref': task.wake_ref, 'quota_ready': not self.restart_trial}
+        if self.restart_trial:
+            fields['evidence_ref'] = RESTART_TRIAL_SIGNAL
+        event=Event(*_key(task),task.revision,task.attempt,action,now,task.binding.binding_id,
+                    task.ownership_epoch,binding=task.binding,**fields)
         candidate=LaunchCandidate(lease.token,cont,fingerprint(reduce(task,event)),now)
         digest=fingerprint(candidate)
-        new=self._transition(task,Action.WAKE,now,plan.reason,observation,
-                             {'lease_token':lease.token,'command_digest':digest,**(quota_evidence or {})},wake_ref=task.wake_ref,quota_ready=True)
+        new=self._transition(task,action,now,plan.reason,observation,
+                             {'lease_token':lease.token,'command_digest':digest,**(quota_evidence or {})},**fields)
         if fingerprint(new)!=candidate.resuming_digest: raise ContractError('candidate mismatch')
         self._write(replace(lease,issued_at=now,command_digest=digest))
         return IssueResult(new,plan.reason,candidate)
@@ -204,7 +224,7 @@ class LeaseCoordinator:
                 observation=receipt.observation
             else: observation=None
             plan=assess(task,self._evidence(task),None,observation,now,root=root,
-                        explicitly_authorized=explicitly_authorized)
+                        explicitly_authorized=explicitly_authorized,trial_signal=self.restart_trial)
             if plan.action not in (Action.LAUNCHED,Action.BLOCK):
                 raise ContractError('unexpected launch resolution')
             fields={'evidence_ref':'reconciled:'+observation.launch_digest} if plan.action==Action.LAUNCHED else {}

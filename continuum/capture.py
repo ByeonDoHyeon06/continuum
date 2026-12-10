@@ -8,7 +8,7 @@ import stat
 import subprocess
 
 from .drain import BoundaryEvent, DrainEpisode, DrainStatus, Operation
-from .lifecycle import ContractError, State, Task, _digest, _integer, _ref
+from .lifecycle import is_restart_trial, ContractError, State, Task, _digest, _integer, _ref
 from .portability import CriterionEvidence, PortableCheckpoint, fingerprint
 
 MAX_FILES = 128
@@ -184,7 +184,8 @@ class CaptureEvidence:
     def validate(self):
         if self.source.state!=State.DRAINING or type(self.manifest) is not WorkspaceManifest or len(self.events)>129:
             raise ContractError('invalid capture evidence')
-        e=DrainEpisode(self.source,at=self.started_at,deadline=self.deadline,operations=self.operations,inventory_complete=True,inventory_receipt=self.inventory_receipt)
+        e=DrainEpisode(self.source,at=self.started_at,deadline=self.deadline,operations=self.operations,inventory_complete=True,inventory_receipt=self.inventory_receipt,
+                       restart_trial=is_restart_trial(self.source))
         for r in self.events: e.accept(r.event,now=r.received_at)
         if e.expire(self.captured_at)!=DrainStatus.READY: raise ContractError('capture without safe boundary')
         for r in (self.native_history_ref,self.progress_ref,self.next_action_ref): _ref(r)

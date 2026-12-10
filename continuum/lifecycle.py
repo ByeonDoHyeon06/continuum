@@ -26,6 +26,7 @@ class Action(str, Enum):
     CHECKPOINT = 'checkpoint'
     DEFER = 'defer'
     WAKE = 'wake'
+    TRIAL_WAKE = 'trial_wake'
     LAUNCHED = 'launched'
     QUOTA_DENIED = 'quota_denied'
     TURN_ENDED = 'turn_ended'
@@ -217,11 +218,28 @@ _TRANSITIONS = {
                     Action.COMPLETE: State.COMPLETED},
     State.DRAINING: {Action.CHECKPOINT: State.WAITING, Action.TURN_ENDED: State.DRAINING,
                      Action.COMPLETE: State.COMPLETED},
-    State.WAITING: {Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING},
+    State.WAITING: {Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING,
+                    Action.TRIAL_WAKE: State.RESUMING},
     State.RESUMING: {Action.LAUNCHED: State.RUNNING, Action.QUOTA_DENIED: State.WAITING},
     State.TRANSFERRING: {},
     State.BLOCKED: {},
 }
+
+
+RESTART_TRIAL_PROVIDER = 'codex-controller-restart-trial'
+RESTART_TRIAL_TASK = 'controller-restart-trial'
+RESTART_TRIAL_SIGNAL = 'operator-approved-controller-restart-test'
+
+
+def is_restart_trial(task):
+    return (task.binding is not None and task.binding.provider == RESTART_TRIAL_PROVIDER
+            and task.contract.task_id == RESTART_TRIAL_TASK and task.contract.generation == 1
+            and task.ownership_epoch == task.binding.ownership_epoch == 1
+            and task.contract.max_attempts == 2
+            and task.contract.authorization_ref == task.binding.authority_ref == RESTART_TRIAL_SIGNAL
+            and task.contract.allowed_actions == task.binding.allowed_actions == ('read', 'write')
+            and task.contract.data_classes == task.binding.data_classes == ('code',)
+            and task.last_transfer_ref is None)
 
 
 def validate_binding(contract: RequestContract, binding: ExecutionBinding) -> None:
@@ -270,14 +288,14 @@ def reduce(task: Task, event: Event) -> Task:
         target = _TRANSITIONS.get(task.state, {}).get(action)
         if target is None:
             raise ContractError('illegal transition')
-    if action in (Action.START, Action.WAKE, Action.LAUNCHED, Action.COMPLETE):
+    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED, Action.COMPLETE):
         if task.binding is None or event.binding != task.binding:
             raise ContractError('binding mismatch')
-    if action in (Action.START, Action.WAKE, Action.LAUNCHED):
+    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED):
         if event.at >= c.expires_at:
             raise ContractError('authorization expired')
     attempt = task.attempt
-    if action in (Action.START, Action.WAKE):
+    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE):
         if attempt >= c.max_attempts:
             raise ContractError('attempt budget exhausted')
         attempt += 1
@@ -295,8 +313,10 @@ def reduce(task: Task, event: Event) -> Task:
         if event.wake_ref == wake:
             raise ContractError('wake must be replaced')
         checkpoint, wake = event.checkpoint_ref, event.wake_ref
-    if action == Action.WAKE:
-        if not event.quota_ready or wake is None or event.wake_ref != wake or checkpoint is None or checkpoint_digest is None:
+    if action in (Action.WAKE, Action.TRIAL_WAKE):
+        eligible = (is_restart_trial(task) and not event.quota_ready and event.evidence_ref == RESTART_TRIAL_SIGNAL
+                    if action == Action.TRIAL_WAKE else event.quota_ready and not is_restart_trial(task))
+        if not eligible or wake is None or event.wake_ref != wake or checkpoint is None or checkpoint_digest is None:
             raise ContractError('wake not eligible')
     if action == Action.LAUNCHED and event.evidence_ref is None:
         raise ContractError('launch receipt required')
