@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "codex": "codex-cli 0.172.0",
+  "wall_budget_seconds": 180,
+  "quota_policy_active": false,
+  "automatic_retries": 0,
+  "result": "passed",
+  "workers": {
+    "pause": {
+      "exit_code": 0,
+      "elapsed_seconds": 8.249025250785053,
+      "orderly": true,
+      "evidence": {
+        "automatic_retries": 0,
+        "barrier_resolution_source": "pinned-turn-transition-handler",
+        "checkpoint_save_seconds": 0.045859058387577534,
+        "checkpoint_verified_at_capture": true,
+        "duplicate_calls": 0,
+        "durable_status": {
+          "attempts": 1,
+          "pending_lease": false,
+          "pending_wake": true,
+          "state": "waiting"
+        },
+        "exclusive_writes": [
+          "A"
+        ],
+        "interrupt_to_checkpoint_seconds": 1.0709969503805041,
+        "interrupt_to_terminal_seconds": 0.013872548937797546,
+        "interrupt_to_verified_idle_seconds": 0.0203795013949275,
+        "interrupts_submitted": 1,
+        "last_client_rpc": "thread/read",
+        "model_tokens_status": "unknown",
+        "pending_effects_at_pause": 0,
+        "result": "passed",
+        "schema_version": 1,
+        "servers_reaped": [
+          {
+            "exit_code": 0,
+            "orderly": true,
+            "shutdown_seconds": 0.025330960750579834
+          }
+        ],
+        "settings": {
+          "approvalPolicy": "never",
+          "approvalsReviewer": "user",
+          "model": "gpt-6.2-sol",
+          "modelProvider": "openai",
+          "network_access_for_native_tools": false,
+          "permissions": "read-only",
+          "reasoningEffort": null,
+          "serviceTier": null
+        },
+        "started_at_utc": "2026-12-10T09:15:31.128071+00:00",
+        "timeline": [
+          {
+            "event": "read-only-test-config-and-empty-mcp-verified",
+            "seconds": 1.917933
+          },
+          {
+            "event": "turn-submission",
+            "seconds": 1.957531,
+            "turn": 1
+          },
+          {
+            "event": "turn-started",
+            "seconds": 1.991304,
+            "turn": 1
+          },
+          {
+            "event": "write-committed",
+            "seconds": 5.367432,
+            "sha256": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0",
+            "step": "A"
+          },
+          {
+            "event": "writable-item-completed",
+            "seconds": 5.371323,
+            "step": "A"
+          },
+          {
+            "event": "read-only-barrier-held",
+            "seconds": 7.123185
+          },
+          {
+            "event": "interrupt-requested",
+            "seconds": 7.1232
+          },
+          {
+            "event": "turn-terminal",
+            "seconds": 7.137057,
+            "status": "interrupted",
+            "turn": 1
+          },
+          {
+            "event": "barrier-request-resolved",
+            "seconds": 7.137077
+          },
+          {
+            "event": "checkpoint-committed",
+            "seconds": 8.194184
+          }
+        ],
+        "token_observations": {
+          "1": {
+            "last": {
+              "cacheWriteInputTokens": 0,
+              "cachedInputTokens": 0,
+              "inputTokens": 10759,
+              "outputTokens": 41,
+              "reasoningOutputTokens": 0,
+              "totalTokens": 10800
+            },
+            "total": {
+              "cacheWriteInputTokens": 0,
+              "cachedInputTokens": 0,
+              "inputTokens": 10759,
+              "outputTokens": 41,
+              "reasoningOutputTokens": 0,
+              "totalTokens": 10800
+            }
+          }
+        },
+        "turns_submitted": 1,
+        "unexpected_tool_or_request": false,
+        "wall_budget_seconds": 180,
+        "controller_exec_to_entry_seconds": 0.0989548759534955,
+        "controller_initialization_seconds": 0.12359718885272741,
+        "checkpoint_to_controller_exit_seconds": 0.05824292138999709
+      }
+    },
+    "resume": {
+      "exit_code": 0,
+      "elapsed_seconds": 7.647768413648009,
+      "orderly": true,
+      "evidence": {
+        "automatic_retries": 0,
+        "binding_fields_verified": [
+          "activePermissionProfile",
+          "approvalPolicy",
+          "approvalsReviewer",
+          "config.toml",
+          "cwd",
+          "environments.toml",
+          "instructionSources",
+          "model",
+          "modelProvider",
+          "reasoningEffort",
+          "runtimeWorkspaceRoots",
+          "sandbox",
+          "serviceTier"
+        ],
+        "checkpoint_verified_after_restart": true,
+        "completion_verified": true,
+        "duplicate_calls": 0,
+        "durable_status": {
+          "attempts": 2,
+          "pending_lease": false,
+          "pending_wake": false,
+          "state": "completed"
+        },
+        "exclusive_writes": [
+          "A",
+          "B"
+        ],
+        "final_artifact_hashes": {
+          "a.txt": "06f961b802bc46ee168555f066d28f4f0e9afdf3f88174c1ee6f9de004fc30a0",
+          "b.txt": "c0cde77fa8fef97d476c10aad3d2d54fcc2f336140d073651c2dcccf1e379fd6"
+        },
+        "interrupts_submitted": 0,
+        "last_client_rpc": "thread/read",
+        "lease_and_admission_seconds": 0.053692178800702095,
+        "lease_to_reconciled_launch_seconds": 0.11301399581134319,
+        "model_tokens_status": "unknown",
+        "original_request_and_a_progress_verified": true,
+        "pending_effects_at_completion": 0,
+        "persistent_state_recovery_seconds": 0.04340085759758949,
+        "result": "passed",
+        "resume_execution_seconds": 6.419942392036319,
+        "same_thread_and_binding_verified": true,
+        "schema_version": 1,
+        "servers_reaped": [
+          {
+            "exit_code": 0,
+            "orderly": true,
+            "shutdown_seconds": 0.03415766078978777
+          }
+        ],
+        "started_at_utc": "2026-12-10T09:15:39.379476+00:00",
+        "thread_recovery_verified_seconds": 0.04546372499316931,
+        "thread_resume_rpc_seconds": 0.04503841418772936,
+        "timeline": [
+          {
+            "event": "read-only-test-config-and-empty-mcp-verified",
+            "seconds": 9.314985
+          },
+          {
+            "event": "turn-submission",
+            "seconds": 9.425656,
+            "turn": 2
+          },
+          {
+            "event": "turn-started",
+            "seconds": 9.437075,
+            "turn": 2
+          },
+          {
+            "event": "write-committed",
+            "seconds": 13.107263,
+            "sha256": "c0cde77fa8fef97d476c10aad3d2d54fcc2f336140d073651c2dcccf1e379fd6",
+            "step": "B"
+          },
+          {
+            "event": "writable-item-completed",
+            "seconds": 13.114847,
+            "step": "B"
+          },
+          {
+            "event": "turn-terminal",
+            "seconds": 14.724163,
+            "status": "completed",
+            "turn": 2
+          }
+        ],
+        "token_observations": {
+          "2": {
+            "last": {
+              "cacheWriteInputTokens": 0,
+              "cachedInputTokens": 10880,
+              "inputTokens": 11023,
+              "outputTokens": 5,
+              "reasoningOutputTokens": 0,
+              "totalTokens": 11028
+            },
+            "total": {
+              "cacheWriteInputTokens": 0,
+              "cachedInputTokens": 21504,
+              "inputTokens": 32733,
+              "outputTokens": 89,
+              "reasoningOutputTokens": 0,
+              "totalTokens": 32822
+            }
+          }
+        },
+        "turns_submitted": 1,
+        "unexpected_tool_or_request": false,
+        "wall_budget_seconds": 180,
+        "controller_exec_to_entry_seconds": 0.10143911652266979,
+        "controller_initialization_seconds": 0.10483324248343706
+      }
+    }
+  },
+  "wall_seconds": 15.900645351968706,
+  "model_tokens": {
+    "1": {
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 10759,
+        "outputTokens": 41,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 10800
+      },
+      "total": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 0,
+        "inputTokens": 10759,
+        "outputTokens": 41,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 10800
+      }
+    },
+    "2": {
+      "last": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 10880,
+        "inputTokens": 11023,
+        "outputTokens": 5,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 11028
+      },
+      "total": {
+        "cacheWriteInputTokens": 0,
+        "cachedInputTokens": 21504,
+        "inputTokens": 32733,
+        "outputTokens": 89,
+        "reasoningOutputTokens": 0,
+        "totalTokens": 32822
+      }
+    }
+  },
+  "model_tokens_status": "native-notification-counters"
+}
