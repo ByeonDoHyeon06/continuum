@@ -63,6 +63,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
 - [Isolated execution control trial](design/execution-control-trial.md)
 - [Controller restart validation](design/controller-restart-trial.md)
+- [Codex integrated validation and native comparison](design/codex-integrated-validation-plan.md)
 
 ## Milestone plans
 
