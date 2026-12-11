@@ -1,0 +1,35 @@
+{
+  "codex": "codex-cli 0.172.0",
+  "stable_requests": [
+    "account/rateLimits/read",
+    "thread/goal/get",
+    "thread/read",
+    "thread/resume",
+    "thread/start",
+    "turn/interrupt",
+    "turn/start"
+  ],
+  "stable_notifications": [
+    "account/rateLimits/updated",
+    "item/completed",
+    "item/started",
+    "thread/status/changed",
+    "thread/tokenUsage/updated",
+    "turn/completed",
+    "turn/started"
+  ],
+  "required_interrupt_fields": [
+    "threadId",
+    "turnId"
+  ],
+  "required_resume_fields": [
+    "threadId"
+  ],
+  "dynamic_tools_experimental": true,
+  "isolated_unsigned_initialize_and_shutdown": "passed",
+  "unsigned_spawn_to_initialize_seconds": 0.14940626919269562,
+  "empty_thread_metadata_trial": null,
+  "thread_metadata_requests": 0,
+  "model_turn_requests": 0,
+  "authenticated_quota_reads": 0
+}

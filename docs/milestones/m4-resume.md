@@ -2,6 +2,8 @@
 
 Status: PR #18 merged; M4.1 offline verified (241/241 on two CI runs); M4.2 offline lease verified (254/254 on two CI runs); M4.3 offline quota recheck verified (267/267 on two CI runs); M4.4 offline host lifecycle verified (281/281 on two CI runs); M4.5 composed offline trials verified (285/285 on two CI runs); M4 offline evidence complete, PR #19 merged. Depends on reviewed M3 offline evidence for synthetic work; real M3 safe-pause/host evidence and M2/E-M0-02 gates for live operation. No actual scheduler or host launch authorized.
 
+The [split live gates](../design/live-validation-gates.md) allow separately authorized exact-thread restart and resume experiments with an injected signal. Real quota decisions, scheduler activation and the integrated M4 live exit still require their original evidence.
+
 ## Work packages
 
 - M4.1 — Implemented and verified offline (241/241 tests on two CI runs): pull-based SQLite outbox and advisory schedule, exact fenced wake tickets, bounded consistent scan, missing/stale/duplicate projection reconciliation and callback revalidation. No new schema, real scheduler registration or execution authority. See [contract](../design/scheduler-contract.md) and [evidence](../../evidence/m4/scheduler.md).
