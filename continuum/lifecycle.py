@@ -229,14 +229,16 @@ _TRANSITIONS = {
 RESTART_TRIAL_PROVIDER = 'codex-controller-restart-trial'
 RESTART_TRIAL_TASK = 'controller-restart-trial'
 RESTART_TRIAL_SIGNAL = 'operator-approved-controller-restart-test'
+RESTART_TRIAL_REPEAT_SIGNAL = 'operator-approved-controller-repeat-test'
+RESTART_TRIAL_AUTHORIZATIONS = {2: RESTART_TRIAL_SIGNAL, 3: RESTART_TRIAL_REPEAT_SIGNAL}
 
 
 def is_restart_trial(task):
     return (task.binding is not None and task.binding.provider == RESTART_TRIAL_PROVIDER
             and task.contract.task_id == RESTART_TRIAL_TASK and task.contract.generation == 1
             and task.ownership_epoch == task.binding.ownership_epoch == 1
-            and task.contract.max_attempts == 2
-            and task.contract.authorization_ref == task.binding.authority_ref == RESTART_TRIAL_SIGNAL
+            and task.contract.authorization_ref == task.binding.authority_ref
+                == RESTART_TRIAL_AUTHORIZATIONS.get(task.contract.max_attempts)
             and task.contract.allowed_actions == task.binding.allowed_actions == ('read', 'write')
             and task.contract.data_classes == task.binding.data_classes == ('code',)
             and task.last_transfer_ref is None)
@@ -314,7 +316,7 @@ def reduce(task: Task, event: Event) -> Task:
             raise ContractError('wake must be replaced')
         checkpoint, wake = event.checkpoint_ref, event.wake_ref
     if action in (Action.WAKE, Action.TRIAL_WAKE):
-        eligible = (is_restart_trial(task) and not event.quota_ready and event.evidence_ref == RESTART_TRIAL_SIGNAL
+        eligible = (is_restart_trial(task) and not event.quota_ready and event.evidence_ref == c.authorization_ref
                     if action == Action.TRIAL_WAKE else event.quota_ready and not is_restart_trial(task))
         if not eligible or wake is None or event.wake_ref != wake or checkpoint is None or checkpoint_digest is None:
             raise ContractError('wake not eligible')

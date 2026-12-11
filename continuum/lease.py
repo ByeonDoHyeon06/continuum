@@ -4,7 +4,7 @@ import secrets
 
 from .codec import canonical, decode, encode
 from .handoff import NativeContinuation, native_continuation
-from .lifecycle import Action, ContractError, Event, State, _digest, RESTART_TRIAL_SIGNAL, is_restart_trial
+from .lifecycle import Action, ContractError, Event, State, _digest, is_restart_trial
 from .portability import fingerprint
 from .reconciliation import HostObservation, RecoveryResult, assess
 from .scheduler import PullScheduler, WakeTicket, _time
@@ -191,7 +191,7 @@ class LeaseCoordinator:
         cont=native_continuation(task,evidence,now,restart_trial=self.restart_trial)
         fields = {'wake_ref': task.wake_ref, 'quota_ready': not self.restart_trial}
         if self.restart_trial:
-            fields['evidence_ref'] = RESTART_TRIAL_SIGNAL
+            fields['evidence_ref'] = task.contract.authorization_ref
         event=Event(*_key(task),task.revision,task.attempt,action,now,task.binding.binding_id,
                     task.ownership_epoch,binding=task.binding,**fields)
         candidate=LaunchCandidate(lease.token,cont,fingerprint(reduce(task,event)),now)

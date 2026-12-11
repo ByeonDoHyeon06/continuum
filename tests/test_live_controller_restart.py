@@ -97,3 +97,62 @@ class LiveControllerRestartTests(unittest.TestCase):
             self.assertIsNone(leases.current(*KEY))
             with self.assertRaises(ContractError):
                 leases.resolve(active, 8)
+
+    def test_third_turn_requires_second_checkpoint_and_same_session(self):
+        from experiments.live.controller_restart_live import REPEATED
+        from continuum.lifecycle import RESTART_TRIAL_REPEAT_SIGNAL
+
+        with closing(OfflineTaskStore(self.root / '.git' / 'repeat.db')) as store:
+            task = register_trial(store, self.root, 'repeat-thread', 'a'*64, 'b'*64, 1, 170,
+                                  requests=REPEATED)
+            self.assertEqual(task.contract.max_attempts, 3)
+            self.assertEqual(task.contract.authorization_ref, RESTART_TRIAL_REPEAT_SIGNAL)
+            task = store.apply(event(task, Action.START, 2))
+            leases = LeaseCoordinator(store, restart_trial=True)
+            prior_ticket = None
+            for attempt, step in enumerate(('A', 'B'), 1):
+                at = attempt * 10
+                (self.root / f'{step.lower()}.txt').write_bytes((step + '\n').encode())
+                task = store.apply(event(task, Action.DRAIN, at))
+                task = verified_pause(store, task, self.root, at=at, stopped_at=at + 1,
+                                      history_ref=f'history:fixture-{attempt}',
+                                      operation_digest=f'{attempt}'*64, terminal_digest='d'*64,
+                                      steps=('A', 'B', 'C'))
+                ticket, = PullScheduler(store, restart_trial=True).snapshot(at + 2).due
+                capture = store.capture_evidence(*KEY)
+                self.assertEqual(len(capture.manifest.artifacts), attempt)
+                if prior_ticket is not None:
+                    self.assertNotEqual(ticket.checkpoint_digest, prior_ticket.checkpoint_digest)
+                    self.assertIsNone(leases.claim(prior_ticket, at + 2))
+                lease = leases.claim(ticket, at + 2)
+                view = HostObservation(fingerprint(task), fingerprint(task.binding), history_digest(capture),
+                                       at + 2, HostState.IDLE, True, True, 'c'*64)
+                issued = leases.issue_trial(lease, at + 2, observation=view, root=self.root)
+                self.assertEqual(issued.candidate.continuation.session_id, 'repeat-thread')
+                active = leases.current(*KEY)
+                started = HostObservation(fingerprint(issued.task), fingerprint(task.binding),
+                                          history_digest(capture), at + 3, HostState.ACTIVE,
+                                          True, True, 'c'*64, 'd'*64)
+                task = leases.resolve(active, at + 3, receipt=LaunchReceipt(active.command_digest, started),
+                                      root=self.root, explicitly_authorized=True).task
+                prior_ticket = ticket
+            self.assertEqual(task.attempt, 3)
+            self.assertIsNone(leases.current(*KEY))
+            self.assertIsNone(store.pending_wake(*KEY))
+
+    def test_abrupt_worker_exit_reaps_idle_server_before_replacement(self):
+        import signal
+        import sys
+        from time import monotonic
+        from experiments.live.controller_restart_live import adopt_descendants, reap_descendants
+
+        code = """
+import os, signal, subprocess, sys
+child = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'],
+                         stdin=subprocess.PIPE)
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+        adopt_descendants()
+        worker = subprocess.Popen([sys.executable, '-c', code], start_new_session=True)
+        self.assertEqual(worker.wait(timeout=3), -signal.SIGKILL)
+        self.assertEqual(reap_descendants(worker.pid, monotonic() + 3), [0])
