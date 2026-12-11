@@ -1,0 +1,2144 @@
+{
+  "arms": [
+    "manual-reactive",
+    "reactive",
+    "native-zero-loss",
+    "fixed-15",
+    "adaptive"
+  ],
+  "cases": 288,
+  "evaluations": 1440,
+  "fault_gate": "requires separate passing full regression suite",
+  "fields": [
+    "status",
+    "seconds",
+    "progress",
+    "pauses",
+    "forced",
+    "unknown",
+    "recoveries",
+    "rework",
+    "polls",
+    "work_spent",
+    "overhead_spent",
+    "overrides",
+    "wait_seconds",
+    "recovery_seconds",
+    "checkpoint_seconds",
+    "operation_seconds"
+  ],
+  "manifest_sha256": "cd72980fb0eb1bd860674327dd61823d98c23a2e520b79713ec885d0594e6185",
+  "metrics": {
+    "adaptive": {
+      "blocked": 0,
+      "capped_elapsed": 180450,
+      "cases": 288,
+      "checkpoint_seconds": 6060,
+      "completed": 288,
+      "completed_seconds_sum": 180450,
+      "cycle_limit": 0,
+      "deadline": 0,
+      "elapsed_sum": 180450,
+      "forced": 9,
+      "forced_cases": 9,
+      "operation_seconds": 60090,
+      "overhead_spent": [
+        2325,
+        17550
+      ],
+      "overrides": 0,
+      "pauses": 606,
+      "polls": 7401,
+      "recoveries": 615,
+      "recovery_seconds": 6150,
+      "rework": 21,
+      "unknown": 87,
+      "unnecessary_pause_cases": 102,
+      "wait_seconds": 108150,
+      "work_spent": [
+        25844,
+        206944
+      ]
+    },
+    "fixed-15": {
+      "blocked": 0,
+      "capped_elapsed": 133820,
+      "cases": 288,
+      "checkpoint_seconds": 5360,
+      "completed": 288,
+      "completed_seconds_sum": 133820,
+      "cycle_limit": 0,
+      "deadline": 0,
+      "elapsed_sum": 133820,
+      "forced": 18,
+      "forced_cases": 18,
+      "operation_seconds": 60300,
+      "overhead_spent": [
+        1550,
+        12150
+      ],
+      "overrides": 0,
+      "pauses": 527,
+      "polls": 7250,
+      "recoveries": 545,
+      "recovery_seconds": 5450,
+      "rework": 42,
+      "unknown": 102,
+      "unnecessary_pause_cases": 102,
+      "wait_seconds": 62710,
+      "work_spent": [
+        25923,
+        207576
+      ]
+    },
+    "manual-reactive": {
+      "blocked": 0,
+      "capped_elapsed": 111830,
+      "cases": 288,
+      "checkpoint_seconds": 0,
+      "completed": 288,
+      "completed_seconds_sum": 111830,
+      "cycle_limit": 0,
+      "deadline": 0,
+      "elapsed_sum": 111830,
+      "forced": 237,
+      "forced_cases": 135,
+      "operation_seconds": 68330,
+      "overhead_spent": [
+        237,
+        2370
+      ],
+      "overrides": 0,
+      "pauses": 0,
+      "polls": 402,
+      "recoveries": 237,
+      "recovery_seconds": 2370,
+      "rework": 617,
+      "unknown": 0,
+      "unnecessary_pause_cases": 0,
+      "wait_seconds": 41130,
+      "work_spent": [
+        30016,
+        236762
+      ]
+    },
+    "native-zero-loss": {
+      "blocked": 0,
+      "capped_elapsed": 98250,
+      "cases": 288,
+      "checkpoint_seconds": 0,
+      "completed": 288,
+      "completed_seconds_sum": 98250,
+      "cycle_limit": 0,
+      "deadline": 0,
+      "elapsed_sum": 98250,
+      "forced": 204,
+      "forced_cases": 135,
+      "operation_seconds": 61830,
+      "overhead_spent": [
+        204,
+        2040
+      ],
+      "overrides": 0,
+      "pauses": 0,
+      "polls": 414,
+      "recoveries": 204,
+      "recovery_seconds": 2040,
+      "rework": 0,
+      "unknown": 0,
+      "unnecessary_pause_cases": 0,
+      "wait_seconds": 34380,
+      "work_spent": [
+        26664,
+        212232
+      ]
+    },
+    "reactive": {
+      "blocked": 0,
+      "capped_elapsed": 110330,
+      "cases": 288,
+      "checkpoint_seconds": 0,
+      "completed": 288,
+      "completed_seconds_sum": 110330,
+      "cycle_limit": 0,
+      "deadline": 0,
+      "elapsed_sum": 110330,
+      "forced": 233,
+      "forced_cases": 135,
+      "operation_seconds": 68120,
+      "overhead_spent": [
+        233,
+        2330
+      ],
+      "overrides": 0,
+      "pauses": 0,
+      "polls": 465,
+      "recoveries": 233,
+      "recovery_seconds": 2330,
+      "rework": 600,
+      "unknown": 0,
+      "unnecessary_pause_cases": 0,
+      "wait_seconds": 39880,
+      "work_spent": [
+        29916,
+        236068
+      ]
+    }
+  },
+  "numeric_gates": {
+    "capped_elapsed": false,
+    "completion": true,
+    "forced_case_reduction": true,
+    "rework": true
+  },
+  "numeric_screen_pass": false,
+  "paired": {
+    "both_completed": 288,
+    "fixed_only": 0,
+    "fixed_seconds": 133820,
+    "neither": 0,
+    "reactive_only": 0,
+    "reactive_seconds": 110330
+  },
+  "schema": 1,
+  "strata": {
+    "short-clear": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 1800,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 1800,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 1800,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 1800,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 180,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            690,
+            5520
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 1800,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 1800,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 1800,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 1800,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 180,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            690,
+            5520
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 1800,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 1800,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 1800,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 1800,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            690,
+            5520
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 1800,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 1800,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 1800,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 1800,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            690,
+            5520
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 1800,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 1800,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 1800,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 1800,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            690,
+            5520
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": true,
+        "completion": true,
+        "forced_case_reduction": false,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 1800,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 1800
+      }
+    },
+    "long-steady": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 17100,
+          "cases": 36,
+          "checkpoint_seconds": 510,
+          "completed": 36,
+          "completed_seconds_sum": 17100,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 17100,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 10170,
+          "overhead_spent": [
+            204,
+            1530
+          ],
+          "overrides": 0,
+          "pauses": 51,
+          "polls": 1119,
+          "recoveries": 51,
+          "recovery_seconds": 510,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 12,
+          "wait_seconds": 5910,
+          "work_spent": [
+            4170,
+            33360
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 16830,
+          "cases": 36,
+          "checkpoint_seconds": 360,
+          "completed": 36,
+          "completed_seconds_sum": 16830,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 16830,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 10170,
+          "overhead_spent": [
+            144,
+            1080
+          ],
+          "overrides": 0,
+          "pauses": 36,
+          "polls": 1089,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 12,
+          "wait_seconds": 5940,
+          "work_spent": [
+            4170,
+            33360
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 13850,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 13850,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 13850,
+          "forced": 15,
+          "forced_cases": 15,
+          "operation_seconds": 10670,
+          "overhead_spent": [
+            15,
+            150
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 30,
+          "recoveries": 15,
+          "recovery_seconds": 150,
+          "rework": 35,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 3030,
+          "work_spent": [
+            4392,
+            34776
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 13500,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 13500,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 13500,
+          "forced": 15,
+          "forced_cases": 15,
+          "operation_seconds": 10320,
+          "overhead_spent": [
+            15,
+            150
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 30,
+          "recoveries": 15,
+          "recovery_seconds": 150,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 3030,
+          "work_spent": [
+            4233,
+            33504
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 13850,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 13850,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 13850,
+          "forced": 15,
+          "forced_cases": 15,
+          "operation_seconds": 10670,
+          "overhead_spent": [
+            15,
+            150
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 30,
+          "recoveries": 15,
+          "recovery_seconds": 150,
+          "rework": 35,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 3030,
+          "work_spent": [
+            4392,
+            34776
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 16830,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 13850
+      }
+    },
+    "burst": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 26490,
+          "cases": 36,
+          "checkpoint_seconds": 600,
+          "completed": 36,
+          "completed_seconds_sum": 26490,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 26490,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 8970,
+          "overhead_spent": [
+            249,
+            1890
+          ],
+          "overrides": 0,
+          "pauses": 60,
+          "polls": 1035,
+          "recoveries": 69,
+          "recovery_seconds": 690,
+          "rework": 21,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 16230,
+          "work_spent": [
+            5378,
+            43216
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 23250,
+          "cases": 36,
+          "checkpoint_seconds": 540,
+          "completed": 36,
+          "completed_seconds_sum": 23250,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 23250,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 8970,
+          "overhead_spent": [
+            225,
+            1710
+          ],
+          "overrides": 0,
+          "pauses": 54,
+          "polls": 1023,
+          "recoveries": 63,
+          "recovery_seconds": 630,
+          "rework": 21,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 13110,
+          "work_spent": [
+            5378,
+            43216
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 23190,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 23190,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 23190,
+          "forced": 73,
+          "forced_cases": 36,
+          "operation_seconds": 11180,
+          "overhead_spent": [
+            73,
+            730
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 113,
+          "recoveries": 73,
+          "recovery_seconds": 730,
+          "rework": 178,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11280,
+          "work_spent": [
+            7271,
+            54918
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 20160,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 20160,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 20160,
+          "forced": 69,
+          "forced_cases": 36,
+          "operation_seconds": 9360,
+          "overhead_spent": [
+            69,
+            690
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 138,
+          "recoveries": 69,
+          "recovery_seconds": 690,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 10110,
+          "work_spent": [
+            5844,
+            45582
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 23160,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 23160,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 23160,
+          "forced": 73,
+          "forced_cases": 36,
+          "operation_seconds": 11180,
+          "overhead_spent": [
+            73,
+            730
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 146,
+          "recoveries": 73,
+          "recovery_seconds": 730,
+          "rework": 178,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11250,
+          "work_spent": [
+            7271,
+            54918
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": true,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": true,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 23250,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 23160
+      }
+    },
+    "delayed": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 12660,
+          "cases": 36,
+          "checkpoint_seconds": 420,
+          "completed": 36,
+          "completed_seconds_sum": 12660,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 12660,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 8790,
+          "overhead_spent": [
+            168,
+            1260
+          ],
+          "overrides": 0,
+          "pauses": 42,
+          "polls": 963,
+          "recoveries": 42,
+          "recovery_seconds": 420,
+          "rework": 0,
+          "unknown": 15,
+          "unnecessary_pause_cases": 27,
+          "wait_seconds": 3030,
+          "work_spent": [
+            3408,
+            27264
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 11610,
+          "cases": 36,
+          "checkpoint_seconds": 390,
+          "completed": 36,
+          "completed_seconds_sum": 11610,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 11610,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 8790,
+          "overhead_spent": [
+            156,
+            1170
+          ],
+          "overrides": 0,
+          "pauses": 39,
+          "polls": 957,
+          "recoveries": 39,
+          "recovery_seconds": 390,
+          "rework": 0,
+          "unknown": 30,
+          "unnecessary_pause_cases": 27,
+          "wait_seconds": 2040,
+          "work_spent": [
+            3408,
+            27264
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 9550,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 9550,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 9550,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 8890,
+          "overhead_spent": [
+            3,
+            30
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 6,
+          "recoveries": 3,
+          "recovery_seconds": 30,
+          "rework": 7,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 630,
+          "work_spent": [
+            3446,
+            27520
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 9480,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 9480,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 9480,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 8820,
+          "overhead_spent": [
+            3,
+            30
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 6,
+          "recoveries": 3,
+          "recovery_seconds": 30,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 630,
+          "work_spent": [
+            3417,
+            27288
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 9550,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 9550,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 9550,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 8890,
+          "overhead_spent": [
+            3,
+            30
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 6,
+          "recoveries": 3,
+          "recovery_seconds": 30,
+          "rework": 7,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 630,
+          "work_spent": [
+            3446,
+            27520
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": false,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 11610,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 9550
+      }
+    },
+    "shared": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 79050,
+          "cases": 36,
+          "checkpoint_seconds": 2850,
+          "completed": 36,
+          "completed_seconds_sum": 79050,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 79050,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 10230,
+          "overhead_spent": [
+            1140,
+            8550
+          ],
+          "overrides": 0,
+          "pauses": 285,
+          "polls": 1635,
+          "recoveries": 285,
+          "recovery_seconds": 2850,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 63120,
+          "work_spent": [
+            4218,
+            33744
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 36410,
+          "cases": 36,
+          "checkpoint_seconds": 1010,
+          "completed": 36,
+          "completed_seconds_sum": 36410,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 36410,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 10440,
+          "overhead_spent": [
+            377,
+            2850
+          ],
+          "overrides": 0,
+          "pauses": 92,
+          "polls": 1253,
+          "recoveries": 101,
+          "recovery_seconds": 1010,
+          "rework": 21,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 23950,
+          "work_spent": [
+            4297,
+            34376
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 34670,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 34670,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 34670,
+          "forced": 101,
+          "forced_cases": 36,
+          "operation_seconds": 14190,
+          "overhead_spent": [
+            101,
+            1010
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 163,
+          "recoveries": 101,
+          "recovery_seconds": 1010,
+          "rework": 295,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 19470,
+          "work_spent": [
+            5657,
+            46196
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 25560,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 25560,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 25560,
+          "forced": 72,
+          "forced_cases": 36,
+          "operation_seconds": 10950,
+          "overhead_spent": [
+            72,
+            720
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 150,
+          "recoveries": 72,
+          "recovery_seconds": 720,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 13890,
+          "work_spent": [
+            4323,
+            35730
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 33200,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 33200,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 33200,
+          "forced": 97,
+          "forced_cases": 36,
+          "operation_seconds": 13980,
+          "overhead_spent": [
+            97,
+            970
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 193,
+          "recoveries": 97,
+          "recovery_seconds": 970,
+          "rework": 278,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 18250,
+          "work_spent": [
+            5557,
+            45502
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 36410,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 33200
+      }
+    },
+    "overlap": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 16470,
+          "cases": 36,
+          "checkpoint_seconds": 360,
+          "completed": 36,
+          "completed_seconds_sum": 16470,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 16470,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 9690,
+          "overhead_spent": [
+            144,
+            1080
+          ],
+          "overrides": 0,
+          "pauses": 36,
+          "polls": 1041,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 6060,
+          "work_spent": [
+            3795,
+            30360
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 17070,
+          "cases": 36,
+          "checkpoint_seconds": 1740,
+          "completed": 36,
+          "completed_seconds_sum": 17070,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 17070,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 9690,
+          "overhead_spent": [
+            228,
+            2100
+          ],
+          "overrides": 0,
+          "pauses": 174,
+          "polls": 1320,
+          "recoveries": 174,
+          "recovery_seconds": 1740,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 3900,
+          "work_spent": [
+            3795,
+            30360
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 16140,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 16140,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 16140,
+          "forced": 36,
+          "forced_cases": 36,
+          "operation_seconds": 10860,
+          "overhead_spent": [
+            36,
+            360
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 72,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 81,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 4920,
+          "work_spent": [
+            4261,
+            33584
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 15330,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 15330,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 15330,
+          "forced": 36,
+          "forced_cases": 36,
+          "operation_seconds": 10050,
+          "overhead_spent": [
+            36,
+            360
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 72,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 4920,
+          "work_spent": [
+            3939,
+            31008
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 16140,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 16140,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 16140,
+          "forced": 36,
+          "forced_cases": 36,
+          "operation_seconds": 10860,
+          "overhead_spent": [
+            36,
+            360
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 72,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 81,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 4920,
+          "work_spent": [
+            4261,
+            33584
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 17070,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 16140
+      }
+    },
+    "missing": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 18240,
+          "cases": 36,
+          "checkpoint_seconds": 960,
+          "completed": 36,
+          "completed_seconds_sum": 18240,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 18240,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 9720,
+          "overhead_spent": [
+            384,
+            2880
+          ],
+          "overrides": 0,
+          "pauses": 96,
+          "polls": 1284,
+          "recoveries": 96,
+          "recovery_seconds": 960,
+          "rework": 0,
+          "unknown": 72,
+          "unnecessary_pause_cases": 27,
+          "wait_seconds": 6600,
+          "work_spent": [
+            3969,
+            31752
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 18210,
+          "cases": 36,
+          "checkpoint_seconds": 960,
+          "completed": 36,
+          "completed_seconds_sum": 18210,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 18210,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 9720,
+          "overhead_spent": [
+            384,
+            2880
+          ],
+          "overrides": 0,
+          "pauses": 96,
+          "polls": 1284,
+          "recoveries": 96,
+          "recovery_seconds": 960,
+          "rework": 0,
+          "unknown": 72,
+          "unnecessary_pause_cases": 27,
+          "wait_seconds": 6570,
+          "work_spent": [
+            3969,
+            31752
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 11910,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 11910,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 11910,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 10020,
+          "overhead_spent": [
+            9,
+            90
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 18,
+          "recoveries": 9,
+          "recovery_seconds": 90,
+          "rework": 21,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 1800,
+          "work_spent": [
+            4083,
+            32520
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 11700,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 11700,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 11700,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 9810,
+          "overhead_spent": [
+            9,
+            90
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 18,
+          "recoveries": 9,
+          "recovery_seconds": 90,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 1800,
+          "work_spent": [
+            4002,
+            31872
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 11910,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 11910,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 11910,
+          "forced": 9,
+          "forced_cases": 9,
+          "operation_seconds": 10020,
+          "overhead_spent": [
+            9,
+            90
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 18,
+          "recoveries": 9,
+          "recovery_seconds": 90,
+          "rework": 21,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 1800,
+          "work_spent": [
+            4083,
+            32520
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 18210,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 11910
+      }
+    },
+    "near-finish": {
+      "cases": 36,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 8640,
+          "cases": 36,
+          "checkpoint_seconds": 360,
+          "completed": 36,
+          "completed_seconds_sum": 8640,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 8640,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 720,
+          "overhead_spent": [
+            36,
+            360
+          ],
+          "overrides": 0,
+          "pauses": 36,
+          "polls": 144,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 36,
+          "wait_seconds": 7200,
+          "work_spent": [
+            216,
+            1728
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 8640,
+          "cases": 36,
+          "checkpoint_seconds": 360,
+          "completed": 36,
+          "completed_seconds_sum": 8640,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 8640,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 720,
+          "overhead_spent": [
+            36,
+            360
+          ],
+          "overrides": 0,
+          "pauses": 36,
+          "polls": 144,
+          "recoveries": 36,
+          "recovery_seconds": 360,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 36,
+          "wait_seconds": 7200,
+          "work_spent": [
+            216,
+            1728
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 720,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 720,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 720,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 720,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            216,
+            1728
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 720,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 720,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 720,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 720,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            216,
+            1728
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 720,
+          "cases": 36,
+          "checkpoint_seconds": 0,
+          "completed": 36,
+          "completed_seconds_sum": 720,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 720,
+          "forced": 0,
+          "forced_cases": 0,
+          "operation_seconds": 720,
+          "overhead_spent": [
+            0,
+            0
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 0,
+          "recoveries": 0,
+          "recovery_seconds": 0,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 0,
+          "work_spent": [
+            216,
+            1728
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": false,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 36,
+        "fixed_only": 0,
+        "fixed_seconds": 8640,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 720
+      }
+    }
+  },
+  "redo": {
+    "0": {
+      "cases": 96,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 60130,
+          "cases": 96,
+          "checkpoint_seconds": 2020,
+          "completed": 96,
+          "completed_seconds_sum": 60130,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 60130,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 19960,
+          "overhead_spent": [
+            775,
+            5850
+          ],
+          "overrides": 0,
+          "pauses": 202,
+          "polls": 2460,
+          "recoveries": 205,
+          "recovery_seconds": 2050,
+          "rework": 0,
+          "unknown": 29,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 36100,
+          "work_spent": [
+            8583,
+            68728
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 44170,
+          "cases": 96,
+          "checkpoint_seconds": 1770,
+          "completed": 96,
+          "completed_seconds_sum": 44170,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 44170,
+          "forced": 6,
+          "forced_cases": 6,
+          "operation_seconds": 19960,
+          "overhead_spent": [
+            510,
+            4000
+          ],
+          "overrides": 0,
+          "pauses": 174,
+          "polls": 2400,
+          "recoveries": 180,
+          "recovery_seconds": 1800,
+          "rework": 0,
+          "unknown": 34,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 20640,
+          "work_spent": [
+            8583,
+            68728
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 32980,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 32980,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 32980,
+          "forced": 68,
+          "forced_cases": 45,
+          "operation_seconds": 20610,
+          "overhead_spent": [
+            68,
+            680
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 116,
+          "recoveries": 68,
+          "recovery_seconds": 680,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11690,
+          "work_spent": [
+            8895,
+            70815
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 32750,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 32750,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 32750,
+          "forced": 68,
+          "forced_cases": 45,
+          "operation_seconds": 20610,
+          "overhead_spent": [
+            68,
+            680
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 138,
+          "recoveries": 68,
+          "recovery_seconds": 680,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11460,
+          "work_spent": [
+            8888,
+            70744
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 32750,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 32750,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 32750,
+          "forced": 68,
+          "forced_cases": 45,
+          "operation_seconds": 20610,
+          "overhead_spent": [
+            68,
+            680
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 138,
+          "recoveries": 68,
+          "recovery_seconds": 680,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11460,
+          "work_spent": [
+            8888,
+            70744
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 96,
+        "fixed_only": 0,
+        "fixed_seconds": 44170,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 32750
+      }
+    },
+    "2": {
+      "cases": 96,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 60160,
+          "cases": 96,
+          "checkpoint_seconds": 2020,
+          "completed": 96,
+          "completed_seconds_sum": 60160,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 60160,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 20020,
+          "overhead_spent": [
+            775,
+            5850
+          ],
+          "overrides": 0,
+          "pauses": 202,
+          "polls": 2466,
+          "recoveries": 205,
+          "recovery_seconds": 2050,
+          "rework": 6,
+          "unknown": 29,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 36070,
+          "work_spent": [
+            8607,
+            68920
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 44550,
+          "cases": 96,
+          "checkpoint_seconds": 1790,
+          "completed": 96,
+          "completed_seconds_sum": 44550,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 44550,
+          "forced": 6,
+          "forced_cases": 6,
+          "operation_seconds": 20080,
+          "overhead_spent": [
+            518,
+            4060
+          ],
+          "overrides": 0,
+          "pauses": 176,
+          "polls": 2415,
+          "recoveries": 182,
+          "recovery_seconds": 1820,
+          "rework": 12,
+          "unknown": 34,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 20860,
+          "work_spent": [
+            8631,
+            69112
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 35790,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 35790,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 35790,
+          "forced": 75,
+          "forced_cases": 45,
+          "operation_seconds": 22180,
+          "overhead_spent": [
+            75,
+            750
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 127,
+          "recoveries": 75,
+          "recovery_seconds": 750,
+          "rework": 150,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 12860,
+          "work_spent": [
+            9770,
+            77052
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 32750,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 32750,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 32750,
+          "forced": 68,
+          "forced_cases": 45,
+          "operation_seconds": 20610,
+          "overhead_spent": [
+            68,
+            680
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 138,
+          "recoveries": 68,
+          "recovery_seconds": 680,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11460,
+          "work_spent": [
+            8888,
+            70744
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 35490,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 35490,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 35490,
+          "forced": 74,
+          "forced_cases": 45,
+          "operation_seconds": 22150,
+          "overhead_spent": [
+            74,
+            740
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 147,
+          "recoveries": 74,
+          "recovery_seconds": 740,
+          "rework": 148,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 12600,
+          "work_spent": [
+            9756,
+            76870
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 96,
+        "fixed_only": 0,
+        "fixed_seconds": 44550,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 35490
+      }
+    },
+    "5": {
+      "cases": 96,
+      "metrics": {
+        "adaptive": {
+          "blocked": 0,
+          "capped_elapsed": 60160,
+          "cases": 96,
+          "checkpoint_seconds": 2020,
+          "completed": 96,
+          "completed_seconds_sum": 60160,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 60160,
+          "forced": 3,
+          "forced_cases": 3,
+          "operation_seconds": 20110,
+          "overhead_spent": [
+            775,
+            5850
+          ],
+          "overrides": 0,
+          "pauses": 202,
+          "polls": 2475,
+          "recoveries": 205,
+          "recovery_seconds": 2050,
+          "rework": 15,
+          "unknown": 29,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 35980,
+          "work_spent": [
+            8654,
+            69296
+          ]
+        },
+        "fixed-15": {
+          "blocked": 0,
+          "capped_elapsed": 45100,
+          "cases": 96,
+          "checkpoint_seconds": 1800,
+          "completed": 96,
+          "completed_seconds_sum": 45100,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 45100,
+          "forced": 6,
+          "forced_cases": 6,
+          "operation_seconds": 20260,
+          "overhead_spent": [
+            522,
+            4090
+          ],
+          "overrides": 0,
+          "pauses": 177,
+          "polls": 2435,
+          "recoveries": 183,
+          "recovery_seconds": 1830,
+          "rework": 30,
+          "unknown": 34,
+          "unnecessary_pause_cases": 34,
+          "wait_seconds": 21210,
+          "work_spent": [
+            8709,
+            69736
+          ]
+        },
+        "manual-reactive": {
+          "blocked": 0,
+          "capped_elapsed": 43060,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 43060,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 43060,
+          "forced": 94,
+          "forced_cases": 45,
+          "operation_seconds": 25540,
+          "overhead_spent": [
+            94,
+            940
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 159,
+          "recoveries": 94,
+          "recovery_seconds": 940,
+          "rework": 467,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 16580,
+          "work_spent": [
+            11351,
+            88895
+          ]
+        },
+        "native-zero-loss": {
+          "blocked": 0,
+          "capped_elapsed": 32750,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 32750,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 32750,
+          "forced": 68,
+          "forced_cases": 45,
+          "operation_seconds": 20610,
+          "overhead_spent": [
+            68,
+            680
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 138,
+          "recoveries": 68,
+          "recovery_seconds": 680,
+          "rework": 0,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 11460,
+          "work_spent": [
+            8888,
+            70744
+          ]
+        },
+        "reactive": {
+          "blocked": 0,
+          "capped_elapsed": 42090,
+          "cases": 96,
+          "checkpoint_seconds": 0,
+          "completed": 96,
+          "completed_seconds_sum": 42090,
+          "cycle_limit": 0,
+          "deadline": 0,
+          "elapsed_sum": 42090,
+          "forced": 91,
+          "forced_cases": 45,
+          "operation_seconds": 25360,
+          "overhead_spent": [
+            91,
+            910
+          ],
+          "overrides": 0,
+          "pauses": 0,
+          "polls": 180,
+          "recoveries": 91,
+          "recovery_seconds": 910,
+          "rework": 452,
+          "unknown": 0,
+          "unnecessary_pause_cases": 0,
+          "wait_seconds": 15820,
+          "work_spent": [
+            11272,
+            88454
+          ]
+        }
+      },
+      "numeric_gates": {
+        "capped_elapsed": false,
+        "completion": true,
+        "forced_case_reduction": true,
+        "rework": true
+      },
+      "numeric_screen_pass": false,
+      "paired": {
+        "both_completed": 96,
+        "fixed_only": 0,
+        "fixed_seconds": 45100,
+        "neither": 0,
+        "reactive_only": 0,
+        "reactive_seconds": 42090
+      }
+    }
+  },
+  "verification": {
+    "source_commit": "74696350d3f5fbe99c74626c1fd3869a449923d3",
+    "workflow_runs": [
+      47580452049,
+      47580467494
+    ],
+    "tests_passed": 356,
+    "raw_output_identical": true,
+    "fault_gate": "passed-offline",
+    "decision": "NO-GO"
+  }
+}
