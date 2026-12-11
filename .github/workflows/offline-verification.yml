@@ -4,12 +4,14 @@ on:
     paths:
       - 'continuum/**'
       - 'tests/**'
+      - 'experiments/m6/**'
       - '.github/workflows/offline-verification.yml'
   push:
     branches:
       - 'feat/m3-cooperative-drain'
       - 'feat/m4-*'
       - 'feat/m5-*'
+      - 'feat/m6-*'
     paths:
       - 'continuum/**'
       - 'tests/**'
@@ -30,3 +32,6 @@ jobs:
           git --version
       - name: Offline regression and fault injection
         run: python3 -m unittest discover -s tests -v
+
+      - name: M6 frozen synthetic comparison
+        run: python3 -m experiments.m6.compare

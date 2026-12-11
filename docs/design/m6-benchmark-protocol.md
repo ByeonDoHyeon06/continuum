@@ -1,6 +1,6 @@
 # M6.1 — Preregistered offline comparison protocol v1
 
-Status: input panel and scoring plan submitted for review; no comparative results yet. Scope: [offline disposition](m6-offline-disposition.md). Original M6 live criteria in [evaluation](evaluation.md) remain unchanged.
+Status: input panel and scoring plan reviewed and merged via PR #26; comparative results recorded separately in [M6.2 evidence](../../evidence/m6/comparison.md). Scope: [offline disposition](m6-offline-disposition.md). Original M6 live criteria in [evaluation](evaluation.md) remain unchanged.
 
 ## Frozen inputs
 
@@ -41,4 +41,4 @@ All following safeguards required simultaneously for a synthetic GO-to-further-i
 
 M6.2 separately reruns actual offline contract suites for durable crash/lease/fencing, stale wake, quota mismatch, unknown coverage, cancellation, ambiguous effect, source still running, artifact drift/tamper and exact request/configuration. Use existing test_fault_injection, test_end_to_end, test_lease, test_quota_recheck, test_host_lifecycle, test_transfer_conformance, test_capture, test_reconciliation, test_adapters and full suite. Any failure blocks screen; the simulator is not a substitute for these checks. Keep transfer evidence distinct from same-session comparisons. For synthetic correctness, require every reported completion to match all required abstract operations, bounded budget, valid outcome and no critical fault regression. No semantic quality scores imputed. Actual M6.3 blind quality rubric (suggested 2/100 non-inferiority margin), sample size/power, model tokens, CPU, p95 latency and overhead measurements must be separately preregistered with real matched workloads and authorization.
 
-Reproduce input manifest: `python3 -m experiments.m6.fixtures`. M6.1 tests validate panel balance, exact matching, determinism and stressor presence. M6.2 must commit raw rows, aggregate, manifest, source revision, reproducibility commands, limitations and decision; no run yet. A NO-GO means retain evidence and reassess native/manual delegation, not change threshold until it passes.
+Reproduce input manifest: `python3 -m experiments.m6.fixtures`. M6.1 tests validate panel balance, exact matching, determinism and stressor presence. M6.2 must commit raw rows, aggregate, manifest, source revision, reproducibility commands, limitations and decision; completed, see evidence. A NO-GO means retain evidence and reassess native/manual delegation, not change threshold until it passes.
