@@ -1,0 +1,116 @@
+from contextlib import closing, redirect_stderr
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from continuum.quota_observer import ShadowObserver
+
+
+def result(short=100, long=100, short_reset=150, long_reset=350):
+    meter = {
+        'limitId': 'orig-meter',
+        'primary': {'windowDurationMins': 300, 'usedPercent': short, 'resetsAt': short_reset},
+        'secondary': {'windowDurationMins': 10080, 'usedPercent': long, 'resetsAt': long_reset},
+    }
+    return {'accountId': 'native-id', 'ordinaryUsageAllowed': False,
+            'rateLimits': meter, 'rateLimitsByLimitId': {'orig-meter': meter}}
+
+
+class ShadowObserverTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(self.enterContext(TemporaryDirectory())) / 'shadow.db'
+        self.observer = self.enterContext(closing(ShadowObserver(self.path)))
+        self.observer.bind('native-id', 'model', 'session', 100)
+
+    def observe(self, when, response):
+        ticket = self.observer.claim(when)
+        self.assertIsNotNone(ticket)
+        self.assertTrue(self.observer.ingest(ticket, response, when))
+
+    def test_elapsed_hint_rounding_and_partial_rollover_never_grant_permission(self):
+        self.observe(100, result())
+        elapsed = self.observer.view(151)
+        self.assertEqual(elapsed['windows'][0]['status'], 'hint-elapsed')
+        self.assertIsNone(elapsed['eligible_to_resume'])
+        self.observe(151, result(short=5, short_reset=450))
+        view = self.observer.view(151)
+        self.assertEqual([w['status'] for w in view['windows']], ['rollover-observed', 'displayed-full'])
+        self.assertFalse(view['ordinary_usage_allowed'])
+        self.assertIsNone(view['eligible_to_resume'])
+        self.assertFalse(view['coverage_complete'])
+        self.assertNotIn(b'native-id', self.path.read_bytes())
+
+    def test_sparse_events_only_mark_dirty_and_coalesce_across_restart(self):
+        self.observe(100, result())
+        event = {'rateLimits': result(short=99)['rateLimits']}
+        self.assertTrue(self.observer.rate_event(event, 101))
+        self.assertFalse(self.observer.rate_event(event, 102))
+        self.assertTrue(self.observer.view(102)['dirty'])
+        self.assertIsNone(self.observer.claim(109))
+        with closing(ShadowObserver(self.path)) as other:
+            ticket = other.claim(110)
+            self.assertIsNotNone(ticket)
+            self.assertIsNone(self.observer.claim(110))
+            self.assertTrue(other.ingest(ticket, result(short=99), 110))
+        self.assertFalse(self.observer.view(110)['dirty'])
+
+    def test_scope_changes_drop_state_and_fence_inflight_responses(self):
+        for field in range(3):
+            with self.subTest(field=field):
+                now = 100 + field * 21
+                self.observer.request(now)
+                ticket = self.observer.claim(now)
+                self.assertIsNotNone(ticket)
+                parts = ['native-id', 'model', 'session']
+                parts[field] += '-new'
+                self.observer.bind(*parts, now + 1)
+                self.assertFalse(self.observer.ingest(ticket, result(), now + 2))
+                self.assertFalse(self.observer.view(now + 2)['windows'])
+                self.observer.bind('native-id', 'model', 'session', now + 3)
+
+    def test_foreign_account_and_missing_window_clear_comparison(self):
+        self.observe(100, result())
+        self.observer.request(111)
+        self.observe(111, {**result(), 'rateLimits': {}, 'rateLimitsByLimitId': {}})
+        self.assertFalse(self.observer.view(111)['windows'])
+        self.observer.request(122)
+        ticket = self.observer.claim(122)
+        self.assertFalse(self.observer.ingest(ticket, {**result(), 'accountId': 'different'}, 122))
+        self.assertFalse(self.observer.view(122)['windows'])
+
+    def test_abandoned_read_is_fenced_and_not_retransmitted(self):
+        initial = self.observer.claim(100)
+        self.assertIsNone(self.observer.claim(121))
+        self.assertFalse(self.observer.ingest(initial, result(), 121))
+        self.observer.request(122)
+        newer = self.observer.claim(122)
+        self.assertIsNotNone(newer)
+        self.assertFalse(self.observer.ingest(initial, result(), 122))
+        self.assertTrue(self.observer.ingest(newer, result(), 122))
+
+    def test_natural_watch_is_explicit_and_bounded(self):
+        from experiments.live.quota_watch import parse_args
+
+        for bad in (['--seconds', '181'], ['--reads', '13'], ['--seconds', '10']):
+            with self.subTest(args=bad), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                parse_args(['--run-approved', '--state', str(self.path), '--model-scope', 'm',
+                            '--session-scope', 's', *bad])
+        args = parse_args(['--run-approved', '--state', str(self.path),
+                           '--model-scope', 'm', '--session-scope', 's', '--reads', '2'])
+        self.assertEqual(args.reads, 2)
+
+    def test_discovery_reserves_before_wire_and_keeps_only_matching_scope(self):
+        self.observe(100, result())
+        with closing(ShadowObserver(self.path)) as replacement:
+            self.assertIsNone(replacement.claim(109, discover=True))
+            ticket = replacement.claim(151, discover=True)
+            self.assertIsNotNone(ticket)
+            self.assertIsNone(self.observer.claim(151, discover=True))
+            self.assertTrue(replacement.ingest(ticket, result(short=5, short_reset=450), 151,
+                                               discovery_scope=('model', 'session')))
+            self.assertEqual(replacement.view(151)['windows'][0]['status'], 'rollover-observed')
+            next_ticket = replacement.claim(162, discover=True)
+            self.assertTrue(replacement.ingest(next_ticket, result(short=1, short_reset=500), 162,
+                                               discovery_scope=('model', 'new-session')))
+            self.assertEqual(replacement.view(162)['windows'][0]['status'], 'hint-pending')
