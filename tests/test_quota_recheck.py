@@ -169,5 +169,31 @@ class QuotaRecheckTests(unittest.TestCase):
         with self.assertRaises(ContractError): self.finish(q,t,snapshot=self.sample(p,100))
         with self.assertRaises(ContractError): self.begin(t,100,p)
 
+    def test_partial_rollover_and_continued_denial_keep_cold_wait_reserved(self):
+        task = self.waiting()
+        policy = self.policy(task)
+        first = self.begin(task, policy=policy)
+        wait = self.finish(first, task, snapshot=self.sample(
+            policy, 100, short=0, long=0, reset_short=120, reset_long=150,
+        ))
+        self.assertIsNone(wait.candidate)
+        self.assertEqual(self.store.pending_wake('task', 1)['due_at'], 150)
+        old_ticket = first.lease.ticket
+        self.store.close()
+        self.store = OfflineTaskStore(self.path, existing_only=True)
+        scheduler = PullScheduler(self.store)
+        self.assertEqual(scheduler.snapshot(149).due, ())
+        self.assertIsNone(scheduler.validate(old_ticket, 150))
+        probe = self.begin(wait.task, 150, policy)
+        self.assertEqual(probe.ordinal, 2)
+        self.assertIsNone(self.begin(wait.task, 150, policy))
+        denied = self.finish(probe, wait.task, 150, snapshot=self.sample(
+            policy, 150, short=90, long=0,
+        ))
+        self.assertIsNone(denied.candidate)
+        self.assertEqual(denied.task.state, State.WAITING)
+        self.assertEqual(self.store.pending_wake('task', 1)['due_at'], 170)
+        self.assertIsNone(LeaseCoordinator(self.store).current('task', 1))
+
 
 if __name__=='__main__': unittest.main()

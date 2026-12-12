@@ -124,3 +124,50 @@ class ShadowObserverTests(unittest.TestCase):
         self.assertTrue(by_duration[300]['displayed_full'])
         self.assertEqual(by_duration[10080]['status'], 'rollover-observed')
         self.assertIsNone(view['eligible_to_resume'])
+
+    def test_cold_storage_reopens_after_independent_process_and_separate_reset_hints(self):
+        import json
+        import subprocess
+        import sys
+
+        path = self.path.parent / 'cold.db'
+        five_hours = 100 + 5 * 3600
+        seven_days = 100 + 7 * 86400
+        seed = """
+import json, sys
+from contextlib import closing
+from continuum.quota_observer import ShadowObserver
+with closing(ShadowObserver(sys.argv[1])) as observer:
+    request = observer.claim(100, discover=True)
+    assert observer.ingest(request, json.load(sys.stdin), 100, discovery_scope=('model', 'session'))
+"""
+        subprocess.run([sys.executable, '-c', seed, str(path)],
+                       input=json.dumps(result(short_reset=five_hours, long_reset=seven_days)),
+                       text=True, check=True, timeout=10)
+        with closing(ShadowObserver(path)) as replacement:
+            self.assertIsNone(replacement.claim(five_hours - 1))
+            first = replacement.claim(five_hours)
+            with closing(ShadowObserver(path)) as competing:
+                self.assertIsNone(competing.claim(five_hours))
+            self.assertTrue(replacement.ingest(first, result(short_reset=five_hours, long_reset=seven_days),
+                                               five_hours))
+            view = replacement.view(five_hours)
+            self.assertEqual([w['status'] for w in view['windows']], ['hint-elapsed', 'displayed-full'])
+            self.assertIsNone(view['eligible_to_resume'])
+            self.assertIsNone(replacement.claim(five_hours + 10))
+        with closing(ShadowObserver(path)) as after_reboot:
+            from continuum.lifecycle import ContractError
+
+            with self.assertRaisesRegex(ContractError, 'clock'):
+                after_reboot.claim(five_hours - 1)
+            late = seven_days + 60
+            weekly = after_reboot.claim(late)
+            self.assertIsNotNone(weekly)
+            self.assertIsNone(after_reboot.claim(late))
+            self.assertTrue(after_reboot.ingest(
+                weekly, result(long=5, short_reset=five_hours, long_reset=seven_days + 7 * 86400), late,
+            ))
+            updated = after_reboot.view(late)
+            self.assertEqual([w['status'] for w in updated['windows']], ['hint-elapsed', 'rollover-observed'])
+            self.assertTrue(updated['windows'][0]['displayed_full'])
+            self.assertIsNone(updated['eligible_to_resume'])
