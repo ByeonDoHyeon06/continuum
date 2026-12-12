@@ -1,0 +1,7 @@
+# Natural reset observation readiness
+
+**The first authorized sampling opportunity was outside both observation bands.** The previous Shadow SQLite sample was about six minutes old at review. Its stored 5-hour hint was roughly 4 hours 48 minutes away, and its stored 7-day hint was roughly 6 days 23 hours 48 minutes away. These are approximate relative times at the local check, based on prior hints whose provider measurement age is unknown. Exact hints, usage percentages and account details are private.
+
+The readiness check opened only the previous local Shadow database. It made zero authenticated quota requests, zero model Turns and zero scheduling changes. No before or after reset sample was taken, so natural rollover and actual model availability both remain unverified. An elapsed hint alone cannot establish either result.
+
+For each naturally limited window, the eligible before band is 2–5 minutes prior to its current hint and the after band is 1–2 minutes after. If the limit remains, one reading about five minutes after the hint is eligible. The two-window allowance is at most six reads total, each in a separate run of at most 30 seconds, with no model Turns or retries. An expired or changed hint or missing before sample keeps that window's reset result unverified. [Run protocol and separate real scheduler authorization](../../../docs/design/codex-parked-wake-validation.md#natural-reset-observation-protocol)
