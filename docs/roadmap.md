@@ -35,7 +35,7 @@ Milestone plans: [index](README.md#milestone-plans).
 
 ## Codex-only MVP
 
-The [reactive MVP proposal](design/codex-reactive-mvp.md) defines the smallest usable Codex scope, its required live evidence, a bounded natural-reset observation and a possible separately approved canary. Proactive forecasting, multi-provider transfer and complex external-effect recovery are later work. Existing live gates and the M6.2 NO-GO remain in force.
+The file-only reactive integration exercises a structured quota stop, checkpoint, projected same-thread wake and one synthetic completion. The [reactive MVP proposal](design/codex-reactive-mvp.md) defines the smallest usable Codex scope, its required live evidence, a bounded natural-reset observation and a possible separately approved canary. Proactive forecasting, multi-provider transfer and complex external-effect recovery are later work. Existing live gates and the M6.2 NO-GO remain in force.
 
 ## Release policy (proposed)
 

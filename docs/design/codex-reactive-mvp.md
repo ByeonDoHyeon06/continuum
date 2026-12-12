@@ -42,3 +42,37 @@ Prior cold detail-excluded samples had a 1.139 s median to reply, about 0.244 CP
 | Same-Thread remaining work exactly once after confirmed authorization; independently verified completion and refusal handling | Confirm natural rollover, reviewed eligibility semantics or explicitly approved alternate policy, then bounded reactive end-to-end experiments covering accepted, refused and indeterminate starts. Automatic launch stays disabled pending gate and approval. |
 
 Defer proactive token prediction and threshold optimization, cross-provider transfer, arbitrary external side-effect recovery, platform expansion and scheduled-performance tuning. Keep the tested profile narrow enough to block any unprovable external effect. Existing M5–M7 gates remain for those broader claims. A Codex-only scope does not waive the current M2/M4 gates, official release criteria or M6.2 fixed 15% NO-GO. [Roadmap](../roadmap.md) [Frozen comparison](../../evidence/m6/comparison.md)
+
+## Offline integration boundary
+
+The file-only Controller restart fixture gains a reactive lane. Its terminal failure evidence binds a structured non-retrying limit error and a matching terminal notification to the native Thread, Turn and persisted history. Recorded local writes require paired native item receipts and the existing drain and manifest checks. A new process reopens the database from a generated user-timer projection and revalidates the exact Wake and clock witness before the existing exclusive lease. It reads a bounded synthetic quota reply and checks the original scope before emitting one file-only continuation. The projected timer is not registered in this fixture. Earlier live timer delivery and real quota reads remain separate evidence. None of these fixtures enables executable quota telemetry or live dispatch.
+
+### Canary authorization and outcomes
+
+The proposed grant is single-use. Bind it to the current task generation and revision, verified checkpoint and original failed Turn, selected reset hint, exact persisted Thread, same account and model, and the complete execution-settings and workspace fingerprints. Reject expired or revoked authority, cancellation, an active native owner, mismatched settings and any pending effect. A successful preflight read for the same scope must be performed after the hint and within the grant immediately before issue. A provider denial or missing reliable scope makes the candidate ineligible. A true ordinary-use signal, when available and attributable, is corroboration for the separately approved trial. Missing provider measurement age or meter applicability stays unknown. It cannot satisfy the current automatic gate.
+
+For the proposed first run, permit one operator-confirmed grant lasting at most two minutes and exactly one new remaining-work Turn on the owned fixture. Consume the grant and commit the command before sending. A successful native receipt is evidence of acceptance for that Turn only, then evaluate the artifact and completion oracle. A structured rejection or unknown delivery/receipt ends the episode and is recorded separately. No resubmit, new Thread, account/model switch or paid path. Provider-internal work within one Turn may consume tokens and may have side effects, so the fixture uses a reviewed local operation set and original acceptance checks. This is a proposed evidence-gathering exception for one explicitly authorized test. It does not pass M2/M4, approve the canary, or authorize a production policy.
+
+## CLI and operator flow
+
+The first MVP uses a local installation and one supported Ubuntu/Codex pairing. The names below marked proposed describe the interface after gate acceptance.
+
+| Step | Interface |
+| --- | --- |
+| Install and check | Install the reviewed Codex-only bundle and use the existing native Codex sign-in. Run `python3 -m continuum setup-status --provider codex` as a diagnostic. Keep the private SQLite state outside the workspace with owner-only permissions. Setup should inventory App Server compatibility and the user systemd manager without installing timers or altering linger. |
+| Run | Proposed `continuum run --db /private/tasks.db --workspace ./project -- "original task"`. Create one owned native Thread and show the task ID, contract and wait deadline before granting managed work. Attaching to arbitrary already active native Threads is outside this initial scope. |
+| List and inspect | Reuse `continuum status --db /private/tasks.db --task TASK --generation 1` and `continuum history` with the same selectors. The existing CLI supports these on simulation databases. Proposed bare `status --db …` lists owned tasks with state, reason, revision, next Wake and expiry. Keep this as one status surface. |
+| Cancel | Reuse `continuum cancel --db … --task TASK --generation 1 --revision REV --confirm`. Today the simulation command also needs `--at`. The proposed live adapter obtains trusted local time, retires the SQLite Wake before removing its unit, and never reckons an already-issued Turn canceled until reconciled. |
+| Manual recovery | Inspect history and unresolved effects. Once the managed Wake is canceled or blocked and the native owner is idle, the operator can use the native `codex resume <thread-id>` under the original settings. Ambiguous effects require human reconciliation before continuing. |
+| Remove | Proposed bundle removal retires managed reservations, stops and removes only Continuum-owned user units and their stamps, and confirms the resulting empty projection. Retain checkpoint/audit data by default. Purge that private data only by explicit choice. Preserve original worktrees, Codex history and any unrelated units. |
+
+Keep setup defaults small. The following is a proposed local policy example; current releases do not load it.
+
+```toml
+state_db = "/home/example/.local/state/continuum/tasks.db"
+resume_mode = "manual"
+max_wait_seconds = 1800
+max_resume_turns = 1
+```
+
+Production readiness still needs a supported install/remove drill, opt-in task creation, trusted time and isolated ownership integration, confirmed natural rollover, a separately authorized provider-limited canary or the original quota gate, and live refusal/ambiguity/cleanup evidence. A first proposed live integration retains one isolated local fixture, one naturally occurring typed limit, one durable checkpoint and one callback-triggered reread. An approved canary could use one remaining-work Turn as above. No comparison inference, prediction or cross-provider launch is part of this scope.
