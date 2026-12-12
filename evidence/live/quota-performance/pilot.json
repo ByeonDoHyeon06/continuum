@@ -1,0 +1,1649 @@
+{
+  "schema_version": 1,
+  "budget_seconds": 600,
+  "warm_min_spacing_seconds": 10,
+  "automatic_retries": 0,
+  "model_turns": 0,
+  "os": "Linux",
+  "kernel": "6.8.0-139-generic",
+  "arms": {
+    "default": {
+      "cold": [
+        {
+          "startup_seconds": 0.16259264666587114,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 88388,
+            "rss_high_water_kib": 88388
+          },
+          "account_check_seconds": 0.8372182017192245,
+          "rpc_seconds": 0.6750580128282309,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.11,
+            "system_cpu_seconds": 0.12,
+            "rss_kib": 103660,
+            "rss_high_water_kib": 103660
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:09+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.6756984749808908,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.014781751669943333,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.13524199999999997,
+            "system_cpu_seconds": 0.167933
+          }
+        },
+        {
+          "startup_seconds": 0.15905487444251776,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.06,
+            "system_cpu_seconds": 0.06,
+            "rss_kib": 88088,
+            "rss_high_water_kib": 88088
+          },
+          "account_check_seconds": 0.8371831560507417,
+          "rpc_seconds": 0.42670691292732954,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.13,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 102332,
+            "rss_high_water_kib": 102332
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:11+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.4239758374169469,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.012676523067057133,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.145191,
+            "system_cpu_seconds": 0.14493
+          }
+        },
+        {
+          "startup_seconds": 0.16676618438214064,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 87560,
+            "rss_high_water_kib": 87560
+          },
+          "account_check_seconds": 0.7882397091016173,
+          "rpc_seconds": 0.4609975591301918,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.12,
+            "system_cpu_seconds": 0.11,
+            "rss_kib": 103044,
+            "rss_high_water_kib": 103044
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.01999999999999999,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:12+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.4168622139841318,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.015738735906779766,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.134397,
+            "system_cpu_seconds": 0.16033699999999995
+          }
+        },
+        {
+          "startup_seconds": 0.17888066731393337,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 87576,
+            "rss_high_water_kib": 87576
+          },
+          "account_check_seconds": 0.8130982182919979,
+          "rpc_seconds": 0.4479975486174226,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.11,
+            "system_cpu_seconds": 0.12,
+            "rss_kib": 102148,
+            "rss_high_water_kib": 102148
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:14+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.4412472685799003,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.013210849836468697,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.12650699999999998,
+            "system_cpu_seconds": 0.17086799999999996
+          }
+        },
+        {
+          "startup_seconds": 0.15084068663418293,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.04,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 88224,
+            "rss_high_water_kib": 88224
+          },
+          "account_check_seconds": 0.80732879973948,
+          "rpc_seconds": 0.4284046618267894,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.09,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 103984,
+            "rss_high_water_kib": 103984
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:15+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.3875251412391663,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.013398433104157448,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.287945,
+            "system_cpu_seconds": 0.20262100000000005
+          }
+        }
+      ],
+      "warm": [
+        {
+          "idle_seconds": 10.009310248307884,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 103984,
+          "idle_rss_after_kib": 103708,
+          "rpc_seconds": 0.40729313157498837,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.11,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 105004,
+            "rss_high_water_kib": 105004
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:25+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.00488440040499,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 105004,
+          "idle_rss_after_kib": 102464,
+          "rpc_seconds": 0.4454063009470701,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.13,
+            "system_cpu_seconds": 0.11,
+            "rss_kib": 102692,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:36+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010381100699306,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 102692,
+          "idle_rss_after_kib": 102128,
+          "rpc_seconds": 0.41372048296034336,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.14,
+            "system_cpu_seconds": 0.12,
+            "rss_kib": 102868,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:46+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010376798920333,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.009999999999999981,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 102848,
+          "idle_rss_after_kib": 102224,
+          "rpc_seconds": 0.46063285041600466,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.16,
+            "system_cpu_seconds": 0.13,
+            "rss_kib": 102844,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:14:57+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010336608625948,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 102828,
+          "idle_rss_after_kib": 102428,
+          "rpc_seconds": 0.4340773541480303,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.18,
+            "system_cpu_seconds": 0.13,
+            "rss_kib": 102892,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.01999999999999999,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:15:07+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010359679348767,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "idle_rss_before_kib": 102884,
+          "idle_rss_after_kib": 102376,
+          "rpc_seconds": 0.438223528675735,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.2,
+            "system_cpu_seconds": 0.14,
+            "rss_kib": 103004,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.020000000000000018,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:15:18+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.003994193859398,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 103004,
+          "idle_rss_after_kib": 102572,
+          "rpc_seconds": 0.44238356593996286,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.21,
+            "system_cpu_seconds": 0.15,
+            "rss_kib": 103036,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999981,
+            "system_cpu_seconds": 0.009999999999999981
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:15:28+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010338224470615,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 103028,
+          "idle_rss_after_kib": 102332,
+          "rpc_seconds": 0.4148159669712186,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.23,
+            "system_cpu_seconds": 0.15,
+            "rss_kib": 103004,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:15:39+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010374989360571,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 103004,
+          "idle_rss_after_kib": 102440,
+          "rpc_seconds": 0.5215242467820644,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.25,
+            "system_cpu_seconds": 0.16,
+            "rss_kib": 103032,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.01999999999999999,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:15:49+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010329605080187,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 103016,
+          "idle_rss_after_kib": 102416,
+          "rpc_seconds": 0.4169550444930792,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.27,
+            "system_cpu_seconds": 0.16,
+            "rss_kib": 103052,
+            "rss_high_water_kib": 104796
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.020000000000000018,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:00+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        }
+      ],
+      "median": {
+        "initialize_seconds": 0.16259264666587114,
+        "cold_to_response_seconds": 1.4239758374169469,
+        "cold_rpc_seconds": 0.4479975486174226,
+        "warm_rpc_seconds": 0.43615044141188264
+      }
+    },
+    "excludeResetCreditDetails": {
+      "cold": [
+        {
+          "startup_seconds": 0.14923630934208632,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.04,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 87756,
+            "rss_high_water_kib": 87756
+          },
+          "account_check_seconds": 0.781087794341147,
+          "rpc_seconds": 0.20475734770298004,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.08,
+            "system_cpu_seconds": 0.09,
+            "rss_kib": 101944,
+            "rss_high_water_kib": 101944
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:01+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.1359535781666636,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.012035458348691463,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.097808,
+            "system_cpu_seconds": 0.129896
+          }
+        },
+        {
+          "startup_seconds": 0.15041404031217098,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.06,
+            "rss_kib": 88140,
+            "rss_high_water_kib": 88140
+          },
+          "account_check_seconds": 0.799120650626719,
+          "rpc_seconds": 0.1885831980034709,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.1,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 102084,
+            "rss_high_water_kib": 102084
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:02+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.1389260068535805,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.011746473610401154,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.11407899999999993,
+            "system_cpu_seconds": 0.14546400000000004
+          }
+        },
+        {
+          "startup_seconds": 0.15104669146239758,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.06,
+            "rss_kib": 88072,
+            "rss_high_water_kib": 88072
+          },
+          "account_check_seconds": 0.7628700593486428,
+          "rpc_seconds": 0.20254921447485685,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.1,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 102668,
+            "rss_high_water_kib": 102668
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:03+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.1173842959105968,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.011931357905268669,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.11242000000000019,
+            "system_cpu_seconds": 0.11405899999999991
+          }
+        },
+        {
+          "startup_seconds": 0.15263582207262516,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.07,
+            "rss_kib": 87944,
+            "rss_high_water_kib": 87944
+          },
+          "account_check_seconds": 0.8678966630250216,
+          "rpc_seconds": 0.2040620306506753,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.11,
+            "system_cpu_seconds": 0.11,
+            "rss_kib": 102812,
+            "rss_high_water_kib": 102812
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.009999999999999995,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:04+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.2256678538396955,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.011862209998071194,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.12430399999999997,
+            "system_cpu_seconds": 0.1478170000000001
+          }
+        },
+        {
+          "startup_seconds": 0.14611233677715063,
+          "process_at_initialize": {
+            "user_cpu_seconds": 0.05,
+            "system_cpu_seconds": 0.06,
+            "rss_kib": 87532,
+            "rss_high_water_kib": 87532
+          },
+          "account_check_seconds": 0.822376481257379,
+          "rpc_seconds": 0.261737828142941,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.13,
+            "system_cpu_seconds": 0.09,
+            "rss_kib": 102208,
+            "rss_high_water_kib": 102208
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:05+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          },
+          "cold_to_response_seconds": 1.2312610000371933,
+          "events": {
+            "account/updated": 1
+          },
+          "exit_code": 0,
+          "shutdown_seconds": 0.01578889973461628,
+          "process_lifetime_cpu": {
+            "user_cpu_seconds": 0.29281299999999977,
+            "system_cpu_seconds": 0.1809320000000001
+          }
+        }
+      ],
+      "warm": [
+        {
+          "idle_seconds": 10.010365328751504,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 102208,
+          "idle_rss_after_kib": 100424,
+          "rpc_seconds": 0.21635411586612463,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.15,
+            "system_cpu_seconds": 0.09,
+            "rss_kib": 101012,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.01999999999999999,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:16+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.00179547443986,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 101012,
+          "idle_rss_after_kib": 99272,
+          "rpc_seconds": 0.31542001385241747,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.16,
+            "system_cpu_seconds": 0.09,
+            "rss_kib": 100248,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:26+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010315894149244,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "idle_rss_before_kib": 100244,
+          "idle_rss_after_kib": 99788,
+          "rpc_seconds": 0.2256266949698329,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.18,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 100264,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.01999999999999999,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:36+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010285546071827,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 100264,
+          "idle_rss_after_kib": 99620,
+          "rpc_seconds": 0.20060739014297724,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.19,
+            "system_cpu_seconds": 0.1,
+            "rss_kib": 100092,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:46+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010383198969066,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "idle_rss_before_kib": 99996,
+          "idle_rss_after_kib": 99516,
+          "rpc_seconds": 0.23167119454592466,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.2,
+            "system_cpu_seconds": 0.11,
+            "rss_kib": 100252,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:16:57+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010319366119802,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.009999999999999981,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 100252,
+          "idle_rss_after_kib": 99840,
+          "rpc_seconds": 0.2310790466144681,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.22,
+            "system_cpu_seconds": 0.12,
+            "rss_kib": 100372,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.009999999999999995
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:17:07+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010309964418411,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 100372,
+          "idle_rss_after_kib": 99772,
+          "rpc_seconds": 0.3450763085857034,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.23,
+            "system_cpu_seconds": 0.12,
+            "rss_kib": 100304,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:17:17+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010003824718297,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.009999999999999981,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 100300,
+          "idle_rss_after_kib": 99716,
+          "rpc_seconds": 0.2590812239795923,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.25,
+            "system_cpu_seconds": 0.13,
+            "rss_kib": 100376,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:17:28+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.01028130762279,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.0
+          },
+          "idle_rss_before_kib": 100376,
+          "idle_rss_after_kib": 99800,
+          "rpc_seconds": 1.3341463208198547,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.26,
+            "system_cpu_seconds": 0.13,
+            "rss_kib": 100396,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:17:39+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        },
+        {
+          "idle_seconds": 10.010369977913797,
+          "idle_cpu": {
+            "user_cpu_seconds": 0.0,
+            "system_cpu_seconds": 0.010000000000000009
+          },
+          "idle_rss_before_kib": 100396,
+          "idle_rss_after_kib": 99836,
+          "rpc_seconds": 0.19220759999006987,
+          "process_after_reply": {
+            "user_cpu_seconds": 0.27,
+            "system_cpu_seconds": 0.14,
+            "rss_kib": 100244,
+            "rss_high_water_kib": 101528
+          },
+          "rpc_cpu": {
+            "user_cpu_seconds": 0.010000000000000009,
+            "system_cpu_seconds": 0.0
+          },
+          "observation": {
+            "status": "diagnostic-response",
+            "received_at_utc": "2026-12-11T23:17:49+00:00",
+            "ordinary_usage_permission_reported": true,
+            "support": "unknown",
+            "coverage_complete": false,
+            "eligible_to_resume": null,
+            "windows": [
+              {
+                "bucket": "bucket-1",
+                "window": "primary",
+                "duration_minutes": 300,
+                "reset_hint_at_receipt": "future"
+              },
+              {
+                "bucket": "bucket-1",
+                "window": "secondary",
+                "duration_minutes": 10080,
+                "reset_hint_at_receipt": "future"
+              }
+            ],
+            "issues": [
+              "account-binding-unverified",
+              "coverage-unverified",
+              "credit-or-spend-limit-not-evaluated",
+              "measurement-time-unknown",
+              "precision-unknown",
+              "reset-credit-not-evaluated"
+            ]
+          }
+        }
+      ],
+      "median": {
+        "initialize_seconds": 0.15041404031217098,
+        "cold_to_response_seconds": 1.1389260068535805,
+        "cold_rpc_seconds": 0.2040620306506753,
+        "warm_rpc_seconds": 0.23137512058019638
+      }
+    }
+  },
+  "result": "passed",
+  "codex": "codex-cli 0.172.0",
+  "wall_seconds": 221.53870568517596,
+  "controller_cpu_seconds": 0.109726001
+}

@@ -1,0 +1,122 @@
+{
+  "mode": "shadow",
+  "result": "observed",
+  "wall_seconds": 55.919573337771,
+  "model_turns": 0,
+  "automatic_retries": 0,
+  "event_counts": {
+    "account/updated": 1
+  },
+  "codex": "codex-cli 0.172.0",
+  "driver_commit": "66b249b",
+  "budget": {
+    "seconds": 60,
+    "quota_reads": 3
+  },
+  "quota_reads": 2,
+  "server_exit_code": 0,
+  "attempts": [
+    {
+      "relative_seconds": 1.3436992652714252,
+      "shadow": {
+        "mode": "shadow",
+        "support": "unknown",
+        "coverage_complete": false,
+        "eligible_to_resume": null,
+        "provider_measured_at": null,
+        "provider_precision": null,
+        "dirty": false,
+        "ordinary_permission_reported": true,
+        "issues": [
+          "account-binding-unverified",
+          "coverage-unverified",
+          "credit-or-spend-limit-not-evaluated",
+          "measurement-time-unknown",
+          "precision-unknown",
+          "reset-credit-not-evaluated"
+        ],
+        "windows": [
+          {
+            "slot": "primary",
+            "duration_minutes": 300,
+            "status": "hint-pending"
+          },
+          {
+            "slot": "secondary",
+            "duration_minutes": 10080,
+            "status": "hint-pending"
+          }
+        ]
+      }
+    },
+    {
+      "relative_seconds": 31.603632098063827,
+      "shadow": {
+        "mode": "shadow",
+        "support": "unknown",
+        "coverage_complete": false,
+        "eligible_to_resume": null,
+        "provider_measured_at": null,
+        "provider_precision": null,
+        "dirty": false,
+        "ordinary_permission_reported": true,
+        "issues": [
+          "account-binding-unverified",
+          "coverage-unverified",
+          "credit-or-spend-limit-not-evaluated",
+          "measurement-time-unknown",
+          "precision-unknown",
+          "reset-credit-not-evaluated"
+        ],
+        "windows": [
+          {
+            "slot": "primary",
+            "duration_minutes": 300,
+            "status": "hint-pending"
+          },
+          {
+            "slot": "secondary",
+            "duration_minutes": 10080,
+            "status": "hint-pending"
+          }
+        ]
+      }
+    }
+  ],
+  "persistence": {
+    "separate_process_reopen": true,
+    "private_store_mode": "0600",
+    "shadow": {
+      "mode": "shadow",
+      "support": "unknown",
+      "coverage_complete": false,
+      "eligible_to_resume": null,
+      "provider_measured_at": null,
+      "provider_precision": null,
+      "dirty": false,
+      "ordinary_permission_reported": true,
+      "issues": [
+        "account-binding-unverified",
+        "coverage-unverified",
+        "credit-or-spend-limit-not-evaluated",
+        "measurement-time-unknown",
+        "precision-unknown",
+        "reset-credit-not-evaluated"
+      ],
+      "windows": [
+        {
+          "slot": "primary",
+          "duration_minutes": 300,
+          "status": "hint-pending"
+        },
+        {
+          "slot": "secondary",
+          "duration_minutes": 10080,
+          "status": "hint-pending"
+        }
+      ]
+    }
+  },
+  "natural_rollover": "not-observed",
+  "model_availability": "unverified"
+}
