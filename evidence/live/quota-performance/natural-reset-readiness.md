@@ -5,3 +5,9 @@
 The readiness check opened only the previous local Shadow database. It made zero authenticated quota requests, zero model Turns and zero scheduling changes. No before or after reset sample was taken, so natural rollover and actual model availability both remain unverified. An elapsed hint alone cannot establish either result.
 
 For each naturally limited window, the eligible before band is 2–5 minutes prior to its current hint and the after band is 1–2 minutes after. If the limit remains, one reading about five minutes after the hint is eligible. The two-window allowance is at most six reads total, each in a separate run of at most 30 seconds, with no model Turns or retries. An expired or changed hint or missing before sample keeps that window's reset result unverified. [Run protocol and separate real scheduler authorization](../../../docs/design/codex-parked-wake-validation.md#natural-reset-observation-protocol)
+
+## Follow-up readiness
+
+The existing private observation was about 10 hours 18 minutes old when reviewed. Its provider measurement time, account binding and applicable-window coverage were unverified. No new authenticated read, timer registration or App Server launch occurred. Rollover, actual limit clearance and model availability therefore remain unverified separately.
+
+The later authorization text named a post-reset read at +12 minutes and expiry at +6 minutes. The operator selected new timing and expiry conditions to be supplied separately. Do not reinterpret the numbers or install a timer for this request. The earlier timing bands remain a design example only until replaced by a valid approved schedule and suitably scoped current evidence.

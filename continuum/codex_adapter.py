@@ -207,3 +207,91 @@ def quota_fixture(raw,received_at):
         return inspect(_parse(raw,5),received_at)
     except ProbeError as e:
         raise ContractError('invalid quota diagnostic fixture') from e
+
+
+def limit_failure_fixture(raw, binding, thread):
+    """Verify a terminal usage-limit transcript and settled local file items."""
+    _binding(binding)
+    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_REPLY_BYTES:
+        raise ContractError('invalid limit transcript length')
+    try:
+        events = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique, parse_constant=_constant)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ContractError('invalid limit transcript') from exc
+    if type(events) is not list or not 2 <= len(events) <= 128:
+        raise ContractError('invalid limit event inventory')
+    turn = thread['turns'][-1]
+    _ref(turn.get('id'))
+    error = turn.get('error')
+    if (turn.get('status') != 'failed' or type(error) is not dict
+            or error.get('codexErrorInfo') != 'usageLimitExceeded'):
+        raise ContractError('persisted terminal usage limit required')
+    started, settled = {}, {}
+    denied = False
+    for index, event in enumerate(events):
+        params = event.get('params') if type(event) is dict and 'id' not in event else None
+        if type(params) is not dict or params.get('threadId') != binding.session_id:
+            raise ContractError('foreign limit event')
+        method = event.get('method')
+        if method == 'turn/completed':
+            terminal = params.get('turn')
+            if (index != len(events) - 1 or not denied or type(terminal) is not dict
+                    or terminal.get('id') != turn['id'] or terminal.get('status') != 'failed'
+                    or type(terminal.get('error')) is not dict
+                    or terminal['error'].get('codexErrorInfo') != 'usageLimitExceeded'):
+                raise ContractError('terminal limit event mismatch')
+            break
+        if params.get('turnId') != turn['id']:
+            raise ContractError('foreign limit turn')
+        if method == 'error':
+            code = params.get('error')
+            if type(code) is not dict or code.get('codexErrorInfo') != 'usageLimitExceeded' or denied:
+                raise ContractError('unexpected error in limit transcript')
+            if type(params.get('willRetry')) is not bool:
+                raise ContractError('missing native retry state')
+            denied = not params['willRetry']
+            continue
+        item = params.get('item')
+        if (method not in ('item/started', 'item/completed') or type(item) is not dict
+                or item.get('type') != 'fileChange'):
+            raise ContractError('unsupported or unsettled limit effect')
+        item_id = item.get('id')
+        _ref(item_id)
+        if method == 'item/started' and item_id not in started and not denied:
+            started[item_id] = item
+        elif (method == 'item/completed' and item_id in started and item_id not in settled
+              and item.get('status') == 'completed'):
+            settled[item_id] = item
+        else:
+            raise ContractError('unsettled limit item')
+    else:
+        raise ContractError('missing terminal limit notification')
+    items = turn.get('items')
+    if (type(items) is not list or any(type(item) is not dict or item.get('type')
+            not in ('userMessage', 'agentMessage', 'reasoning', 'fileChange') for item in items)
+            or set(started) != set(settled)
+            or [item for item in items if item['type'] == 'fileChange'] != list(settled.values())):
+        raise ContractError('unsettled persisted limit effects')
+
+
+def reactive_reset_hint_fixture(raw, account_ref, received_at):
+    result = _parse(raw, 5)
+    view = quota_fixture(raw, received_at)
+    limiting = [window for window in view['windows'] if window['remaining'] == 0]
+    if (result.get('accountId') != account_ref or view['ordinary_usage_allowed'] is not False
+            or not limiting or any(w['reset_at'] is None or w['reset_at'] <= received_at for w in limiting)):
+        raise ContractError('reactive fixture reset hint unverified')
+    return max(window['reset_at'] for window in limiting)
+
+
+def reactive_quota_fixture(raw, account_ref, received_at):
+    """Test-only read of the provider shape. The live M2 diagnostic never grants eligibility."""
+    result = _parse(raw, 5)
+    view = quota_fixture(raw, received_at)
+    return (result.get('accountId') == account_ref and view['ordinary_usage_allowed'] is True
+            and len(view['windows']) == 2
+            and {window['duration_minutes'] for window in view['windows']} == {300, 10080}
+            and all(window['remaining'] > 0 and window['reset_at'] is not None
+                    and window['reset_at'] > received_at for window in view['windows'])
+            and not {'provider-limit-reached-reported', 'spend-control-reached', 'legacy-alias-unresolved',
+                     'bucket-id-mismatch'} & set(view['issues']))
