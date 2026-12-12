@@ -1,0 +1,39 @@
+{
+  "result": "passed",
+  "max_duration_seconds": 600,
+  "timer_count": 2,
+  "model_turns": 0,
+  "quota_reads": 0,
+  "existing_state_reopened_before_registration": true,
+  "seed_process_exited_before_registration": true,
+  "quiet_interval_without_controller_or_app_server": true,
+  "scheduled": {
+    "live": {
+      "result": "synthetic-lease-claimed",
+      "registration_to_due_seconds": 84.67999124526978,
+      "due_to_controller_entry_ms": 1084.295816,
+      "systemd_exec_to_controller_entry_ms": 78.358928,
+      "controller_initialize_and_claim_ms": 14.982158,
+      "user_cpu_seconds": 0.073104,
+      "system_cpu_seconds": 0.022031,
+      "max_rss_kib": 22912
+    },
+    "canceled": {
+      "result": "wake-unavailable",
+      "registration_to_due_seconds": 99.65866136550903,
+      "due_to_controller_entry_ms": 1094.317134,
+      "systemd_exec_to_controller_entry_ms": 82.375916,
+      "controller_initialize_and_claim_ms": 6.194417,
+      "user_cpu_seconds": 0.076975,
+      "system_cpu_seconds": 0.016205,
+      "max_rss_kib": 22912
+    }
+  },
+  "exact_wake_and_checkpoint_reopened": true,
+  "sole_non_dispatching_lease": true,
+  "canceled_callback_blocked": true,
+  "duplicate_callback_blocked": true,
+  "no_test_units_or_timer_stamps": true,
+  "no_live_reservations_or_leases": true,
+  "duration_seconds": 101.5570827703923
+}
