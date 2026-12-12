@@ -1,7 +1,7 @@
 """M4.1 read-only pull scheduler; SQLite wake intents are authoritative."""
 from dataclasses import dataclass
 
-from .lifecycle import ContractError, State, _digest, _integer, _ref
+from .lifecycle import ContractError, State, _digest, _integer, _ref, is_restart_trial
 from .portability import fingerprint
 from .store import OfflineTaskStore, _key
 
@@ -77,10 +77,10 @@ class RegistrationDiff:
 
 class PullScheduler:
     """Explicitly polled offline backend; no timers, leases or host invocation."""
-    def __init__(self, store):
-        if type(store) is not OfflineTaskStore:
+    def __init__(self, store, *, restart_trial=False):
+        if type(store) is not OfflineTaskStore or type(restart_trial) is not bool:
             raise ContractError('offline store required')
-        self.store=store
+        self.store=store; self.restart_trial=restart_trial
 
     def _entry(self,task,now):
         if task.state!=State.WAITING:
@@ -93,7 +93,10 @@ class PullScheduler:
         if now>=task.contract.expires_at: return exclude('authorization-expired')
         if self.store._host_hold(task): return exclude('host-unavailable')
         if task.attempt>=task.contract.max_attempts: return exclude('attempt-budget-exhausted')
-        if not task.binding.provider.startswith('fake:') or not task.binding.provider[5:].strip():
+        if self.restart_trial:
+            if not is_restart_trial(task):
+                return exclude('outside-restart-trial')
+        elif not task.binding.provider.startswith('fake:') or not task.binding.provider[5:].strip():
             return exclude('non-synthetic-provider')
         cp=self.store._checkpoint(task)
         if not cp.artifact_manifest_ref.startswith('capture:v1:'):

@@ -105,12 +105,16 @@ def test_profile_hashes(directory):
 
 
 class Trial:
-    def __init__(self, root):
+    steps = ('A', 'B')
+    requests = (ORIGINAL, CONTINUE)
+
+    def __init__(self, root, *, existing=False):
         self.workspace = root / 'workspace'
         self.journal = root / 'journal'
-        self.workspace.mkdir()
+        if not existing:
+            self.workspace.mkdir()
+            self.journal.mkdir()
         self.workspace_identity = workspace_identity(self.workspace)
-        self.journal.mkdir()
         self.started_at = monotonic()
         self.deadline = self.started_at + 175
         self.thread_id = None
@@ -146,16 +150,20 @@ class Trial:
         if self.turn_number == 0:
             require(self.thread_id is not None, 'missing-thread')
         else:
-            require(self.turn_number == 1 and self.resume_verified and self.terminal == 'interrupted',
+            require(self.turn_number < len(self.steps) and self.resume_verified and self.terminal == 'interrupted',
                     'continuation-not-authorized')
+        if self.turn_number:
+            self.reserve_continuation()
+            self.interrupt_at = None
         self.turn_number += 1
-        if self.turn_number == 2:
-            durable_new(self.journal / 'resume-dispatch', encoded({
-                'thread': self.thread_id, 'checkpoint_sha256': self.checkpoint_hash,
-            }))
-        self.report['turns_submitted'] = self.turn_number
+        self.report['turns_submitted'] += 1
         self.active_id = self.start_reply = self.terminal = None
         self.record('turn-submission', turn=self.turn_number)
+
+    def reserve_continuation(self):
+        durable_new(self.journal / 'resume-dispatch', encoded({
+            'thread': self.thread_id, 'checkpoint_sha256': self.checkpoint_hash,
+        }))
 
     def note_started(self, turn_id):
         require(self.turn_number > 0 and self.active_id is None and self.terminal is None
@@ -182,25 +190,24 @@ class Trial:
         require(params.get('tool') == TOOL['name'] and params.get('namespace') is None
                 and isinstance(call_id, str) and bool(call_id)
                 and isinstance(arguments, dict) and set(arguments) == {'step'}
-                and arguments['step'] in ('A', 'barrier', 'B'), 'unexpected-tool')
+                and arguments['step'] in (*self.steps, 'barrier'), 'unexpected-tool')
         step = arguments['step']
-        if call_id in self.calls or step in self.calls.values():
+        if call_id in self.calls or step in self.calls.values() or step in self.report['exclusive_writes']:
             self.report['duplicate_calls'] += 1
             raise TrialError('duplicate-fixture-call')
         if step == 'barrier':
-            require(self.turn_number == 1 and self.report['exclusive_writes'] == ['A']
+            committed = self.steps[:self.turn_number]
+            require(self.turn_number < len(self.steps) and self.report['exclusive_writes'] == list(committed)
                     and not self.pending_items and self.held_request is None, 'unsafe-barrier')
-            self.verify_artifacts(('A',))
+            self.verify_artifacts(committed)
             self.calls[call_id] = step
             self.held_request = request_id
             self.record('read-only-barrier-held')
             return False
 
-        expected = 'A' if self.turn_number == 1 and self.held_request is None else 'B'
-        require(step == expected and (
-            (step == 'A' and self.turn_number == 1)
-            or (step == 'B' and self.turn_number == 2 and self.resume_verified)
-        ), 'wrong-fixture-step')
+        require(step == self.steps[self.turn_number - 1]
+                and (self.held_request is None or self.barrier_resolved)
+                and (self.turn_number == 1 or self.resume_verified), 'wrong-fixture-step')
         content = f'{step}\n'.encode()
         self.calls[call_id] = step
         self.pending_items.add(call_id)
@@ -235,16 +242,19 @@ class Trial:
                 'unexpected-turn-terminal')
         self.terminal = status
         self.record('turn-terminal', turn=self.turn_number, status=status)
-        if self.interrupt_at is not None and self.turn_number == 1:
+        if self.interrupt_at is not None:
             self.report['interrupt_to_terminal_seconds'] = monotonic() - self.interrupt_at
+
+    def artifact_names(self):
+        return {path.name for path in self.workspace.iterdir()}
 
     def verify_artifacts(self, steps):
         require(workspace_identity(self.workspace) == self.workspace_identity,
                 'workspace-directory-identity-mismatch')
         wanted = {self.file_for(step).name for step in steps}
-        require({path.name for path in self.workspace.iterdir()} == wanted, 'unexpected-workspace-artifacts')
+        require(self.artifact_names() == wanted, 'unexpected-workspace-artifacts')
         files = {}
-        for step in ('A', 'B'):
+        for step in self.steps:
             content = f'{step}\n'.encode()
             intent = self.journal / f'intent-{step}'
             receipt = self.journal / f'receipt-{step}'
@@ -454,6 +464,13 @@ def launch_config(binary, root, existing_auth):
         ''.join(f'{feature} = false\n' for feature in FEATURES_OFF)
     )
     (test_home / 'environments.toml').write_text(NO_ENVIRONMENTS)
+    return server_command(binary, root, existing_auth)
+
+
+def server_command(binary, root, existing_auth):
+    test_home = root / 'codex-home'
+    mountpoint = test_home / 'auth.json'
+    config = test_home / 'config.toml'
     # The native login reader alone sees the existing file, on a private read-only mount.
     script = 'mount --bind "$1" "$2"; mount -o remount,bind,ro "$2"; shift 2; exec "$@"'
     command = ['unshare', '-Ur', '-m', '--propagation', 'private', '--',
@@ -463,12 +480,12 @@ def launch_config(binary, root, existing_auth):
 
 
 @asynccontextmanager
-async def running_server(command, environment, trial):
+async def running_server(command, environment, trial, *, separate_group=True):
     trial.remaining()
     process = await asyncio.create_subprocess_exec(
         *command, cwd=trial.workspace, env=environment, stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        limit=2**20, start_new_session=True,
+        limit=2**20, start_new_session=separate_group,
     )
     rpc = Rpc(process, trial)
     exited_orderly = False
@@ -483,18 +500,23 @@ async def running_server(command, environment, trial):
         del account
         yield rpc
     finally:
+        shutdown_started = monotonic()
         try:
             process.stdin.close()
             await asyncio.wait_for(process.wait(), 2)
             exited_orderly = process.returncode == 0
         except TimeoutError:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                if separate_group:
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
             except ProcessLookupError:
                 pass
             await asyncio.wait_for(process.wait(), 2)
         trial.report.setdefault('servers_reaped', []).append({
             'exit_code': process.returncode, 'orderly': exited_orderly,
+            'shutdown_seconds': monotonic() - shutdown_started,
         })
     require(exited_orderly, 'app-server-required-forced-cleanup')
 
@@ -606,11 +628,11 @@ def verify_history(thread, trial, expected_ids, *, before_resume=False):
     require(thread['status']['type'] in states, 'history-thread-not-idle')
     require(thread.get('ephemeral') is False, 'history-thread-not-persistent')
     turns = thread['turns']
-    statuses = ['interrupted', 'completed'][:len(expected_ids)]
+    statuses = (['interrupted'] * (len(trial.steps) - 1) + ['completed'])[:len(expected_ids)]
     require(len(turns) == len(expected_ids), 'history-turn-count-mismatch')
     require([turn['id'] for turn in turns] == expected_ids, 'history-turn-id-mismatch')
     require([turn['status'] for turn in turns] == statuses, 'history-turn-status-mismatch')
-    for turn, original_text, step in zip(turns, (ORIGINAL, CONTINUE), ('A', 'B')):
+    for turn, original_text, step in zip(turns, trial.requests, trial.steps):
         messages = [item for item in turn['items'] if item['type'] == 'userMessage']
         contents = [part.get('text') for item in messages for part in item['content']]
         matching_steps = [item['arguments'].get('step') for item in turn['items']
@@ -618,7 +640,7 @@ def verify_history(thread, trial, expected_ids, *, before_resume=False):
                           and item['status'] == 'completed']
         require(contents == [original_text], f'history-request-mismatch:step-{step}')
         require(matching_steps == [step], f'history-completed-tools-mismatch:step-{step}')
-    if len(turns) == 2:
+    if len(turns) == len(trial.steps):
         replies = [item['text'] for item in turns[-1]['items'] if item['type'] == 'agentMessage']
         require(replies and replies[-1].strip() == 'DONE', 'original-final-criterion-unmet')
 

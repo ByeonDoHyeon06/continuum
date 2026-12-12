@@ -69,9 +69,11 @@ def _native(binding,continuation):
     _digest(continuation.checkpoint_digest)
 
 
-def read_request(binding,continuation):
+def read_request(binding,continuation,*,include_turns=False):
     _native(binding,continuation)
-    return {'id':1,'method':'thread/read','params':{'threadId':binding.session_id,'includeTurns':False}}
+    if type(include_turns) is not bool:
+        raise ContractError('invalid history selection')
+    return {'id':1,'method':'thread/read','params':{'threadId':binding.session_id,'includeTurns':include_turns}}
 
 
 def resume_request(binding,continuation):
@@ -117,6 +119,26 @@ def _thread(result,session,statuses):
             or type(thread.get('status')) is not dict or thread['status'].get('type') not in statuses):
         raise ContractError('thread identity or state unverified')
     return thread
+
+
+def read_thread_fixture(binding, raw):
+    _binding(binding)
+    return _thread(_parse(raw,1),binding.session_id,('idle','notLoaded'))
+
+
+def resumed_settings_fixture(binding, raw):
+    _binding(binding)
+    result = _parse(raw,2)
+    _thread(result,binding.session_id,('idle',))
+    return result
+
+
+def started_turn_fixture(raw):
+    turn = _parse(raw,3).get('turn')
+    if type(turn) is not dict or turn.get('status') != 'inProgress':
+        raise ContractError('start acknowledgement has no active turn')
+    _ref(turn.get('id'))
+    return turn['id']
 
 
 def settings_digest(result):

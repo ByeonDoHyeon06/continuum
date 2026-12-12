@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from .lifecycle import Action, ContractError, State, Task, _integer, _ref
+from .lifecycle import Action, ContractError, State, Task, _integer, is_restart_trial, _ref
 from .simulation import FakeProvider, SimulationController, StepResult
 
 
@@ -79,8 +79,8 @@ class DrainEpisode:
     Inventory, settlement and quiescence are asserted synthetic receipts.
     Only an explicit boundary after every operation is settled can enable capture.
     """
-    def __init__(self, task, *, at, deadline, operations, inventory_complete, inventory_receipt):
-        if type(task) is not Task or task.state != State.DRAINING or task.binding is None or not task.binding.provider.startswith('fake:'):
+    def __init__(self, task, *, at, deadline, operations, inventory_complete, inventory_receipt, restart_trial=False):
+        if type(task) is not Task or task.state != State.DRAINING or task.binding is None or not (is_restart_trial(task) if restart_trial else task.binding.provider.startswith('fake:')):
             raise ContractError('synthetic draining task required')
         _integer(at); _integer(deadline); _ref(inventory_receipt)
         if at < task.updated_at or not at < deadline <= task.contract.expires_at:
@@ -175,12 +175,26 @@ class DrainEpisode:
                 native_history_ref, progress_ref, next_action_ref, criteria, data_classes=(),
                 explicitly_authorized=False):
         """Durable evidence-bearing path; old checkpoint API remains mock-only."""
-        from .capture import CaptureEvidence, ReceivedBoundary, capture_workspace
         if type(controller) is not SimulationController or type(provider) is not FakeProvider or task != self._task:
             raise ContractError('foreign drain capture')
         controller._current(task, now, provider)
+        if not provider.pause:
+            raise ContractError('capture requires cooperative boundary')
+        return self._capture(controller.store, task, now, root=root, allowed_paths=allowed_paths,
+                             due_at=due_at, native_history_ref=native_history_ref, progress_ref=progress_ref,
+                             next_action_ref=next_action_ref, criteria=criteria, data_classes=data_classes,
+                             explicitly_authorized=explicitly_authorized)
+
+    def capture_trial(self, store, task, now, **options):
+        if task != self._task or not is_restart_trial(task):
+            raise ContractError('foreign restart trial capture')
+        return self._capture(store, task, now, **options)
+
+    def _capture(self, store, task, now, *, root, allowed_paths, due_at, native_history_ref,
+                 progress_ref, next_action_ref, criteria, data_classes, explicitly_authorized):
+        from .capture import CaptureEvidence, ReceivedBoundary, capture_workspace
         self.expire(now)
-        if self.status != DrainStatus.READY or not provider.pause:
+        if self.status != DrainStatus.READY:
             raise ContractError('capture requires cooperative boundary')
         manifest=capture_workspace(root,allowed_paths,explicitly_authorized=explicitly_authorized)
         evidence=CaptureEvidence(task,self._started_at,self._deadline,self._operations,self._inventory_receipt,
@@ -188,6 +202,6 @@ class DrainEpisode:
                                  native_history_ref,progress_ref,next_action_ref,criteria,data_classes)
         cp=evidence.checkpoint()
         from .portability import fingerprint
-        event=controller._event(task,Action.CHECKPOINT,now,checkpoint_ref=cp.checkpoint_id,
+        event=SimulationController._event(task,Action.CHECKPOINT,now,checkpoint_ref=cp.checkpoint_id,
                                 checkpoint_digest=fingerprint(cp),wake_ref='wake:'+fingerprint(cp))
-        return controller.store.apply(event,checkpoint=cp,due_at=due_at,capture=evidence)
+        return store.apply(event,checkpoint=cp,due_at=due_at,capture=evidence)
