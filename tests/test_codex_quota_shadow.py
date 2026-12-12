@@ -114,3 +114,13 @@ class ShadowObserverTests(unittest.TestCase):
             self.assertTrue(replacement.ingest(next_ticket, result(short=1, short_reset=500), 162,
                                                discovery_scope=('model', 'new-session')))
             self.assertEqual(replacement.view(162)['windows'][0]['status'], 'hint-pending')
+
+    def test_weekly_rollover_does_not_clear_short_window_with_missing_reset(self):
+        self.observe(100, result(short_reset=None, long_reset=150))
+        self.observe(151, result(long=8, short_reset=None, long_reset=604950))
+        view = self.observer.view(151)
+        by_duration = {window['duration_minutes']: window for window in view['windows']}
+        self.assertEqual(by_duration[300]['status'], 'hint-unknown')
+        self.assertTrue(by_duration[300]['displayed_full'])
+        self.assertEqual(by_duration[10080]['status'], 'rollover-observed')
+        self.assertIsNone(view['eligible_to_resume'])

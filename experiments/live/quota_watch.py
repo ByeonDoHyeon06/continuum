@@ -100,13 +100,16 @@ async def observe(args, observer, binary, auth, deadline, report):
                     break
                 # Wait on the read-only connection. Events can shorten the
                 # fallback, and wall-clock hints never grant execution.
-                fallback = monotonic() + FALLBACK_SECONDS
+                reply_at = monotonic()
+                earliest = reply_at + MIN_SPACING
+                fallback = reply_at + FALLBACK_SECONDS
                 while monotonic() < deadline - 1:
                     if changed:
                         raise ProbeError('account-scope-changed')
                     due = observer.view(int(time()))['read_due_in_seconds']
                     cooldown = observer.read_cooldown(int(time()))
-                    if not cooldown and (due == 0 or monotonic() >= fallback):
+                    tick = monotonic()
+                    if tick >= earliest and not cooldown and (due == 0 or tick >= fallback):
                         observer.request(int(time()))
                         break
                     await rpc.idle(min(1, deadline - monotonic() - 0.1))
