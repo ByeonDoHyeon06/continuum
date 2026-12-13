@@ -19,7 +19,7 @@ def _positive(value):
     return type(value) is int and 0 < value < 2**63
 
 
-def inspect(result, received_at):
+def inspect(result, received_at, *, meter_alias=None):
     """Only report allowlisted values; never invent measurement time or precision."""
     if type(result) is not dict or not _positive(received_at):
         raise ProbeError('invalid-result')
@@ -46,7 +46,9 @@ def inspect(result, received_at):
             value = mapping[key]
             if type(value) is dict and value.get('limitId') not in (None,key):
                 issues.add('bucket-id-mismatch')
-            buckets.append((f'bucket-{i+1}',value))
+            consistent = type(value) is dict and value.get('limitId') in (None, key)
+            label = meter_alias(key) if consistent and meter_alias else f'bucket-{i+1}'
+            buckets.append((label, value))
         if type(legacy) is dict:
             key = legacy.get('limitId')
             if type(key) is not str or key not in mapping or legacy != mapping[key]:
@@ -54,7 +56,9 @@ def inspect(result, received_at):
                 buckets.append(('legacy',legacy))
     elif type(legacy) is dict:
         issues.add('legacy-only-view')
-        buckets.append(('legacy',legacy))
+        key = legacy.get('limitId')
+        label = meter_alias(key) if meter_alias and type(key) is str and 0 < len(key) <= 256 else 'legacy'
+        buckets.append((label, legacy))
     windows = []
     for label,bucket in buckets:
         if type(bucket) is not dict:

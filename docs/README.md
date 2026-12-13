@@ -61,10 +61,12 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [M0 disposition and runtime evidence](research/m0-disposition.md)
 - [Live validation gates](design/live-validation-gates.md)
 - [Phase A live quota report and evidence](../evidence/live/phase-a/report.md)
+- [Cold and resident live quota costs](../evidence/live/quota-performance/report.md)
 - [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
 - [Isolated execution control trial](design/execution-control-trial.md)
 - [Controller restart validation](design/controller-restart-trial.md)
 - [Codex integrated validation and native comparison](design/codex-integrated-validation-plan.md)
+- [Parked App Server and natural reset validation](design/codex-parked-wake-validation.md)
 
 ## Milestone plans
 
