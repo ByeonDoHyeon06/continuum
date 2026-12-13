@@ -135,6 +135,11 @@ class ShadowObserver:
             if (state.scope, state.session_ref) != (scope, session_ref):
                 self._save(ShadowState(now, scope, session_ref, state.last_poll_at, pending_at=now))
 
+    def matches_labels(self, model, session, now):
+        state = self._load(now)
+        return (state.scope is not None and state.scope.model_ref == self._alias('model', model)
+                and state.session_ref == self._alias('session', session))
+
     def invalidate(self, now):
         with self._transaction():
             state = self._load(now)

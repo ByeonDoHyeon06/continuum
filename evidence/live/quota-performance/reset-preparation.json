@@ -1,0 +1,25 @@
+{
+  "mode": "shadow",
+  "wall_seconds": 1.4062921674922109,
+  "model_turns": 0,
+  "automatic_retries": 0,
+  "event_counts": {
+    "account/updated": 1
+  },
+  "quota_reads": 1,
+  "watcher_exit_code": 0,
+  "account_identifier_matches_prior": true,
+  "local_scope_labels_match_prior": true,
+  "window_minutes": [
+    300,
+    10080
+  ],
+  "known_denial_observed": false,
+  "coverage_complete": false,
+  "provider_measurement_time": "unknown",
+  "eligible_to_resume": null,
+  "timers_registered": 0,
+  "natural_rollover": "unverified",
+  "limit_clearance": "unverified",
+  "model_availability": "unverified"
+}

@@ -2,6 +2,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import signal
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -318,3 +319,147 @@ sys.exit(main())
             db.execute('DELETE FROM checkpoints WHERE id=?', (paused.checkpoint_ref,))
         self.collect(self.run_process(20), code=2)
         self.assertFalse(self.commands())
+
+    def reactive_pause(self, *, retry=False, settled=True, due=20):
+        self.replies(1)
+        read = json.loads((self.transcript / 'read.json').read_bytes())
+        resumed = json.loads((self.transcript / 'resume.json').read_bytes())
+        thread = read['result']['thread']
+        turn = thread['turns'][0]
+        error = {'codexErrorInfo': 'usageLimitExceeded', 'message': 'fixture limit'}
+        item = {'id': 'write-a', 'type': 'fileChange', 'status': 'completed', 'changes': [{'path': 'a.txt'}]}
+        turn.update(status='failed', error=error)
+        turn['items'].append(item)
+        resumed['result']['thread'] = thread
+        (self.transcript / 'read.json').write_bytes(encoded(read))
+        (self.transcript / 'resume.json').write_bytes(encoded(resumed))
+        (self.workspace / 'a.txt').write_bytes(b'A\n')
+        scope = {'threadId': SESSION, 'turnId': turn['id']}
+        events = [{'method': 'item/started', 'params': {**scope, 'item': dict(item, status='inProgress')}}]
+        if settled:
+            events.append({'method': 'item/completed', 'params': {**scope, 'item': item}})
+        events.extend([
+            {'method': 'error', 'params': {**scope, 'error': error, 'willRetry': retry}},
+            {'method': 'turn/completed', 'params': {'threadId': SESSION, 'turn': dict(turn, items=[])}},
+        ])
+        with self.store_context() as store:
+            ctl = SimulationController(store)
+            provider = FakeProvider('fake:codex')
+            draining = ctl.drain(provider, store.get(*KEY), 10).task
+            episode = DrainEpisode(draining, at=10, deadline=18, operations=(Operation('write-a', Effect.MUTATION),),
+                                   inventory_complete=True, inventory_receipt='fixture-inventory')
+            episode.accept(BoundaryEvent(episode.fence, 1, 11, Signal.SETTLED, 'tool-ended', 'write-a'), now=11)
+            episode.accept(BoundaryEvent(episode.fence, 2, 12, Signal.QUIESCENT, 'source-idle'), now=12)
+            initial_quota = self.quota_reply(allowed=False, short=100, reset_at=20)
+            return capture_pause(store, draining, episode, encoded(read), self.workspace, ('a.txt',), 13,
+                                 due_at=due, limit_notifications=encoded(events), limit_quota=initial_quota)
+
+    def quota_reply(self, *, allowed, short, reset_at):
+        meter = {'limitId': 'fixture-meter', 'primary': {'windowDurationMins': 300, 'usedPercent': short,
+                 'resetsAt': reset_at}, 'secondary': {'windowDurationMins': 10080, 'usedPercent': 55, 'resetsAt': 150}}
+        return encoded({'id': 5, 'result': {
+            'accountId': self.binding.account_ref, 'ordinaryUsageAllowed': allowed,
+            'rateLimits': meter, 'rateLimitsByLimitId': {'fixture-meter': meter},
+        }})
+
+    def reactive_quota(self, *, allowed=True):
+        (self.transcript / 'quota.json').write_bytes(self.quota_reply(allowed=allowed, short=45, reset_at=100))
+
+    def reactive_process(self, token, *, now=20):
+        prelude = """
+import json, sys
+from pathlib import Path
+from continuum.systemd_wake import ClockStamp
+from experiments.live.controller_restart import FixtureAppServer, recover_once
+db, workspace, profile, transcript, task, generation, now = sys.argv[1:]
+now = int(now)
+stamp = lambda seconds: ClockStamp('a'*32, seconds*10**9, seconds*10**9)
+result = recover_once(Path(db), task, int(generation), now, Path(workspace), Path(profile),
+                      FixtureAppServer(Path(transcript)), scheduled=(TOKEN, stamp(13), stamp(now)))
+print(json.dumps({'state': result.task.state.value, 'reason': result.reason}))
+"""
+        return self.collect(self.run_process(now, prelude=prelude.replace('TOKEN', repr(token))))
+
+    def reactive_timer(self):
+        from continuum.systemd_wake import ClockStamp, SystemdWake, unit_id
+        stamp = ClockStamp('a' * 32, 13 * 10**9, 13 * 10**9)
+        with self.store_context() as store:
+            timer = SystemdWake(store)
+            ticket, = timer.scheduler.snapshot(13).future
+            units = timer.units(stamp, self.database, Path(sys.executable), PROJECT)
+            self.assertIn('OnCalendar=1970-01-01 00:00:20 UTC', units[1].content)
+            exec_start = next(line for line in units[0].content.splitlines() if line.startswith('ExecStart='))
+            args = shlex.split(exec_start.split('=', 1)[1])
+            self.assertEqual(args[5:7], ['callback', unit_id(ticket)])
+            return args[6]
+
+    def test_reactive_limit_timer_restarts_exact_thread_and_finishes(self):
+        self.reactive_pause()
+        self.reactive_quota()
+        token = self.reactive_timer()
+        self.assertEqual(self.reactive_process(token, now=19)['reason'], 'wake-unavailable')
+        self.assertEqual(self.reactive_process(token)['state'], 'running')
+        self.assertEqual(self.reactive_process(token)['reason'], 'wake-unavailable')
+        self.assertEqual([r['params']['threadId'] for r in self.commands()], [SESSION])
+        (self.workspace / 'b.txt').write_bytes(b'B\n')
+        thread = json.loads((self.transcript / 'read.json').read_bytes())['result']['thread']
+        thread['turns'].append({'id': 'continue-1', 'status': 'completed',
+                                'items': [user_message(NATIVE_SIGNAL), {'type': 'agentMessage', 'text': 'DONE'}]})
+        with self.store_context() as store:
+            finished = finish_fixture(store, store.get(*KEY), self.workspace, now=21,
+                                      read_reply=encoded({'id': 1, 'result': {'thread': thread}}),
+                                      start_reply=(self.transcript / 'start.json').read_bytes())
+            self.assertEqual((finished.state, finished.contract, finished.binding),
+                             (State.COMPLETED, self.request, self.binding))
+            self.assertIsNone(store.pending_wake(*KEY))
+            self.assertIsNone(LeaseCoordinator(store).current(*KEY))
+
+    def test_reactive_denial_blocks_dispatch(self):
+        self.reactive_pause()
+        self.reactive_quota(allowed=False)
+        result = self.reactive_process(self.reactive_timer())
+        self.assertEqual(result, {'state': 'blocked', 'reason': 'reactive-fixture-quota-denied-or-unverified'})
+        self.assertEqual(self.commands(), [])
+
+    def test_reactive_pending_retry_blocks_checkpoint(self):
+        with self.assertRaisesRegex(ContractError, 'terminal limit event mismatch'):
+            self.reactive_pause(retry=True)
+        self.assertIsNone(self.current().checkpoint_ref)
+
+    def test_reactive_unsettled_item_blocks_checkpoint(self):
+        with self.assertRaisesRegex(ContractError, 'unsettled persisted limit effects'):
+            self.reactive_pause(settled=False)
+        self.assertIsNone(self.current().checkpoint_ref)
+
+    def test_reactive_lost_launch_receipt_is_never_resent(self):
+        self.reactive_pause()
+        self.reactive_quota()
+        token = self.reactive_timer()
+        (self.transcript / 'start.json').unlink()
+        self.assertEqual(self.reactive_process(token)['state'], 'blocked')
+        self.assertEqual(self.reactive_process(token)['state'], 'blocked')
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_reactive_timer_cannot_precede_bound_reset_hint(self):
+        with self.assertRaisesRegex(ContractError, 'mismatches-reset-hint'):
+            self.reactive_pause(due=19)
+        self.assertIsNone(self.current().checkpoint_ref)
+
+    def test_reactive_issued_command_reconciles_after_callback_process_loss(self):
+        from unittest.mock import patch
+        from continuum.systemd_wake import ClockStamp
+
+        self.reactive_pause()
+        self.reactive_quota()
+        token = self.reactive_timer()
+        schedule = (token, ClockStamp('a'*32, 13*10**9, 13*10**9),
+                    ClockStamp('a'*32, 20*10**9, 20*10**9))
+        with patch.object(FixtureAppServer, 'dispatch', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                recover_once(self.database, *KEY, 20, self.workspace, self.profile,
+                             FixtureAppServer(self.transcript), scheduled=schedule)
+        self.assertEqual(self.current().state, State.RESUMING)
+        self.assertEqual(self.reactive_process(token)['state'], 'blocked')
+        self.assertEqual(self.commands(), [])
+        with self.store_context() as store:
+            self.assertIsNone(LeaseCoordinator(store).current(*KEY))

@@ -11,7 +11,8 @@ from pathlib import Path
 from continuum.capture import capture_workspace, verify_workspace
 from continuum.codex_adapter import (
     FixtureAuthority, GoalState, MAX_REPLY_BYTES, continuation_candidate, read_request,
-    read_thread_fixture, resume_request, resumed_settings_fixture, settings_digest, started_turn_fixture,
+    limit_failure_fixture, reactive_quota_fixture, reactive_reset_hint_fixture, read_thread_fixture,
+    resume_request, resumed_settings_fixture, settings_digest, started_turn_fixture,
 )
 from continuum.handoff import NATIVE_SIGNAL, native_continuation
 from continuum.lease import LaunchReceipt, LeaseCoordinator
@@ -21,6 +22,7 @@ from continuum.reconciliation import HostObservation, HostState, RecoveryResult,
 from continuum.scheduler import PullScheduler
 from continuum.simulation import FakeProvider, SimulationController
 from continuum.store import OfflineTaskStore
+from continuum.systemd_wake import SystemdWake, unit_id
 from experiments.live.execution_control_trial import (
     TrialError, digest, durable_new, encoded, settings, test_profile_hashes,
     verify_initial_scope, workspace_identity,
@@ -28,6 +30,7 @@ from experiments.live.execution_control_trial import (
 
 PROVIDER = FakeProvider('fake:codex')
 CRITERIA = ('files-exact', 'final-reply')
+REACTIVE_CHECKPOINT = 'reactive-fixture-observe-and-resume'
 
 
 def require(condition, reason):
@@ -85,11 +88,24 @@ def launch_record(store, task):
     raise ContractError('fixture-launch-receipt-missing')
 
 
-def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, now, *, due_at):
+def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, now, *, due_at,
+                  limit_notifications=None, limit_quota=None):
     PROVIDER.check_binding(task.binding)
     require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
     thread = read_thread_fixture(task.binding, read_reply)
-    native_ref = paused_history(task, thread)
+    progress = 'verified-fixture-progress'
+    if limit_notifications is None:
+        require(limit_quota is None, 'quota fixture requires a verified limit')
+        native_ref = paused_history(task, thread)
+    else:
+        native_ref = history_ref(task, thread)
+        require(task.checkpoint_ref is None and allowed_paths == ('a.txt',),
+                'reactive-fixture-requires-first-local-checkpoint')
+        limit_failure_fixture(limit_notifications, task.binding, thread)
+        require(reactive_reset_hint_fixture(limit_quota, task.binding.account_ref, now) == due_at,
+                'reactive-fixture-wake-mismatches-reset-hint')
+        progress = 'verified-limit:' + digest(encoded([digest(limit_notifications), digest(limit_quota)]))
+        require(thread['status']['type'] == 'idle', 'reactive-fixture-thread-not-idle')
     if task.checkpoint_ref is not None:
         previous = store.capture_evidence(task.contract.task_id, task.contract.generation)
         turns = thread['turns']
@@ -102,8 +118,9 @@ def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, no
         require(len(thread['turns']) == 1, 'fixture-initial-pause-ambiguous')
     return episode.capture(
         SimulationController(store), PROVIDER, task, now, root=workspace, allowed_paths=allowed_paths,
-        due_at=due_at, native_history_ref=native_ref, progress_ref='verified-fixture-progress',
-        next_action_ref='resume-injected-fixture', criteria=tuple(CriterionEvidence(c, 'unknown')
+        due_at=due_at, native_history_ref=native_ref, progress_ref=progress,
+        next_action_ref=REACTIVE_CHECKPOINT if limit_notifications is not None else 'resume-injected-fixture',
+        criteria=tuple(CriterionEvidence(c, 'unknown')
         for c in task.contract.criteria), data_classes=('code',), explicitly_authorized=True,
     )
 
@@ -130,6 +147,9 @@ class FixtureAppServer:
                 'fixture-resume-must-have-no-overrides')
         return self._read('resume.json')
 
+    def read_quota(self):
+        return self._read('quota.json')
+
     def dispatch(self, request, lease):
         require(request['method'] == 'turn/start' and lease.command_digest is not None,
                 'no-issued-fixture-dispatch')
@@ -142,7 +162,7 @@ def observe(task, evidence, now, state, receipt, *, launch=None):
                            now, state, True, True, receipt, launch)
 
 
-def resume_fixture(store, task, ticket, now, workspace, profile, server):
+def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reactive=False):
     coordinator = LeaseCoordinator(store)
     lease = coordinator.claim(ticket, now)
     if lease is None:
@@ -152,12 +172,21 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server):
     try:
         require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
         verify_workspace(evidence, workspace, explicitly_authorized=True)
+        require((evidence.next_action_ref == REACTIVE_CHECKPOINT) == reactive,
+                'reactive-checkpoint-requires-scheduled-admission')
+        if reactive:
+            require(reactive_quota_fixture(server.read_quota(), task.binding.account_ref, now),
+                    'reactive-fixture-quota-denied-or-unverified')
         continuation = native_continuation(task, evidence, now)
         read = server.read_thread(read_request(task.binding, continuation, include_turns=True))
         prior_thread = read_thread_fixture(task.binding, read)
-        require(paused_history(task, prior_thread) == evidence.native_history_ref, 'native-history-digest-mismatch')
+        recovered_history = history_ref(task, prior_thread) if reactive else paused_history(task, prior_thread)
+        require(recovered_history == evidence.native_history_ref, 'native-history-digest-mismatch')
         resumed = server.reopen_thread(resume_request(task.binding, continuation))
         metadata = resumed_settings_fixture(task.binding, resumed)
+        if reactive:
+            require(history_ref(task, metadata['thread']) == evidence.native_history_ref,
+                    'reactive-resume-history-mismatch')
         require(config_fingerprint(metadata, workspace, profile) == task.binding.config_fingerprint,
                 'configuration-binding-mismatch')
         binding = task.binding
@@ -195,7 +224,7 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server):
     return coordinator.resolve(active_lease, now, receipt=receipt, root=workspace, explicitly_authorized=True)
 
 
-def recover_once(database, task_id, generation, now, workspace, profile, server, *, expected_ticket=None):
+def recover_once(database, task_id, generation, now, workspace, profile, server, *, expected_ticket=None, scheduled=None):
     require(type(server) is FixtureAppServer, 'only the file-only Codex fixture is permitted')
     # The kernel lock covers the commit/send gap. SQLite still fences the durable ticket and lease.
     fd = os.open(database, os.O_RDONLY | os.O_NOFOLLOW)
@@ -212,11 +241,20 @@ def recover_once(database, task_id, generation, now, workspace, profile, server,
             ticket = next((item for item in due if (item.task_id, item.generation) == (task_id, generation)), None)
             if expected_ticket is not None and ticket != expected_ticket:
                 return RecoveryResult(task, 'stale-wake')
+            if scheduled is not None and task.state != State.RESUMING:
+                identifier, projected, current = scheduled
+                require(now == current.now, 'fixture-callback-clock-mismatch')
+                delivered, reason = SystemdWake(store).due_ticket(identifier, projected, current)
+                if delivered is None or delivered != ticket:
+                    return RecoveryResult(task, reason or 'stale-wake')
             if ticket is not None:
-                return resume_fixture(store, task, ticket, now, workspace, profile, server)
+                return resume_fixture(store, task, ticket, now, workspace, profile, server,
+                                      reactive=scheduled is not None)
             if task.state == State.RESUMING:
                 lease = LeaseCoordinator(store).current(task_id, generation)
                 if lease is not None:
+                    if scheduled is not None and unit_id(lease.ticket) != scheduled[0]:
+                        return RecoveryResult(task, 'stale-wake')
                     return LeaseCoordinator(store).resolve(lease, now)
             if task.state in (State.RUNNING, State.DRAINING):
                 return RecoveryResult(task, 'no-checkpointed-recovery-for-active-task')

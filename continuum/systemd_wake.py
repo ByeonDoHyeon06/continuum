@@ -108,20 +108,28 @@ class SystemdWake:
             ))
         return tuple(units)
 
-    def claim(self, identifier, projected, current):
-        """Claim a current due synthetic wake once. Never authorize or dispatch it."""
+    def due_ticket(self, identifier, projected, current):
+        """Validate a callback without reserving or issuing its task."""
         if not isinstance(identifier, str) or re.fullmatch('[a-f0-9]{64}', identifier) is None:
             raise ContractError('invalid wake identifier')
         if not projected.comparable(current):
-            return 'clock-revalidation-required'
+            return None, 'clock-revalidation-required'
         now = current.now
         ticket = next((entry for entry in self.scheduler.snapshot(now).due
                        if unit_id(entry) == identifier), None)
         if ticket is None:
-            return 'wake-unavailable'
+            return None, 'wake-unavailable'
         elapsed = current.boottime_ns - projected.boottime_ns
         if elapsed < ticket.due_at * SECOND - projected.wall_ns:
-            return 'wake-not-yet-due'
+            return None, 'wake-not-yet-due'
+        return ticket, None
+
+    def claim(self, identifier, projected, current):
+        """Claim a current due synthetic wake once. Never authorize or dispatch it."""
+        ticket, reason = self.due_ticket(identifier, projected, current)
+        if ticket is None:
+            return reason
+        now = current.now
         key = ticket.task_id, ticket.generation
         with self.store._transaction():
             task = self.store._load(key)

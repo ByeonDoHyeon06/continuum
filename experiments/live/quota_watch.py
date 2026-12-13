@@ -35,6 +35,7 @@ def parse_args(argv=None):
     parser.add_argument('--session-scope', required=True)
     parser.add_argument('--seconds', type=int, default=60)
     parser.add_argument('--reads', type=int, default=3)
+    parser.add_argument('--require-existing-scope', action='store_true')
     args = parser.parse_args(argv)
     if not 15 <= args.seconds <= MAX_SECONDS or not 1 <= args.reads <= MAX_READS:
         parser.error('choose 15–180 seconds and 1–12 read attempts within the separate approval')
@@ -47,7 +48,10 @@ def parse_args(argv=None):
 
 
 async def observe(args, observer, binary, auth, deadline, report):
-    bound = False
+    strict = args.require_existing_scope
+    if strict and not observer.matches_labels(args.model_scope, args.session_scope, int(time())):
+        raise ProbeError('existing-shadow-scope-required')
+    bound = strict
     changed = False
 
     def notify(method, params):
@@ -81,12 +85,14 @@ async def observe(args, observer, binary, auth, deadline, report):
                 attempt = {'relative_seconds': monotonic() - started}
                 report['attempts'].append(attempt)
                 try:
-                    ticket = observer.claim(int(time()), discover=index == 0)
+                    if strict and not index and not changed:
+                        observer.request(int(time()))
+                    ticket = observer.claim(int(time()), discover=index == 0 and not strict)
                     if ticket is None or changed:
                         raise ProbeError('shadow-read-not-claimed')
                     raw = await rpc.ask('account/rateLimits/read', PARAMS)
                     now = int(time())
-                    scope = (args.model_scope, args.session_scope) if not index else None
+                    scope = (args.model_scope, args.session_scope) if not index and not strict else None
                     if changed or not observer.ingest(ticket, raw, now, discovery_scope=scope):
                         raise ProbeError('shadow-scope-not-confirmed')
                     bound = True

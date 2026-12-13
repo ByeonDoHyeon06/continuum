@@ -47,3 +47,20 @@ class QuotaPilotTests(unittest.IsolatedAsyncioTestCase):
         rpc = quota_pilot.ReadOnlyRPC(incoming, BufferWriter(), monotonic() + 5)
         self.assertEqual(await rpc.ask('account/rateLimits/read', {}), {})
         self.assertEqual(rpc.events, Counter({'account/rateLimits/updated': 1}))
+
+    async def test_scheduled_watch_refuses_unbound_scope_before_native_launch(self):
+        from argparse import Namespace
+        from contextlib import closing
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from continuum.quota_observer import ShadowObserver
+        from experiments.live.quota_watch import observe
+
+        args = Namespace(require_existing_scope=True, model_scope='model', session_scope='wrong-session')
+        with TemporaryDirectory() as root, closing(ShadowObserver(Path(root) / 'shadow.db')) as observer:
+            observer.bind('fixture-account', 'model', 'session', 1)
+            with patch('experiments.live.quota_watch.start_server', side_effect=AssertionError):
+                with self.assertRaisesRegex(ProbeError, 'existing-shadow-scope-required'):
+                    await observe(args, observer, 'no-binary', 'no-auth', monotonic() + 15, {})
