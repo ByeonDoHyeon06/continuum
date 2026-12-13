@@ -1,5 +1,6 @@
 from hashlib import sha256
 import json
+from dataclasses import replace
 from pathlib import Path
 import signal
 import shlex
@@ -9,16 +10,20 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 import unittest
+from unittest.mock import patch
 
 from continuum.drain import BoundaryEvent, DrainEpisode, Effect, Operation, Signal
 from continuum.handoff import NATIVE_SIGNAL
 from continuum.lease import LeaseCoordinator
 from continuum.lifecycle import ContractError, ExecutionBinding, RequestContract, State
+from continuum.portability import fingerprint
 from continuum.scheduler import PullScheduler
+from continuum.systemd_wake import ClockStamp
 from continuum.simulation import FakeProvider, SimulationController
 from continuum.store import OfflineTaskStore
 from experiments.live.controller_restart import (
-    FixtureAppServer, capture_pause, config_fingerprint, finish_fixture, recover_once, workspace_fingerprint,
+    FixtureAppServer, FixtureCanaryGrant, capture_pause, config_fingerprint, finish_fixture, recover_once,
+    workspace_fingerprint,
 )
 from experiments.live.execution_control_trial import ORIGINAL, encoded
 
@@ -320,7 +325,7 @@ sys.exit(main())
         self.collect(self.run_process(20), code=2)
         self.assertFalse(self.commands())
 
-    def reactive_pause(self, *, retry=False, settled=True, due=20):
+    def reactive_pause(self, *, retry=False, settled=True, due=20, canary_only=False):
         self.replies(1)
         read = json.loads((self.transcript / 'read.json').read_bytes())
         resumed = json.loads((self.transcript / 'resume.json').read_bytes())
@@ -352,7 +357,8 @@ sys.exit(main())
             episode.accept(BoundaryEvent(episode.fence, 2, 12, Signal.QUIESCENT, 'source-idle'), now=12)
             initial_quota = self.quota_reply(allowed=False, short=100, reset_at=20)
             return capture_pause(store, draining, episode, encoded(read), self.workspace, ('a.txt',), 13,
-                                 due_at=due, limit_notifications=encoded(events), limit_quota=initial_quota)
+                                 due_at=due, limit_notifications=encoded(events), limit_quota=initial_quota,
+                                 canary_only=canary_only)
 
     def quota_reply(self, *, allowed, short, reset_at):
         meter = {'limitId': 'fixture-meter', 'primary': {'windowDurationMins': 300, 'usedPercent': short,
@@ -445,10 +451,135 @@ print(json.dumps({'state': result.task.state.value, 'reason': result.reason}))
             self.reactive_pause(due=19)
         self.assertIsNone(self.current().checkpoint_ref)
 
-    def test_reactive_issued_command_reconciles_after_callback_process_loss(self):
-        from unittest.mock import patch
-        from continuum.systemd_wake import ClockStamp
+    def canary_grant(self):
+        self.reactive_pause(canary_only=True)
+        return FixtureCanaryGrant(self.reactive_timer(), fingerprint(self.binding), 'paused-1', 20, 125, True)
 
+    def canary_receipt(self, *, at=21, allowed=None, short=40, account=None):
+        reply = json.loads(self.quota_reply(allowed=allowed, short=short, reset_at=110))
+        if account is not None:
+            reply['result']['accountId'] = account
+        (self.transcript / 'canary-quota.json').write_bytes(encoded(
+            {'id': 6, 'result': {'localReceiptAt': at, 'reply': reply}}))
+
+    def canary_run(self, grant, *, now=21):
+        projected = ClockStamp('a'*32, 13*10**9, 13*10**9)
+        current = ClockStamp('a'*32, now*10**9, now*10**9)
+        return recover_once(self.database, *KEY, now, self.workspace, self.profile,
+                            FixtureAppServer(self.transcript), scheduled=(grant.wake_id, projected, current),
+                            canary=grant)
+
+    def test_canary_exact_denied_turn_resumes_once_and_completes_original_request(self):
+        grant = self.canary_grant()
+        self.canary_receipt()
+        before = (self.workspace / 'a.txt').stat()
+        result = self.canary_run(grant)
+        self.assertEqual(result.task.state, State.RUNNING)
+        self.assertEqual(self.canary_run(grant).reason, 'wake-unavailable')
+        self.assertEqual([command['params']['threadId'] for command in self.commands()], [SESSION])
+        (self.workspace / 'b.txt').write_bytes(b'B\n')
+        thread = json.loads((self.transcript / 'read.json').read_bytes())['result']['thread']
+        thread['turns'].append({'id': 'continue-1', 'status': 'completed',
+                                'items': [user_message(NATIVE_SIGNAL), {'type': 'agentMessage', 'text': 'DONE'}]})
+        with self.store_context() as store:
+            finished = finish_fixture(store, store.get(*KEY), self.workspace, now=22,
+                                      read_reply=encoded({'id': 1, 'result': {'thread': thread}}),
+                                      start_reply=(self.transcript / 'start.json').read_bytes())
+            self.assertEqual((finished.state, finished.contract, finished.binding),
+                             (State.COMPLETED, self.request, self.binding))
+            self.assertIsNone(store.pending_wake(*KEY))
+            self.assertIsNone(LeaseCoordinator(store).current(*KEY))
+        self.assertEqual((self.workspace / 'a.txt').stat().st_mtime_ns, before.st_mtime_ns)
+
+    def test_canary_expired_grant_blocks(self):
+        self.assertEqual(self.canary_run(replace(self.canary_grant(), expires_at=21)).reason,
+                         'canary-grant-expired-or-invalid')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_confirmation_required(self):
+        self.assertEqual(self.canary_run(replace(self.canary_grant(), confirmed=False)).reason,
+                         'canary-grant-not-confirmed')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_grant_not_transferable_to_changed_binding(self):
+        self.assertEqual(self.canary_run(replace(self.canary_grant(), binding_digest='0'*64)).reason,
+                         'canary-grant-scope-mismatch')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_requires_original_denied_turn(self):
+        self.assertEqual(self.canary_run(replace(self.canary_grant(), failed_turn_id='another-turn')).reason,
+                         'canary-terminal-turn-mismatch')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_requires_hint_to_have_elapsed(self):
+        self.assertEqual(self.canary_run(self.canary_grant(), now=20).reason, 'canary-reset-hint-not-elapsed')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_requires_post_hint_read(self):
+        grant = self.canary_grant()
+        self.canary_receipt(at=20)
+        self.assertEqual(self.canary_run(grant).reason, 'canary-read-not-fresh')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_requires_quota_account_binding(self):
+        grant = self.canary_grant()
+        self.canary_receipt(account='foreign-account')
+        self.assertEqual(self.canary_run(grant).reason, 'canary-quota-account-unverified')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_checks_denial_in_any_window(self):
+        grant = self.canary_grant()
+        self.canary_receipt(allowed=True, short=100)
+        self.assertEqual(self.canary_run(grant).reason, 'canary-quota-denied')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_requires_same_effective_settings(self):
+        grant = self.canary_grant()
+        reply_file = self.transcript / 'resume.json'
+        changed = json.loads(reply_file.read_bytes())
+        changed['result']['model'] = 'different-model'
+        reply_file.write_bytes(encoded(changed))
+        self.assertEqual(self.canary_run(grant).reason, 'configuration-binding-mismatch')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_provider_rejection_consumes_wake(self):
+        grant = self.canary_grant()
+        self.canary_receipt()
+        (self.transcript / 'start.json').write_bytes(encoded({
+            'id': 3, 'error': {'code': -32000, 'message': 'fixture limit',
+                               'data': {'codexErrorInfo': 'usageLimitExceeded'}},
+        }))
+        result = self.canary_run(grant)
+        self.assertEqual((result.task.state, result.reason), (State.BLOCKED, 'canary-provider-rejected'))
+        self.assertEqual(self.canary_run(grant).task.state, State.BLOCKED)
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_canary_missing_launch_receipt_consumes_wake(self):
+        grant = self.canary_grant()
+        self.canary_receipt()
+        (self.transcript / 'start.json').unlink()
+        result = self.canary_run(grant)
+        self.assertEqual((result.task.state, result.reason), (State.BLOCKED, 'canary-receipt-uncertain'))
+        self.assertEqual(self.canary_run(grant).task.state, State.BLOCKED)
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_canary_checkpoint_cannot_use_ordinary_fixture_admission(self):
+        grant = self.canary_grant()
+        self.reactive_quota()
+        self.assertEqual(self.reactive_process(grant.wake_id, now=21)['reason'],
+                         'canary-grant-required-for-this-checkpoint')
+        self.assertEqual(self.commands(), [])
+
+    def test_canary_interrupted_preflight_cannot_reclaim_expired_lease(self):
+        grant = self.canary_grant()
+        with patch.object(FixtureAppServer, 'read_canary_quota', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.canary_run(grant)
+        self.canary_receipt(at=52)
+        self.assertEqual(self.canary_run(grant, now=52).reason, 'canary-lease-already-claimed')
+        self.assertEqual(self.commands(), [])
+
+    def test_reactive_issued_command_reconciles_after_callback_process_loss(self):
         self.reactive_pause()
         self.reactive_quota()
         token = self.reactive_timer()

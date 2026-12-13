@@ -1,0 +1,16 @@
+{
+  "result": "passed",
+  "authentication": false,
+  "model_turns": 0,
+  "quota_rpcs": 0,
+  "callback_results": [
+    "wake-already-claimed",
+    "wake-already-claimed"
+  ],
+  "independent_processes": true,
+  "reader_setup_reached": false,
+  "lease_unchanged": true,
+  "test_units_and_stamp_removed": true,
+  "test_wake_lease_and_grant_retired": true,
+  "wall_seconds": 8.688929744064808
+}

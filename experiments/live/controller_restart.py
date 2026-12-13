@@ -2,7 +2,7 @@
 
 import argparse
 from contextlib import closing
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import fcntl
 import json
 import os
@@ -12,7 +12,8 @@ from continuum.capture import capture_workspace, verify_workspace
 from continuum.codex_adapter import (
     FixtureAuthority, GoalState, MAX_REPLY_BYTES, continuation_candidate, read_request,
     limit_failure_fixture, reactive_quota_fixture, reactive_reset_hint_fixture, read_thread_fixture,
-    resume_request, resumed_settings_fixture, settings_digest, started_turn_fixture,
+    quota_fixture, resume_request, resumed_settings_fixture, settings_digest, started_turn_fixture,
+    _constant, _parse, _unique,
 )
 from continuum.handoff import NATIVE_SIGNAL, native_continuation
 from continuum.lease import LaunchReceipt, LeaseCoordinator
@@ -31,6 +32,7 @@ from experiments.live.execution_control_trial import (
 PROVIDER = FakeProvider('fake:codex')
 CRITERIA = ('files-exact', 'final-reply')
 REACTIVE_CHECKPOINT = 'reactive-fixture-observe-and-resume'
+CANARY_CHECKPOINT = 'canary-fixture-requires-operator-grant'
 
 
 def require(condition, reason):
@@ -89,13 +91,14 @@ def launch_record(store, task):
 
 
 def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, now, *, due_at,
-                  limit_notifications=None, limit_quota=None):
+                  limit_notifications=None, limit_quota=None, canary_only=False):
     PROVIDER.check_binding(task.binding)
     require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
     thread = read_thread_fixture(task.binding, read_reply)
     progress = 'verified-fixture-progress'
+    next_action = 'resume-injected-fixture'
     if limit_notifications is None:
-        require(limit_quota is None, 'quota fixture requires a verified limit')
+        require(limit_quota is None and not canary_only, 'quota fixture requires a verified limit')
         native_ref = paused_history(task, thread)
     else:
         native_ref = history_ref(task, thread)
@@ -105,6 +108,7 @@ def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, no
         require(reactive_reset_hint_fixture(limit_quota, task.binding.account_ref, now) == due_at,
                 'reactive-fixture-wake-mismatches-reset-hint')
         progress = 'verified-limit:' + digest(encoded([digest(limit_notifications), digest(limit_quota)]))
+        next_action = CANARY_CHECKPOINT if canary_only else REACTIVE_CHECKPOINT
         require(thread['status']['type'] == 'idle', 'reactive-fixture-thread-not-idle')
     if task.checkpoint_ref is not None:
         previous = store.capture_evidence(task.contract.task_id, task.contract.generation)
@@ -119,10 +123,51 @@ def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, no
     return episode.capture(
         SimulationController(store), PROVIDER, task, now, root=workspace, allowed_paths=allowed_paths,
         due_at=due_at, native_history_ref=native_ref, progress_ref=progress,
-        next_action_ref=REACTIVE_CHECKPOINT if limit_notifications is not None else 'resume-injected-fixture',
+        next_action_ref=next_action,
         criteria=tuple(CriterionEvidence(c, 'unknown')
         for c in task.contract.criteria), data_classes=('code',), explicitly_authorized=True,
     )
+
+
+@dataclass(frozen=True)
+class FixtureCanaryGrant:
+    """One explicit grant for the file-only trial. No live verifier consumes it."""
+
+    wake_id: str
+    binding_digest: str
+    failed_turn_id: str
+    approved_at: int
+    expires_at: int
+    confirmed: bool
+
+    def verify(self, task, ticket, now):
+        require(self.confirmed is True and type(self.approved_at) is int and type(self.expires_at) is int,
+                'canary-grant-not-confirmed')
+        require(0 <= self.approved_at <= now < self.expires_at <= task.contract.expires_at
+                and self.expires_at - self.approved_at <= 120, 'canary-grant-expired-or-invalid')
+        require(self.wake_id == unit_id(ticket) and self.binding_digest == fingerprint(task.binding),
+                'canary-grant-scope-mismatch')
+        require(now > ticket.due_at, 'canary-reset-hint-not-elapsed')
+
+
+def verify_canary_read(packet, task, ticket, grant, now):
+    receipt = _parse(packet, 6)
+    at = receipt.get('localReceiptAt')
+    require(type(at) is int and at == now and ticket.due_at < at
+            and grant.approved_at <= at < grant.expires_at, 'canary-read-not-fresh')
+    raw = encoded(receipt.get('reply'))
+    observation = quota_fixture(raw, at)
+    account = _parse(raw, 5)
+    require(account.get('accountId') == task.binding.account_ref, 'canary-quota-account-unverified')
+    require(observation['ordinary_usage_allowed'] is not False
+            and all(window['remaining'] > 0 for window in observation['windows'])
+            and not {'provider-limit-reached-reported', 'spend-control-reached'} & set(observation['issues']),
+            'canary-quota-denied')
+    permission = account.get('ordinaryUsageAllowed')
+    require((permission is None or permission is True)
+            and observation['windows']
+            and not {'invalid-bucket', 'invalid-window', 'bucket-id-mismatch', 'legacy-alias-unresolved'}
+                    & set(observation['issues']), 'canary-quota-unverified')
 
 
 class FixtureAppServer:
@@ -150,6 +195,9 @@ class FixtureAppServer:
     def read_quota(self):
         return self._read('quota.json')
 
+    def read_canary_quota(self):
+        return self._read('canary-quota.json')
+
     def dispatch(self, request, lease):
         require(request['method'] == 'turn/start' and lease.command_digest is not None,
                 'no-issued-fixture-dispatch')
@@ -162,19 +210,27 @@ def observe(task, evidence, now, state, receipt, *, launch=None):
                            now, state, True, True, receipt, launch)
 
 
-def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reactive=False):
+def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reactive=False, canary=None):
+    evidence = store.capture_evidence(ticket.task_id, ticket.generation)
+    if (evidence.next_action_ref == CANARY_CHECKPOINT) != (canary is not None):
+        return RecoveryResult(task, 'canary-grant-required-for-this-checkpoint')
     coordinator = LeaseCoordinator(store)
+    # The Controller lock spans this check and claim. Do not reclaim a canary
+    # opportunity after process loss even if the previous read lease expired.
+    if canary is not None and coordinator.current(ticket.task_id, ticket.generation) is not None:
+        return RecoveryResult(task, 'canary-lease-already-claimed')
     lease = coordinator.claim(ticket, now)
     if lease is None:
         return RecoveryResult(task, 'lease-unavailable')
     observer = SimulationController(store)
-    evidence = store.capture_evidence(ticket.task_id, ticket.generation)
     try:
         require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
         verify_workspace(evidence, workspace, explicitly_authorized=True)
-        require((evidence.next_action_ref == REACTIVE_CHECKPOINT) == reactive,
+        require((evidence.next_action_ref in (REACTIVE_CHECKPOINT, CANARY_CHECKPOINT)) == reactive,
                 'reactive-checkpoint-requires-scheduled-admission')
-        if reactive:
+        if canary is not None:
+            canary.verify(task, ticket, now)
+        elif reactive:
             require(reactive_quota_fixture(server.read_quota(), task.binding.account_ref, now),
                     'reactive-fixture-quota-denied-or-unverified')
         continuation = native_continuation(task, evidence, now)
@@ -182,6 +238,12 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reac
         prior_thread = read_thread_fixture(task.binding, read)
         recovered_history = history_ref(task, prior_thread) if reactive else paused_history(task, prior_thread)
         require(recovered_history == evidence.native_history_ref, 'native-history-digest-mismatch')
+        if canary is not None:
+            terminal = prior_thread['turns'][-1]
+            require(prior_thread['status']['type'] == 'idle' and terminal['id'] == canary.failed_turn_id
+                    and terminal['status'] == 'failed'
+                    and terminal['error'].get('codexErrorInfo') == 'usageLimitExceeded'
+                    and evidence.progress_ref.startswith('verified-limit:'), 'canary-terminal-turn-mismatch')
         resumed = server.reopen_thread(resume_request(task.binding, continuation))
         metadata = resumed_settings_fixture(task.binding, resumed)
         if reactive:
@@ -196,6 +258,8 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reac
             settings_digest(metadata), True, True, GoalState.ABSENT,
         )
         wire_turn = continuation_candidate(binding, continuation, read, resumed, authority)
+        if canary is not None:
+            verify_canary_read(server.read_canary_quota(), task, ticket, canary, now)
     except (ContractError, TrialError, OSError) as exc:
         blocked = observer.stop(task, now, action=Action.BLOCK)
         reason = str(exc) if not isinstance(exc, OSError) else 'fixture-preflight-io-error'
@@ -210,13 +274,18 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reac
     active_lease = coordinator.current(ticket.task_id, ticket.generation)
     require(active_lease is not None and active_lease.command_digest == fingerprint(issued.candidate)
             and issued.candidate.continuation == continuation, 'issued-fixture-command-mismatch')
+    reply = None
     try:
         reply = server.dispatch(wire_turn, active_lease)
         turn_id = started_turn_fixture(reply)
         require(turn_id not in {turn['id'] for turn in prior_thread['turns']},
                 'fixture-start-steered-prior-turn')
     except (ContractError, OSError):
-        return coordinator.resolve(active_lease, now)
+        reconciled = coordinator.resolve(active_lease, now)
+        if canary is not None:
+            reason = 'canary-provider-rejected' if canary_rejected(reply) else 'canary-receipt-uncertain'
+            return replace(reconciled, reason=reason)
+        return reconciled
 
     launched = observe(issued.task, evidence, now, HostState.ACTIVE, digest(reply),
                        launch=turn_receipt(issued.task, turn_id))
@@ -224,8 +293,25 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reac
     return coordinator.resolve(active_lease, now, receipt=receipt, root=workspace, explicitly_authorized=True)
 
 
-def recover_once(database, task_id, generation, now, workspace, profile, server, *, expected_ticket=None, scheduled=None):
+def canary_rejected(reply):
+    if reply is None or len(reply) > MAX_REPLY_BYTES:
+        return False
+    try:
+        message = json.loads(reply, object_pairs_hook=_unique, parse_constant=_constant)
+    except (ValueError, RecursionError):
+        return False
+    error = message.get('error') if type(message) is dict else None
+    data = error.get('data') if type(error) is dict else None
+    return (type(data) is dict and data.get('codexErrorInfo') == 'usageLimitExceeded'
+            and type(error.get('code')) is int and type(error.get('message')) is str
+            and set(message) == {'id', 'error'} and type(message['id']) is int and message['id'] == 3)
+
+
+def recover_once(database, task_id, generation, now, workspace, profile, server, *,
+                 expected_ticket=None, scheduled=None, canary=None):
     require(type(server) is FixtureAppServer, 'only the file-only Codex fixture is permitted')
+    require(canary is None or (type(canary) is FixtureCanaryGrant and scheduled is not None),
+            'canary-requires-explicit-fixture-grant-and-scheduled-wake')
     # The kernel lock covers the commit/send gap. SQLite still fences the durable ticket and lease.
     fd = os.open(database, os.O_RDONLY | os.O_NOFOLLOW)
     try:
@@ -249,7 +335,7 @@ def recover_once(database, task_id, generation, now, workspace, profile, server,
                     return RecoveryResult(task, reason or 'stale-wake')
             if ticket is not None:
                 return resume_fixture(store, task, ticket, now, workspace, profile, server,
-                                      reactive=scheduled is not None)
+                                      reactive=scheduled is not None, canary=canary)
             if task.state == State.RESUMING:
                 lease = LeaseCoordinator(store).current(task_id, generation)
                 if lease is not None:

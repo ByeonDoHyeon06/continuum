@@ -19,7 +19,7 @@ from continuum.quota_observer import MIN_SPACING, ShadowObserver
 from continuum.usage import ref
 from experiments.live.controller_restart_live import CODEX_VERSION, native_auth, native_binary
 from experiments.live.execution_control_trial import TrialError, launch_config
-from experiments.live.quota_pilot import initialize, shutdown, start_server
+from experiments.live.quota_pilot import changes, initialize, resources, shutdown, start_server
 
 PARAMS = {'excludeResetCreditDetails': True}
 FALLBACK_SECONDS = 30
@@ -90,7 +90,15 @@ async def observe(args, observer, binary, auth, deadline, report):
                     ticket = observer.claim(int(time()), discover=index == 0 and not strict)
                     if ticket is None or changed:
                         raise ProbeError('shadow-read-not-claimed')
+                    before = resources(child.pid)
+                    begin = monotonic()
+                    if begin >= deadline:
+                        raise ProbeError('wall-budget')
+                    report['quota_rpc_attempts'] = report.get('quota_rpc_attempts', 0) + 1
                     raw = await rpc.ask('account/rateLimits/read', PARAMS)
+                    attempt['rpc_seconds'] = monotonic() - begin
+                    attempt['process_after_reply'] = resources(child.pid)
+                    attempt['rpc_cpu'] = changes(before, attempt['process_after_reply'])
                     now = int(time())
                     scope = (args.model_scope, args.session_scope) if not index and not strict else None
                     if changed or not observer.ingest(ticket, raw, now, discovery_scope=scope):
