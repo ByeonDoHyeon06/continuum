@@ -347,7 +347,6 @@ class NativeWorkspaceTests(unittest.TestCase):
         import shlex
         import sys
         from continuum.lease import LeaseCoordinator
-        from continuum.lifecycle import ContractError
         from continuum.quota_observer import ShadowObserver
         from continuum.scheduler import PullScheduler
         from continuum.systemd_wake import SystemdWake, unit_id
@@ -371,36 +370,31 @@ class NativeWorkspaceTests(unittest.TestCase):
         current = self.observation_clock(request.stamp, 460)
         # Reconcile a fresh projection after the foreground Runtime has closed.
         self.assertEqual(host.scheduler.reconcile((ticket, ticket), current.now).remove, (ticket,))
-        lease = LeaseCoordinator(store, observation_only=True).claim(ticket, current.now)
-        self.assertIsNotNone(lease)
-        for coordinator in (LeaseCoordinator(store), LeaseCoordinator(store, observation_only=True)):
-            with self.assertRaises(ContractError):
-                coordinator.issue(lease, current.now)
-        with store._transaction():
-            store.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',
-                             (task.contract.task_id, 1))
         store.close()
 
         body = """
-from pathlib import Path
+from unittest.mock import patch
 from continuum.systemd_wake import ClockStamp
-from experiments.live.native_observation import callback
+from experiments.live.native_observation import main
 import sys
 db, fixture, key, boot, wall, mono = sys.argv[1:]
-stamp = ClockStamp(boot, int(wall), int(mono))
 current = ClockStamp(boot, int(wall) + 460 * 10**9, int(mono) + 460 * 10**9)
-print(callback(Path(db), Path(fixture), key, stamp, current))
+with patch.object(ClockStamp, 'read', return_value=current):
+    raise SystemExit(main(['--db', db, '--fixture', fixture, 'callback', key, boot, wall, mono]))
 """
         args = [sys.executable, '-c', body, str(self.db), str(fixture), unit_id(ticket),
                 request.stamp.boot, str(request.stamp.wall_ns), str(request.stamp.boottime_ns)]
-        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'shadow-observed')
+        first = json.loads(subprocess.check_output(args, cwd=project, text=True, timeout=5))
+        self.assertEqual(first['result'], 'shadow-observed')
         (fixture / 'reply.json').unlink()
-        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'wake-unavailable')
+        replay = json.loads(subprocess.check_output(args, cwd=project, text=True, timeout=5))
+        self.assertEqual(replay['result'], 'wake-unavailable')
         with closing(OfflineTaskStore(self.db, existing_only=True)) as reopened:
             final = reopened.get(task.contract.task_id, 1)
             self.assertEqual(final.state.value, 'waiting')
             self.assertEqual(final.checkpoint_digest, parked.checkpoint_digest)
             self.assertIsNone(final.wake_ref)
+            self.assertIsNone(LeaseCoordinator(reopened, observation_only=True).current(*native.key(final)))
         with closing(ShadowObserver(request.shadow)) as observer:
             view = observer.view(current.now)
             self.assertIsNone(view['eligible_to_resume'])
@@ -467,17 +461,26 @@ print(callback(Path(db), Path(fixture), key, stamp, current))
         self.assertEqual(callback(self.db, fixture, token, request.stamp, due), 'wake-unavailable')
 
     def test_cancelled_native_task_retires_shadow_wake(self):
+        from continuum.lease import LeaseCoordinator
+        from continuum.lifecycle import ContractError
         from continuum.systemd_wake import SystemdWake, unit_id
         from experiments.live.native_observation import callback
 
         store, task, request, fixture = self.observation_fixture()
         request.schedule(store, task)
         ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(request.stamp.now).future
+        reads = LeaseCoordinator(store, observation_only=True)
+        lease = reads.claim(ticket, ticket.due_at)
+        self.assertIsNotNone(lease)
+        for coordinator in (LeaseCoordinator(store), reads):
+            with self.assertRaises(ContractError):
+                coordinator.issue(lease, ticket.due_at)
         status, task_status = self.cli(['cancel', '--task', task.contract.task_id, '--confirm'])
         self.assertEqual((status, task_status['state']), (0, 'canceled'))
         (fixture / 'reply.json').unlink()
         self.assertEqual(callback(self.db, fixture, unit_id(ticket), request.stamp,
                                   self.observation_clock(request.stamp, 460)), 'wake-unavailable')
+        self.assertIsNone(reads.current(*native.key(task)))
 
     def test_native_read_rejected_by_provider_scope_is_not_retried(self):
         from continuum.quota_observer import ShadowObserver
