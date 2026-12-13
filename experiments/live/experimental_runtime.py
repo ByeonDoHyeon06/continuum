@@ -28,7 +28,7 @@ from continuum.operator import _events, _summary
 from continuum.portability import CriterionEvidence
 from experiments.live.controller_restart_live import CODEX_VERSION, authority_ref, native_auth, native_binary
 from experiments.live.execution_control_trial import (
-    EFFORTS, Rpc, TrialError, digest, durable_new, encoded, launch_config, require, running_server,
+    EFFORTS, TOKEN_FIELDS, Rpc, TrialError, digest, durable_new, encoded, launch_config, require, running_server,
     setting_slug, settings, test_profile_hashes, verify_initial_scope, verify_profile_unchanged,
     verify_test_config,
 )
@@ -80,7 +80,7 @@ def approved_request(args, database):
             'explicit-bounded-experimental-confirmation-required')
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', args.task) is not None,
             'unsupported-experimental-task-id')
-    require(setting_slug(args.model) and args.effort in EFFORTS, 'explicit-model-and-effort-required')
+    require(setting_slug(args.model) and (args.effort == 'default' or args.effort in EFFORTS), 'explicit-model-and-effort-required')
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.(md|py)', args.target) is not None,
             'one-new-top-level-markdown-or-python-file-required')
     criteria = args.require_text
@@ -103,7 +103,7 @@ def approved_request(args, database):
     require(0 < len(request) <= MAX_TEXT and request.strip(), 'bounded-nonempty-request-required')
     return {'request': request.decode('utf-8'), 'workspace': str(root), 'target': args.target,
             'required_text': criteria, 'baseline': asdict(capture_workspace(root, (), explicitly_authorized=True)),
-            'model': args.model, 'effort': args.effort, 'budget_seconds': args.seconds}
+            'model': args.model, 'effort': None if args.effort == 'default' else args.effort, 'budget_seconds': args.seconds}
 
 
 def native_environment():
@@ -203,6 +203,17 @@ def operator_command(store, task, args, database):
 
 
 class ExperimentalRPC(Rpc):
+    def __init__(self, process, trial):
+        super().__init__(process, trial)
+        if process is not None:
+            trial.server_pid = process.pid
+
+    async def submit(self, method, params):
+        counts = self.trial.report['rpc_attempts']
+        counts[method] = counts.get(method, 0) + 1
+        self.trial.record(method + '-submitted')
+        return await super().submit(method, params)
+
     async def event(self, message):
         method, params = message['method'], message.get('params', {})
         run = self.trial
@@ -221,14 +232,16 @@ class Run:
         self.store, self.options, self.root = store, options, root
         self.workspace = Path(options['workspace'])
         self.draft = root / 'draft'
-        self.deadline = monotonic() + options['budget_seconds'] - 5
+        self.started = monotonic()
+        self.deadline = self.started + options['budget_seconds'] - 5
         self.expiry = timestamp() + options['budget_seconds']
         self.task = self.thread_id = self.turn = self.terminal = self.call = self.draft_digest = None
         self.effects = {}
         self.limit_events = []
         self.error_seen = False
         self.interrupt = None
-        self.report = {}
+        self.server_pid = None
+        self.report = {'rpc_attempts': {}, 'timings_seconds': {}, 'native_retry_signals': 0}
 
     def remaining(self):
         left = self.deadline - monotonic()
@@ -236,7 +249,22 @@ class Run:
         return left
 
     def record(self, event):
-        self.report[event] = True
+        self.report['timings_seconds'][event] = round(monotonic() - self.started, 6)
+
+    def measurements(self):
+        if self.server_pid is not None:
+            try:
+                os.killpg(self.server_pid, 0)
+            except ProcessLookupError:
+                self.report['server_process_group_empty'] = True
+            except PermissionError:
+                self.report['server_process_group_empty'] = False
+            else:
+                self.report['server_process_group_empty'] = False
+        return self.report | {'runtime_seconds': round(monotonic() - self.started, 6),
+                              'native_turn_status': self.terminal['status'] if self.terminal else None,
+                              'staged_effects': len(self.effects),
+                              'unsettled_effects': sum(effect is None for effect in self.effects.values())}
 
     def stage(self, params):
         self.remaining()
@@ -256,6 +284,13 @@ class Run:
         self.call, self.draft_digest = call, digest(raw)
 
     def observe(self, method, params):
+        if method == 'thread/tokenUsage/updated':
+            if params.get('threadId') == self.thread_id and self.turn and params.get('turnId') == self.turn:
+                usage = params.get('tokenUsage', {}).get('total', {})
+                self.report['native_token_totals'] = {
+                    name: usage[name] for name in TOKEN_FIELDS if type(usage.get(name)) is int
+                }
+            return
         if method == 'account/updated':
             require(params.get('reason') == 'workspaceRoutingReady' and self.task is None,
                     'experimental-account-scope-changed')
@@ -276,17 +311,21 @@ class Run:
             require(self.turn is None and isinstance(turn_id, str) and 0 < len(turn_id) <= 128,
                     'unexpected-native-turn')
             self.turn = turn_id
+            self.record('turn-started')
             return
         if method == 'turn/completed':
             turn = params['turn']
             require(self.turn is not None and turn['id'] == self.turn
                     and turn['status'] in ('completed', 'failed', 'interrupted'), 'invalid-terminal-event')
             self.terminal = turn
+            self.record('turn-terminal')
         else:
             require(self.turn is not None and params.get('turnId') == self.turn, 'foreign-native-turn')
             if method == 'error':
                 require(len(self.limit_events) < 16, 'too-many-native-errors')
                 self.error_seen = True
+                if params.get('willRetry') is True:
+                    self.report['native_retry_signals'] += 1
             else:
                 item = params['item']
                 require(item.get('type') in ('userMessage', 'agentMessage', 'reasoning', 'dynamicToolCall'),
@@ -315,6 +354,7 @@ class Run:
                 'expected-new-idle-persistent-thread')
         require((binding['model'], binding['reasoningEffort']) == (self.options['model'], self.options['effort']),
                 'approved-model-or-effort-mismatch')
+        self.report['effective_settings'] = {key: binding[key] for key in ('model', 'reasoningEffort', 'serviceTier')}
         workspace_id = self.options['baseline']['root_digest']
         grant = 'experimental:' + secrets.token_hex(16)
         approved = self.options | {'session_root': str(self.root)}
@@ -326,6 +366,7 @@ class Run:
                                      digest(encoded(binding)), 'experimental-local-controller',
                                      grant, 1, grant, ('read', 'write'), ('code',))
         self.task = self.store.register(contract, execution, timestamp(), experimental_request=approved)
+        self.record('sqlite-request-registered')
 
     async def run_turn(self, rpc):
         self.remaining()
@@ -334,10 +375,13 @@ class Run:
         # committed afterwards is handled as an exact-Turn interrupt.
         with self.store._transaction():
             require(self.store._load(key(self.task)).state == State.RUNNING, 'experimental-start-revoked')
-            request = await rpc.submit('turn/start', {
-                'threadId': self.thread_id, 'effort': self.options['effort'],
+            params = {
+                'threadId': self.thread_id,
                 'input': [{'type': 'text', 'text': self.options['request'], 'text_elements': []}],
-            })
+            }
+            if self.options['effort'] is not None:
+                params['effort'] = self.options['effort']
+            request = await rpc.submit('turn/start', params)
         result = await rpc.result(request, seconds=min(25, self.remaining()))
         acknowledged = result['turn']['id']
         require(isinstance(acknowledged, str) and bool(acknowledged), 'invalid-turn-receipt')
@@ -475,7 +519,10 @@ async def execute_run(run, task_id, binary, auth):
         outcome, history = await run.run_turn(server)
         verify_profile_unchanged(config.parent, profile)
         require(authority_ref(auth) == initial_auth, 'chatgpt-auth-provenance-changed')
-    return run.finalize(outcome, history)
+    run.record('app-server-exited')
+    task = run.finalize(outcome, history)
+    run.record('durable-outcome')
+    return task
 
 
 def run_cli(store, args, database):
@@ -492,14 +539,15 @@ def run_cli(store, args, database):
         run = Run(store, options, root)
         try:
             task = asyncio.run(execute_run(run, args.task, binary, auth))
-            return operator_status(store, task)
+            return operator_status(store, task) | {'execution': run.measurements()}
         except (TrialError, ContractError, OSError, ValueError, TypeError, KeyError, AttributeError, KeyboardInterrupt) as exc:
-            if run.task is None:
-                raise ContractError('experimental-native-preflight-failed') from exc
-            task = store.get(*key(run.task))
             reason = str(exc) if type(exc) is TrialError else 'experimental-native-outcome-unverified'
+            if run.task is None:
+                return {'mode': 'codex-experimental', 'state': 'rejected', 'failure': reason,
+                        'execution': run.measurements()}
+            task = store.get(*key(run.task))
             if task.state == State.CANCELED and task.attempt == 0:
-                return operator_status(store, task)
+                return operator_status(store, task) | {'execution': run.measurements()}
             if task.state not in TERMINAL and task.state != State.WAITING:
                 task = change(store, task, Action.BLOCK, evidence_ref=reason)
-            return operator_status(store, task) | {'failure': reason}
+            return operator_status(store, task) | {'failure': reason, 'execution': run.measurements()}

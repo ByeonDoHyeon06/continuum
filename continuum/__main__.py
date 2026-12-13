@@ -106,7 +106,7 @@ def main(argv=None):
             finally:
                 store.close()
         print(json.dumps(result, indent=2, ensure_ascii=True))
-        return int(args.command == 'run' and result['state'] in ('blocked', 'failed'))
+        return int(args.command == 'run' and result['state'] in ('blocked', 'failed', 'rejected'))
     except (ContractError, OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         # Avoid echoing user-provided refs or raw database errors.
         message = ('experimental execution rejected or state unavailable.' if args.command == 'run'

@@ -107,7 +107,7 @@ class Scenario(runtime.ExperimentalRPC):
         if method == 'mcpServerStatus/list':
             return {'data': [], 'nextCursor': None}
         if method == 'thread/start':
-            return {'thread': thread, 'model': 'fixture-model', 'reasoningEffort': 'medium',
+            return {'thread': thread, 'model': 'fixture-model', 'reasoningEffort': self.trial.options['effort'],
                     'modelProvider': 'openai', 'serviceTier': None, 'cwd': str(self.trial.workspace),
                     'runtimeWorkspaceRoots': [], 'approvalPolicy': 'never', 'approvalsReviewer': 'user',
                     'sandbox': {'type': 'readOnly', 'networkAccess': False},
@@ -197,6 +197,16 @@ class ExperimentalRuntimeTests(unittest.TestCase):
         self.assertTrue(data['checkpoint_verified'])
         Path(data['verified_draft']).write_text('tampered')
         self.assertEqual(self.cli(['status', *self.selection, '--recovery']), (1, None))
+
+    def test_default_effort_preserves_unset_wire_field(self):
+        self.start[self.start.index('--effort') + 1] = 'default'
+        result = self.run_case('completed')[1]
+        self.assertEqual((result['state'], result['execution']['effective_settings']['reasoningEffort']),
+                         ('completed', None))
+        params, = [params for method, params in self.server.methods if method == 'turn/start']
+        self.assertNotIn('effort', params)
+        profile = (self.server.trial.root / 'codex-home' / 'config.toml').read_text()
+        self.assertNotIn('model_reasoning_effort', profile)
 
     def test_denial_before_any_tool_still_parks_a_clean_checkpoint(self):
         self.assertEqual(self.run_case('limit-no-draft')[1]['state'], 'waiting')
