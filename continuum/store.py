@@ -175,6 +175,27 @@ class OfflineTaskStore:
             raise ContractError('inconsistent transfer status')
         return intent
 
+    @staticmethod
+    def _wake_expiry(task, payload):
+        if not is_experimental(task):
+            return task.contract.expires_at
+        grant = payload.get('read_grant')
+        event = payload.get('event', {})
+        if (type(grant) is not dict or event.get('action') != Action.OBSERVE_AT.value
+                or task.wake_ref != 'observe:' + _hash(canonical(grant))
+                or grant.get('checkpoint') != task.checkpoint_digest
+                or grant.get('binding') != fingerprint(task.binding)
+                or type(grant.get('expires_at')) is not int):
+            raise ContractError('invalid read-only wake grant')
+        return grant['expires_at']
+
+    def _read_grant(self, task):
+        row = self._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
+                        (*_key(task), task.revision))
+        payload = json.loads(row['payload'])
+        self._wake_expiry(task, payload)
+        return payload['read_grant']
+
     def _load(self, key):
         if type(key[0]) is not str or not key[0].strip() or type(key[1]) is not int or not 1 <= key[1] <= (1 << 63)-1:
             raise ContractError('invalid task identity')
@@ -197,8 +218,11 @@ class OfflineTaskStore:
         wake = self._row('SELECT * FROM wakes WHERE task_id=? AND generation=? AND retired_revision IS NULL', key)
         if (wake is None) != (task.wake_ref is None) or (wake is not None and (wake['id'],wake['epoch'],wake['binding_id'],wake['revision']) != (task.wake_ref,task.ownership_epoch,task.binding.binding_id,task.revision)):
             raise ContractError('corrupt wake intent')
-        if wake is not None and (journal['kind'] != 'event' or json.loads(journal['payload']).get('due_at') != wake['due_at'] or not task.updated_at <= wake['due_at'] < task.contract.expires_at):
-            raise ContractError('corrupt wake eligibility time')
+        if wake is not None:
+            payload = json.loads(journal['payload'])
+            if (journal['kind'] != 'event' or payload.get('due_at') != wake['due_at']
+                    or not task.updated_at <= wake['due_at'] < self._wake_expiry(task, payload)):
+                raise ContractError('corrupt wake eligibility time')
         if task.last_transfer_ref is not None:
             self._intent(task)
         pending = self._row("SELECT id FROM transfers WHERE task_id=? AND generation=? AND status='prepared'", key)
@@ -263,7 +287,8 @@ class OfflineTaskStore:
             if old.wake_ref is not None:
                 self.db.execute('UPDATE wakes SET retired_revision=? WHERE id=? AND retired_revision IS NULL', (new.revision,old.wake_ref))
             if new.wake_ref is not None:
-                if type(due_at) is not int or not new.updated_at <= due_at < new.contract.expires_at:
+                expires = self._wake_expiry(new, json.loads(payload))
+                if type(due_at) is not int or not new.updated_at <= due_at < expires:
                     raise ContractError('invalid wake eligibility time')
                 self.db.execute('INSERT INTO wakes VALUES(?,?,?,?,?,?,?,NULL)', (new.wake_ref,*_key(new),new.revision,new.ownership_epoch,new.binding.binding_id,due_at))
             elif due_at is not None:
@@ -284,6 +309,8 @@ class OfflineTaskStore:
         encode(event)
         with self._transaction():
             task = self._load((event.task_id,event.generation))
+            if event.action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
+                raise ContractError('read-only wake requires coordinated observation')
             if event.action == Action.TRIAL_WAKE:
                 raise ContractError('trial wake requires fenced lease issuance')
             if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):
@@ -393,9 +420,12 @@ class OfflineTaskStore:
                                'host_observation':asdict(observation) if observation is not None else None})
             return RecoveryResult(self._commit(task,new,'event',payload),plan.reason,plan.action)
 
-    def pending_wake(self, task_id, generation):
+    def pending_wake(self, task_id, generation, *, at=None):
         with self._transaction(False):
             task = self._load((task_id,generation))
+            if (at is not None and is_experimental(task) and task.wake_ref
+                    and not task.updated_at <= at < self._read_grant(task)['expires_at']):
+                return None
             row = self._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
             return dict(row) if row is not None else None
 

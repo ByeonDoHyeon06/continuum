@@ -284,3 +284,238 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual((status, result['state'], result['failure']),
                          (1, 'blocked', 'profile-file-changed:config.toml'))
         self.assertNotIn('command/exec', [method for method, _ in self.server.methods])
+
+    def observation_fixture(self):
+        status, output = self.run_case('limit')
+        self.assertEqual(output['execution']['observation'], 'not-scheduled-scope-or-read-approval-unverified')
+        self.assertEqual((status, output['state'], output['wake_due_at']), (0, 'waiting', None))
+        self.assertFalse(self.server.running)
+        store = self.enterContext(closing(OfflineTaskStore(self.db, existing_only=True)))
+        task = store.get(output['task'], 1)
+        request, fixture = self.approved_observation(task)
+        return store, task, request, fixture
+
+    def approved_observation(self, task):
+        from dataclasses import asdict
+        from continuum.portability import fingerprint
+        from continuum.quota_observer import ShadowObserver
+        from continuum.systemd_wake import ClockStamp
+        from experiments.live.native_observation import FixtureScope, NativeObservation, ReadApproval, scope_digest
+        from test_codex_quota_shadow import result as quota_result
+
+        now = task.updated_at
+        stamp = ClockStamp('a' * 32, now * 10**9, 20 * 10**9)
+        scope = FixtureScope('native-id', task.binding.account_ref, 'fixture-model', task.binding.session_id,
+                             (300, 10080))
+        shadow = self.db.parent / 'shadow.db'
+        with closing(ShadowObserver(shadow)) as observer:
+            observer.bind(scope.provider_account, scope.model, scope.thread, now)
+            ticket = observer.claim(now)
+            self.assertTrue(observer.ingest(ticket, quota_result(
+                short_reset=now + 200, long_reset=now + 400), now))
+        fixture = self.db.parent / 'probe'
+        fixture.mkdir(mode=0o700)
+        (fixture / 'scope.json').write_text(json.dumps(asdict(scope)))
+        (fixture / 'reply.json').write_text(json.dumps({'id': 5, 'result': quota_result(
+            short=1, long=5, short_reset=now + 1300, long_reset=now + 2300)}))
+        approval = ReadApproval(fingerprint(task), scope_digest(scope), now + 620, True)
+        return NativeObservation(shadow, scope, approval, stamp), fixture
+
+    @staticmethod
+    def observation_clock(stamp, seconds, *, boot=None):
+        from continuum.systemd_wake import ClockStamp
+        return ClockStamp(boot or stamp.boot, stamp.wall_ns + seconds * 10**9,
+                          stamp.boottime_ns + seconds * 10**9)
+
+    def test_native_runtime_hands_off_only_after_its_server_stops(self):
+        reserve = native.NativeRun.reserve_observation
+
+        def provide_approved_fixture(run, parked):
+            self.assertFalse(self.server.running)
+            self.assertIsNotNone(parked.checkpoint_digest)
+            run.observation, _ = self.approved_observation(parked)
+            return reserve(run, parked)
+
+        with patch.object(native.NativeRun, 'reserve_observation', provide_approved_fixture):
+            code, result = self.run_case('limit')
+        self.assertEqual((code, result['state'], result['execution']['observation']),
+                         (0, 'waiting', 'read-wake-scheduled-offline'))
+        self.assertIsNotNone(result['next_recheck_at'])
+        self.assertIsNone(result['next_resume_at'])
+
+    def test_native_read_only_projection_and_fresh_process_callback(self):
+        import shlex
+        import sys
+        from continuum.lease import LeaseCoordinator
+        from continuum.lifecycle import ContractError
+        from continuum.quota_observer import ShadowObserver
+        from continuum.scheduler import PullScheduler
+        from continuum.systemd_wake import SystemdWake, unit_id
+
+        store, task, request, fixture = self.observation_fixture()
+        parked = request.schedule(store, task)
+        now = request.stamp.now
+        host = SystemdWake(store, observation_only=True)
+        ticket, = host.scheduler.snapshot(now).future
+        self.assertEqual(ticket.due_at, now + 460)
+        self.assertLess(task.contract.expires_at, ticket.due_at)
+        self.assertFalse(PullScheduler(store).snapshot(ticket.due_at).tickets)
+        self.assertEqual(self.cli(['status', '--task', task.contract.task_id])[1]['next_recheck_at'], ticket.due_at)
+        project = Path(__file__).resolve().parents[1]
+        service, timer = host.units(request.stamp, self.db, Path(sys.executable), project, fixture=fixture)
+        self.assertIn('Persistent=true', timer.content)
+        self.assertIn('TimeoutStartSec=30s', service.content)
+        command = next(line.split('=', 1)[1] for line in service.content.splitlines() if line.startswith('ExecStart='))
+        self.assertIn(unit_id(ticket), command)
+        self.assertEqual(shlex.split(command)[2], 'experiments.live.native_observation')
+        current = self.observation_clock(request.stamp, 460)
+        # Reconcile a fresh projection after the foreground Runtime has closed.
+        self.assertEqual(host.scheduler.reconcile((ticket, ticket), current.now).remove, (ticket,))
+        lease = LeaseCoordinator(store, observation_only=True).claim(ticket, current.now)
+        self.assertIsNotNone(lease)
+        for coordinator in (LeaseCoordinator(store), LeaseCoordinator(store, observation_only=True)):
+            with self.assertRaises(ContractError):
+                coordinator.issue(lease, current.now)
+        with store._transaction():
+            store.db.execute('DELETE FROM leases WHERE task_id=? AND generation=?',
+                             (task.contract.task_id, 1))
+        store.close()
+
+        body = """
+from pathlib import Path
+from continuum.systemd_wake import ClockStamp
+from experiments.live.native_observation import callback
+import sys
+db, fixture, key, boot, wall, mono = sys.argv[1:]
+stamp = ClockStamp(boot, int(wall), int(mono))
+current = ClockStamp(boot, int(wall) + 460 * 10**9, int(mono) + 460 * 10**9)
+print(callback(Path(db), Path(fixture), key, stamp, current))
+"""
+        args = [sys.executable, '-c', body, str(self.db), str(fixture), unit_id(ticket),
+                request.stamp.boot, str(request.stamp.wall_ns), str(request.stamp.boottime_ns)]
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'shadow-observed')
+        (fixture / 'reply.json').unlink()
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'wake-unavailable')
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as reopened:
+            final = reopened.get(task.contract.task_id, 1)
+            self.assertEqual(final.state.value, 'waiting')
+            self.assertEqual(final.checkpoint_digest, parked.checkpoint_digest)
+            self.assertIsNone(final.wake_ref)
+        with closing(ShadowObserver(request.shadow)) as observer:
+            view = observer.view(current.now)
+            self.assertIsNone(view['eligible_to_resume'])
+            self.assertIs(view['ordinary_usage_allowed'], False)
+            self.assertEqual([w['status'] for w in view['windows']],
+                             ['rollover-observed', 'rollover-observed'])
+
+    def test_native_observation_requires_exact_scope_and_explicit_approval(self):
+        from dataclasses import replace
+        from continuum.lifecycle import ContractError
+        from experiments.live.native_observation import NativeObservation, scope_digest
+
+        store, task, request, _ = self.observation_fixture()
+        approved = request.approval
+        for scope in (None, replace(request.scope, provider_account='other-account'),
+                      replace(request.scope, model='other-model'), replace(request.scope, thread='other-thread'),
+                      replace(request.scope, credential_ref='changed-authority'), replace(request.scope, periods=(300,))):
+            with self.subTest(scope=scope), self.assertRaises(ContractError):
+                auth = replace(approved, scope_digest=scope_digest(scope)) if scope is not None else approved
+                NativeObservation(request.shadow, scope, auth, request.stamp).schedule(store, task)
+        for auth in (replace(approved, confirmed=False), replace(approved, task_digest='stale'),
+                     replace(approved, expires_at=request.stamp.now + 460)):
+            with self.subTest(approval=auth), self.assertRaises(ContractError):
+                NativeObservation(request.shadow, request.scope, auth, request.stamp).schedule(store, task)
+        self.assertIsNone(store.pending_wake(task.contract.task_id, 1))
+
+    def test_native_observation_rejects_stale_sample_and_workspace_drift(self):
+        from continuum.lifecycle import ContractError
+        from experiments.live.native_observation import NativeObservation
+
+        store, task, request, _ = self.observation_fixture()
+        stale = NativeObservation(request.shadow, request.scope, request.approval,
+                                  self.observation_clock(request.stamp, 301))
+        with self.assertRaisesRegex(ContractError, 'native-shadow-denial-unverified'):
+            stale.schedule(store, task)
+        (self.server.trial.workspace / 'note.md').write_text('Concurrent mutation.\n')
+        with self.assertRaises(ContractError):
+            request.schedule(store, task)
+        self.assertIsNone(store.pending_wake(*native.key(task)))
+
+    def test_native_observation_rejects_reboot_expiry_and_authority_change(self):
+        from dataclasses import asdict, replace
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        store, task, request, fixture = self.observation_fixture()
+        request.schedule(store, task)
+        host = SystemdWake(store, observation_only=True)
+        ticket, = host.scheduler.snapshot(request.stamp.now).future
+        token = unit_id(ticket)
+        due = self.observation_clock(request.stamp, 460)
+        reboot = self.observation_clock(request.stamp, 460, boot='b' * 32)
+        self.assertEqual(callback(self.db, fixture, token, request.stamp,
+                                  self.observation_clock(request.stamp, 459)), 'wake-unavailable')
+        self.assertEqual(host.units(reboot, self.db, Path('/usr/bin/python3'), Path('/tmp'), fixture=fixture), ())
+        self.assertEqual(callback(self.db, fixture, token, request.stamp, reboot), 'clock-revalidation-required')
+        self.assertEqual(callback(self.db, fixture, token, request.stamp,
+                                  replace(due, wall_ns=due.wall_ns + 600 * 10**9)), 'clock-revalidation-required')
+        self.assertEqual(callback(self.db, fixture, token, request.stamp,
+                                  self.observation_clock(request.stamp, 620)), 'wake-unavailable')
+        (fixture / 'scope.json').write_text(json.dumps(asdict(replace(request.scope, credential_ref='changed'))))
+        (fixture / 'reply.json').unlink()
+        self.assertEqual(callback(self.db, fixture, token, request.stamp, due), 'read-scope-unverified')
+        self.assertEqual(callback(self.db, fixture, token, request.stamp, due), 'wake-unavailable')
+
+    def test_cancelled_native_task_retires_shadow_wake(self):
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        store, task, request, fixture = self.observation_fixture()
+        request.schedule(store, task)
+        ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(request.stamp.now).future
+        status, task_status = self.cli(['cancel', '--task', task.contract.task_id, '--confirm'])
+        self.assertEqual((status, task_status['state']), (0, 'canceled'))
+        (fixture / 'reply.json').unlink()
+        self.assertEqual(callback(self.db, fixture, unit_id(ticket), request.stamp,
+                                  self.observation_clock(request.stamp, 460)), 'wake-unavailable')
+
+    def test_native_read_rejected_by_provider_scope_is_not_retried(self):
+        from continuum.quota_observer import ShadowObserver
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        store, task, request, fixture = self.observation_fixture()
+        request.schedule(store, task)
+        ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(request.stamp.now).future
+        reply = fixture / 'reply.json'
+        original = reply.read_bytes()
+        reply.write_bytes(original.replace(b'native-id', b'other-id'))
+        due = self.observation_clock(request.stamp, 460)
+        args = self.db, fixture, unit_id(ticket), request.stamp, due
+        self.assertEqual(callback(*args), 'shadow-scope-or-response-unverified')
+        reply.write_bytes(original)
+        self.assertEqual(callback(*args), 'wake-unavailable')
+        with closing(ShadowObserver(request.shadow)) as observer:
+            view = observer.view(due.now)
+            self.assertIn('account-mismatch', view['issues'])
+            self.assertIsNone(view['eligible_to_resume'])
+        self.assertIsNone(store.pending_wake(task.contract.task_id, 1))
+
+    def test_native_observation_expires_without_retiring_manual_checkpoint(self):
+        from continuum.lifecycle import ContractError
+        from continuum.systemd_wake import SystemdWake
+        from experiments.live.native_observation import retire_observation
+
+        store, task, request, _ = self.observation_fixture()
+        parked = request.schedule(store, task)
+        expiry = request.approval.expires_at
+        with self.assertRaisesRegex(ContractError, 'revocation-requires-approval'):
+            retire_observation(store, parked, expiry - 1, confirmed=False)
+        scheduler = SystemdWake(store, observation_only=True).scheduler
+        ticket, = scheduler.snapshot(expiry - 1).due
+        self.assertEqual(scheduler.reconcile((ticket,), expiry).remove, (ticket,))
+        self.assertIsNone(store.pending_wake(*native.key(task), at=expiry))
+        final = retire_observation(store, parked, expiry, confirmed=False)
+        self.assertEqual(final.state, task.state)
+        self.assertEqual(final.checkpoint_digest, task.checkpoint_digest)
+        self.assertIsNone(store.pending_wake(*native.key(task)))

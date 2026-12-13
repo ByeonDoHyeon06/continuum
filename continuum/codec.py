@@ -98,7 +98,9 @@ def validate_task(task):
     for digest in (task.checkpoint_digest, task.pending_transfer_digest):
         if digest is not None and (len(digest) != 64 or any(x not in '0123456789abcdef' for x in digest)):
             raise ContractError('invalid task digest')
-    if (task.state == State.WAITING and not is_experimental(task)) != (task.wake_ref is not None):
+    if ((task.wake_ref is not None and task.state != State.WAITING)
+            or (task.state == State.WAITING and not is_experimental(task) and task.wake_ref is None)
+            or (is_experimental(task) and task.wake_ref is not None and not task.wake_ref.startswith('observe:'))):
         raise ContractError('inconsistent wake state')
     if task.state in (State.WAITING, State.RESUMING, State.TRANSFERRING) and task.checkpoint_ref is None:
         raise ContractError('missing checkpoint')

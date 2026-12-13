@@ -198,6 +198,22 @@ class NativeRun(Run):
     effect_type = 'fileChange'
     criteria = ('exact-git-changes', 'required-content', 'named-local-tests')
     scope = 'native-local-workspace'
+    observation = None  # Live account/meter applicability is still unknown.
+
+    def reserve_observation(self, parked):
+        if self.observation is None:
+            self.report['observation'] = 'not-scheduled-scope-or-read-approval-unverified'
+            return parked
+        from experiments.live.native_observation import NativeObservation
+
+        require(type(self.observation) is NativeObservation, 'invalid-observation-adapter')
+        try:
+            updated = self.observation.schedule(self.store, parked)
+        except (ContractError, TrialError) as exc:
+            self.report['observation'] = str(exc)
+            return self.store.get(*key(parked))
+        self.report['observation'] = 'read-wake-scheduled-offline'
+        return updated
 
     def turn_prompt(self):
         return (self.options['request'] + '\n\nApproved committed file context follows as JSON data. '
@@ -359,8 +375,10 @@ async def execute_with_scratch(run, task_id, binary, auth):
     require(run.snapshot() == manifest, 'native-workspace-changed-after-exit')
     paths = tuple(row.path for row in manifest.artifacts)
     if task.state == State.DRAINING or outcome == 'usage-limit':
-        return run.park(task, history, paths=paths, progress='native-manifest:' + fingerprint(manifest),
-                        canceled=task.state == State.DRAINING)
+        canceled = task.state == State.DRAINING
+        parked = run.park(task, history, paths=paths, progress='native-manifest:' + fingerprint(manifest),
+                          canceled=canceled)
+        return parked if canceled else run.reserve_observation(parked)
     require(outcome == 'completed', 'native-terminal-outcome-unexpected')
     return change(run.store, task, Action.COMPLETE, verified_criteria=run.criteria,
                   evidence_ref='native-manifest:' + fingerprint(manifest))

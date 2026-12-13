@@ -77,10 +77,13 @@ class RegistrationDiff:
 
 class PullScheduler:
     """Explicitly polled offline backend; no timers, leases or host invocation."""
-    def __init__(self, store, *, restart_trial=False):
+    def __init__(self, store, *, restart_trial=False, observation_only=False):
         if type(store) is not OfflineTaskStore or type(restart_trial) is not bool:
             raise ContractError('offline store required')
+        if type(observation_only) is not bool or observation_only and restart_trial:
+            raise ContractError('invalid scheduler projection lane')
         self.store=store; self.restart_trial=restart_trial
+        self.observation_only = observation_only
 
     def _entry(self,task,now):
         if task.state!=State.WAITING:
@@ -88,7 +91,21 @@ class PullScheduler:
         def exclude(reason):
             return None,Exclusion(*_key(task),reason)
         if is_experimental(task):
-            return exclude('experimental-manual-recovery-only')
+            if not self.observation_only or task.wake_ref is None:
+                return exclude('experimental-manual-recovery-only')
+            if now < task.updated_at:
+                return exclude('clock-regressed')
+            grant = self.store._read_grant(task)
+            if now >= grant['expires_at']:
+                return exclude('read-authorization-expired')
+            row = self.store._row('SELECT due_at FROM wakes WHERE id=? AND retired_revision IS NULL', (task.wake_ref,))
+            if row is None:
+                raise ContractError('missing observation wake')
+            return WakeTicket(*_key(task), task.revision, task.attempt, task.ownership_epoch,
+                              task.binding.binding_id, task.checkpoint_digest, fingerprint(task),
+                              task.wake_ref, row['due_at'], grant['expires_at']), None
+        if self.observation_only:
+            return exclude('outside-observation-lane')
         if task.wake_ref is None:
             raise ContractError('waiting task without wake')
         if now<task.updated_at: return exclude('clock-regressed')

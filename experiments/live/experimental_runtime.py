@@ -148,8 +148,10 @@ def operator_status(store, task, *, database=None):
         with owner(database) as free:
             if free:
                 reason = 'controller-unavailable-review-native-state'
-    return _summary(task, None) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
-                                   'next_recheck_at': None, 'next_resume_at': None, 'auto_resume': False}
+    wake = store.pending_wake(*key(task), at=int(time())) if task.wake_ref else None
+    due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
+    return _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
+                                 'next_recheck_at': due, 'next_resume_at': None, 'auto_resume': False}
 
 
 def operator_command(store, task, args, database):
