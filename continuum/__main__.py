@@ -57,13 +57,13 @@ def main(argv=None):
             p.add_argument('--check-local', action='store_true')
     for name in ('status', 'history', 'cancel'):
         p = sub.add_parser(name)
-        p.add_argument('--db', required=True, help='existing private Continuum database')
+        p.add_argument('--db', help='private Continuum database (default: local state)')
         p.add_argument('--task', required=name != 'status')
-        p.add_argument('--generation', required=name != 'status', type=int)
+        p.add_argument('--generation', type=int)
         if name == 'status':
             p.add_argument('--recovery', action='store_true', help='show private experimental manual recovery information')
         if name == 'cancel':
-            p.add_argument('--revision', required=True, type=int)
+            p.add_argument('--revision', type=int)
             p.add_argument('--at', type=int, help='required only for simulation time')
             p.add_argument('--confirm', action='store_true', required=True)
     register = sub.add_parser('register', help='confirm a private Codex task registration')
@@ -81,6 +81,19 @@ def main(argv=None):
     experimental.add_argument('--seconds', type=int, default=120)
     experimental.add_argument('--experimental', action='store_true', required=True)
     experimental.add_argument('--confirm', action='store_true', required=True)
+    native = sub.add_parser('run-native', help='preview or run one managed native Codex task')
+    native.add_argument('request')
+    native.add_argument('--db')
+    native.add_argument('--change', action='append', required=True, metavar='FILE')
+    native.add_argument('--require-text', action='append', required=True, metavar='FILE=TEXT')
+    native.add_argument('--test', required=True, metavar='TEST_FILE')
+    native.add_argument('--min-tests', type=int, default=1)
+    native.add_argument('--model')
+    native.add_argument('--effort')
+    native.add_argument('--seconds', type=int, default=120)
+    approve = native.add_mutually_exclusive_group()
+    approve.add_argument('--preview', action='store_true')
+    approve.add_argument('--approve', metavar='PREVIEW_DIGEST')
     cleanup = sub.add_parser('cleanup', help='retire Codex registrations and preserve the audit')
     cleanup.add_argument('--db', required=True)
     cleanup.add_argument('--confirm', action='store_true', required=True)
@@ -99,17 +112,29 @@ def main(argv=None):
                 result = local_codex_status()
             else:
                 result = setup_status(args.provider, cli_version=args.cli_version)
-        else:
-            store = OfflineTaskStore(args.db, existing_only=args.command not in ('register', 'run'))
+        elif args.command == 'run-native':
             try:
-                result = task_command(store, args)
-            finally:
-                store.close()
+                from experiments.live import native_workspace
+                result = native_workspace.run_cli(args)
+            except (ImportError, RuntimeError) as exc:
+                raise ContractError('native workspace preflight refused') from exc
+        else:
+            default = args.db is None
+            if default:
+                args.db = str(experimental_runtime().default_database())
+            if default and args.command == 'status' and args.task is None and not Path(args.db).exists():
+                result = {'mode': 'codex-local', 'tasks': []}
+            else:
+                store = OfflineTaskStore(args.db, existing_only=args.command not in ('register', 'run'))
+                try:
+                    result = task_command(store, args)
+                finally:
+                    store.close()
         print(json.dumps(result, indent=2, ensure_ascii=True))
-        return int(args.command == 'run' and result['state'] in ('blocked', 'failed', 'rejected'))
-    except (ContractError, OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+        return int(args.command in ('run', 'run-native') and result['state'] in ('blocked', 'failed', 'rejected'))
+    except (ContractError, OSError, sqlite3.Error, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         # Avoid echoing user-provided refs or raw database errors.
-        message = ('experimental execution rejected or state unavailable.' if args.command == 'run'
+        message = ('experimental execution rejected or state unavailable.' if args.command in ('run', 'run-native')
                    else 'offline operation rejected or state unavailable.')
         print('Continuum: ' + message, file=sys.stderr)
         return 1
@@ -145,9 +170,11 @@ def task_command(store, args):
                                    for row in rows)
             result['mode'] = 'codex-local'
         return result
-    if args.task is None or args.generation is None:
-        raise ContractError('task and generation are required together')
-    task = store.get(args.task, args.generation)
+    if args.task is None:
+        raise ContractError('a task identifier is required')
+    task = store.get(args.task, args.generation if args.generation is not None else 1)
+    if args.generation is None and not is_experimental(task):
+        raise ContractError('generation is required for this task')
     if is_experimental(task):
         try:
             return experimental_runtime().operator_command(store, task, args, Path(args.db).absolute())

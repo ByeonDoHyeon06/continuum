@@ -1,0 +1,39 @@
+diff --git a/experiments/live/experimental_runtime.py b/experiments/live/experimental_runtime.py
+index 40f5994..6965275 100644
+--- a/experiments/live/experimental_runtime.py
++++ b/experiments/live/experimental_runtime.py
+@@ -149,6 +149,7 @@ def operator_status(store, task, *, database=None):
+             if free:
+                 reason = 'controller-unavailable-review-native-state'
+     return _summary(task, None) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
++                                   'manual_recovery_required': task.state in (State.WAITING, State.BLOCKED),
+                                    'next_recheck_at': None, 'next_resume_at': None, 'auto_resume': False}
+ 
+ 
+diff --git a/tests/test_experimental_runtime.py b/tests/test_experimental_runtime.py
+index 57e44b7..f758cdf 100644
+--- a/tests/test_experimental_runtime.py
++++ b/tests/test_experimental_runtime.py
+@@ -198,6 +198,22 @@ class ExperimentalRuntimeTests(unittest.TestCase):
+         Path(data['verified_draft']).write_text('tampered')
+         self.assertEqual(self.cli(['status', *self.selection, '--recovery']), (1, None))
+ 
++    def test_status_exposes_manual_recovery_required(self):
++        task_index = self.start.index('--task') + 1
++        for outcome, state, required in (
++            ('usage-limit', 'waiting', True),
++            ('other-error', 'blocked', True),
++            ('completed', 'completed', False),
++        ):
++            with self.subTest(state=state):
++                self.start[task_index] = outcome
++                self.run_case(outcome)
++                code, status = self.cli(['status', '--db', str(self.database),
++                                         '--task', outcome, '--generation', '1'])
++                self.assertEqual(code, 0)
++                self.assertEqual(status['state'], state)
++                self.assertIs(status['manual_recovery_required'], required)
++
+     def test_default_effort_preserves_unset_wire_field(self):
+         self.start[self.start.index('--effort') + 1] = 'default'
+         result = self.run_case('completed')[1]

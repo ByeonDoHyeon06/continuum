@@ -1,0 +1,79 @@
+{
+  "result": "rejected-before-turn",
+  "failure": "profile-file-changed:config.toml",
+  "runtime_source": "c06e26bcb864bfaf30f2d1e122d285981f0f4188",
+  "cli_exit_code": 1,
+  "budget_seconds": 120,
+  "selected_model": "gpt-6.2-sol",
+  "selected_reasoning_effort": null,
+  "effective_model_and_effort_verified": false,
+  "measurements": {
+    "wall_seconds": 2.03,
+    "user_seconds": 0.53,
+    "system_seconds": 0.57,
+    "max_rss_kib": 137772.0
+  },
+  "execution": {
+    "rpc_attempts": {
+      "initialize": 1,
+      "account/read": 1,
+      "config/read": 1,
+      "mcpServerStatus/list": 1,
+      "thread/start": 1
+    },
+    "timings_seconds": {
+      "initialize-submitted": 0.002295,
+      "account/read-submitted": 0.173043,
+      "config/read-submitted": 1.409229,
+      "mcpServerStatus/list-submitted": 1.415056,
+      "named-profile-and-empty-mcp-verified": 1.418221,
+      "thread/start-submitted": 1.418468
+    },
+    "native_retry_signals": 0,
+    "last_client_rpc": "thread/start",
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.01900267880409956
+      }
+    ],
+    "server_process_group_empty": true,
+    "runtime_seconds": 1.596313,
+    "native_turn_status": null,
+    "staged_effects": 0,
+    "unsettled_effects": 0
+  },
+  "profile_reconstruction": {
+    "before_sha256": "b6ccbab1ddc150c32f1aae60c2d8554084ff9d1df93f057072ebfa62adb68387",
+    "after_sha256": "c54e5fc6bf634db7a1edd129ded230462a01f984c3f0c9a18dcf6b4d703387cf",
+    "byte_change_append_only": true,
+    "redacted_appended_text": "[projects.\"<managed-workspace>\"]\ntrust_level = \"trusted\"",
+    "only_semantic_delta": "projects.<managed-workspace>.trust_level = trusted",
+    "environments_unchanged": true
+  },
+  "verification": {
+    "sqlite_rows": {
+      "tasks": 0,
+      "journal": 0,
+      "bindings": 0,
+      "wakes": 0,
+      "leases": 0,
+      "checkpoints": 0,
+      "quota_checks": 0
+    },
+    "git_head_unchanged": true,
+    "changed_files": 0,
+    "checkout_has_no_remotes": true,
+    "persistent_rollouts_found": 0,
+    "verification_scratch_cleaned": true,
+    "model_turns": 0,
+    "designated_tests": 0,
+    "native_interrupts": 0,
+    "quota_rpcs": 0,
+    "automatic_retries": 0,
+    "native_file_edits": 0,
+    "natural_usage_limit_observed": false,
+    "active_cancellation": "not-run-prerequisite"
+  }
+}

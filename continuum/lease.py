@@ -4,7 +4,7 @@ import secrets
 
 from .codec import canonical, decode, encode
 from .handoff import NativeContinuation, native_continuation
-from .lifecycle import Action, ContractError, Event, State, _digest, is_restart_trial
+from .lifecycle import Action, ContractError, Event, State, _digest, is_experimental, is_restart_trial
 from .portability import fingerprint
 from .reconciliation import HostObservation, RecoveryResult, assess
 from .scheduler import PullScheduler, WakeTicket, _time
@@ -65,9 +65,11 @@ class IssueResult:
 
 class LeaseCoordinator:
     """One local fake-worker coordinator; never sends a host request."""
-    def __init__(self,store,*,restart_trial=False):
+    def __init__(self,store,*,restart_trial=False,observation_only=False):
         if type(store) is not OfflineTaskStore: raise ContractError('offline store required')
-        self.store=store; self.scheduler=PullScheduler(store,restart_trial=restart_trial)
+        self.store=store; self.scheduler=PullScheduler(
+            store, restart_trial=restart_trial, observation_only=observation_only)
+        self.observation_only = observation_only
         self.restart_trial=restart_trial
 
     @staticmethod
@@ -127,11 +129,13 @@ class LeaseCoordinator:
         return lease
 
     def _require(self,lease):
+        if self.observation_only:
+            raise ContractError('read-only leases cannot dispatch or resolve a model command')
         if type(lease) is not Lease: raise ContractError('invalid lease')
         key=self._key(lease.ticket)
         if self._get(key)!=lease: raise ContractError('stale lease')
         task = self.store._load(key)
-        if self.restart_trial != is_restart_trial(task):
+        if is_experimental(task) or self.restart_trial != is_restart_trial(task):
             raise ContractError('lease is outside this recovery lane')
         return task
 

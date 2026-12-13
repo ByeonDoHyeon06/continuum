@@ -194,9 +194,11 @@ class ShadowObserver:
         state = self._load(now)
         return 0 if state.last_poll_at is None else max(0, state.last_poll_at + MIN_SPACING - now)
 
-    def claim(self, now, *, discover=False):
+    def claim(self, now, *, discover=False, expected=None):
         with self._transaction():
             state = self._load(now)
+            if expected is not None and state != expected:
+                return None
             due = self._due(state)
             if discover:
                 # Each explicit watch connection may take a single initial read

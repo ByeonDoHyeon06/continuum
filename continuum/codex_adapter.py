@@ -213,7 +213,7 @@ def limit_failure_fixture(raw, binding, thread, *, effect_type='fileChange'):
     """Verify a terminal usage-limit transcript and settled local file items."""
     from .lifecycle import EXPERIMENTAL_PROVIDER
     if not (type(binding) is ExecutionBinding and binding.provider == EXPERIMENTAL_PROVIDER
-            and effect_type == 'dynamicToolCall'):
+            and effect_type in ('dynamicToolCall', 'fileChange')):
         _binding(binding)
         if effect_type != 'fileChange':
             raise ContractError('unsupported limit effect type')

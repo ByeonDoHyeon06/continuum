@@ -24,6 +24,8 @@ class Action(str, Enum):
     START = 'start'
     DRAIN = 'drain'
     CHECKPOINT = 'checkpoint'
+    OBSERVE_AT = 'observe_at'
+    RETIRE_OBSERVATION = 'retire_observation'
     DEFER = 'defer'
     WAKE = 'wake'
     TRIAL_WAKE = 'trial_wake'
@@ -218,7 +220,8 @@ _TRANSITIONS = {
                     Action.COMPLETE: State.COMPLETED},
     State.DRAINING: {Action.CHECKPOINT: State.WAITING, Action.TURN_ENDED: State.DRAINING,
                      Action.COMPLETE: State.COMPLETED},
-    State.WAITING: {Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING,
+    State.WAITING: {Action.OBSERVE_AT: State.WAITING, Action.RETIRE_OBSERVATION: State.WAITING,
+                    Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING,
                     Action.TRIAL_WAKE: State.RESUMING},
     State.RESUMING: {Action.LAUNCHED: State.RUNNING, Action.QUOTA_DENIED: State.WAITING},
     State.TRANSFERRING: {},
@@ -290,7 +293,7 @@ def reduce(task: Task, event: Event) -> Task:
         raise ContractError('operator registration has no execution authority')
     if is_experimental(task) and action not in (
             Action.START, Action.DRAIN, Action.TURN_ENDED, Action.CHECKPOINT, Action.COMPLETE,
-            Action.BLOCK, Action.FAIL, Action.CANCEL):
+            Action.BLOCK, Action.FAIL, Action.CANCEL, Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
         raise ContractError('experimental execution has no continuation authority')
     if action in (Action.CANCEL, Action.SUPERSEDE):
         target = State.CANCELED
@@ -315,6 +318,16 @@ def reduce(task: Task, event: Event) -> Task:
         attempt += 1
     checkpoint, wake, completion = task.checkpoint_ref, task.wake_ref, task.completion_ref
     checkpoint_digest = task.checkpoint_digest
+    if action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
+        if not is_experimental(task) or not checkpoint or not checkpoint_digest or event.binding != task.binding:
+            raise ContractError('observation requires a captured experimental task')
+        if action == Action.OBSERVE_AT:
+            if wake is not None or not event.wake_ref or not event.wake_ref.startswith('observe:'):
+                raise ContractError('invalid observation wake')
+        elif wake is None or event.wake_ref is not None:
+            raise ContractError('no observation wake to retire')
+        wake = event.wake_ref
+
     if action in (Action.CHECKPOINT, Action.DEFER, Action.QUOTA_DENIED):
         parked = is_experimental(task) and action == Action.CHECKPOINT
         if event.checkpoint_ref is None or (event.wake_ref is None) != parked:

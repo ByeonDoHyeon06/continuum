@@ -81,28 +81,47 @@ def _calendar(due):
 
 
 class SystemdWake:
-    def __init__(self, store):
-        self.scheduler = PullScheduler(store)
-        self.leases = LeaseCoordinator(store)
+    def __init__(self, store, *, observation_only=False):
+        self.observation_only = observation_only
+        self.scheduler = PullScheduler(store, observation_only=observation_only)
+        self.leases = LeaseCoordinator(store, observation_only=observation_only)
         self.store = store
 
-    def units(self, stamp, database, executable, directory):
+    def units(self, stamp, database, executable, directory, *, fixture=None):
         """Return a complete disposable projection. This does not install units."""
         database, executable, directory = (path.absolute() for path in (database, executable, directory))
+        if self.observation_only != (fixture is not None):
+            raise ContractError('observation projection requires the offline fixture transport')
         workdir = _literal(str(directory))
         units = []
         for ticket in self.scheduler.snapshot(stamp.now).tickets:
             key = unit_id(ticket)
-            name = 'continuum-wake-' + key
-            argv = (executable, '-m', 'continuum.systemd_wake', '--db', database,
-                    'callback', key, stamp.boot, stamp.wall_ns, stamp.boottime_ns)
+            projected = stamp
+            module = 'continuum.systemd_wake'
+            extra = ()
+            purpose = 'synthetic'
+            if self.observation_only:
+                task = self.store.get(ticket.task_id, ticket.generation)
+                if (task.revision, task.wake_ref) != (ticket.revision, ticket.wake_id):
+                    continue
+                projected = ClockStamp(**self.store._read_grant(task)['clock'])
+                if not projected.comparable(stamp):
+                    continue
+                module = 'experiments.live.native_observation'
+                extra = ('--fixture', fixture.absolute())
+                purpose = 'read-only fixture'
+            name = ('continuum-observe-' if self.observation_only else 'continuum-wake-') + key
+            argv = (executable, '-m', module, '--db', database, *extra,
+                    'callback', key, projected.boot, projected.wall_ns, projected.boottime_ns)
             command = ' '.join(_argument(value) for value in argv)
             calendar = ('OnActiveSec=1s' if ticket.due_at <= stamp.now
                         else 'OnCalendar=' + _calendar(ticket.due_at) + '\nPersistent=true')
             units.extend((
-                Unit(name + '.service', '[Unit]\nDescription=Claim a synthetic Continuum wake\n'
-                     '[Service]\nType=oneshot\n' + f'WorkingDirectory={workdir}\nExecStart={command}\n'),
-                Unit(name + '.timer', '[Unit]\nDescription=Notify Continuum of a synthetic wake\n'
+                Unit(name + '.service', f'[Unit]\nDescription=Claim a {purpose} Continuum wake\n'
+                     '[Service]\nType=oneshot\n' +
+                     ('TimeoutStartSec=30s\n' if self.observation_only else '') +
+                     f'WorkingDirectory={workdir}\nExecStart={command}\n'),
+                Unit(name + '.timer', f'[Unit]\nDescription=Notify Continuum of a {purpose} wake\n'
                      '[Timer]\n' + calendar + '\nAccuracySec=1s\nOnClockChange=true\n'
                      f'Unit={name}.service\n[Install]\nWantedBy=timers.target\n'),
             ))
@@ -120,31 +139,43 @@ class SystemdWake:
         if ticket is None:
             return None, 'wake-unavailable'
         elapsed = current.boottime_ns - projected.boottime_ns
+        if self.observation_only:
+            task = self.store.get(ticket.task_id, ticket.generation)
+            if (task.revision, task.wake_ref) != (ticket.revision, ticket.wake_id):
+                return None, 'wake-unavailable'
+            if projected != ClockStamp(**self.store._read_grant(task)['clock']):
+                return None, 'clock-revalidation-required'
         if elapsed < ticket.due_at * SECOND - projected.wall_ns:
             return None, 'wake-not-yet-due'
         return ticket, None
 
     def claim(self, identifier, projected, current):
-        """Claim a current due synthetic wake once. Never authorize or dispatch it."""
+        """Claim a current due wake without authorizing a model command."""
+        _, reason = self.claim_lease(identifier, projected, current)
+        return reason
+
+    def claim_lease(self, identifier, projected, current):
+        """Return the exact lease so a separate observer can fence its read."""
         ticket, reason = self.due_ticket(identifier, projected, current)
         if ticket is None:
-            return reason
+            return None, reason
         now = current.now
         key = ticket.task_id, ticket.generation
         with self.store._transaction():
             task = self.store._load(key)
             fresh, _ = self.scheduler._entry(task, now)
             if ticket != fresh:
-                return 'wake-unavailable'
+                return None, 'wake-unavailable'
             if self.store._row('SELECT 1 FROM quota_checks WHERE task_id=? AND generation=?', key):
-                return 'managed-probe'
+                return None, 'managed-probe'
             # Only explicit reconciliation may retire a previously claimed wake,
             # even when this non-dispatching callback's short lease has expired.
             if self.leases._get(key) is not None:
-                return 'wake-already-claimed'
-            if self.leases._claim(ticket, now, 30) is None:
-                return 'lease-unavailable'
-            return 'synthetic-lease-claimed'
+                return None, 'wake-already-claimed'
+            lease = self.leases._claim(ticket, now, 30)
+            if lease is None:
+                return None, 'lease-unavailable'
+            return lease, 'read-lease-claimed' if self.observation_only else 'synthetic-lease-claimed'
 
 
 def main(argv=None):

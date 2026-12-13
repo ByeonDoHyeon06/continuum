@@ -20,6 +20,10 @@ The [controller restart trial](design/controller-restart-trial.md) composes the 
 
 The [Codex Experimental Runtime](design/codex-experimental-runtime.md) is a source-checkout preview for a single confirmed local artifact. Its offline protocol path reuses the existing lifecycle, SQLite journal and evidence-bearing checkpoint with no scheduled wake. The [first authorized live run](../evidence/live/experimental-runtime/first-live.md) completed one small development artifact with one Thread and one Turn. The live Runtime limit/cancellation cases and production MVP admission remain open. The M6.2 NO-GO stays in force.
 
+The [native workspace preparation](design/codex-native-workspace.md) reuses the Runtime with a disposable Git checkout, native file edits, one read-only test, and a manual checkpoint for verified cancellation or a natural limit. The [initial live run](../evidence/live/native-workspace/first-development.md) stopped before inference. A [single development reattempt](../evidence/live/native-workspace/second-development.md) passed, as did one [active cancellation before the first edit](../evidence/live/native-workspace/active-cancellation-after-trust-fix.md). Ongoing tool effects remain unverified live.
+
+The [native continuity Pilot](design/native-continuity-pilot.md) adds an offline-only path from a verified terminal limit checkpoint through an observation Wake and read Lease to Shadow. [Fixture evidence](../evidence/live/native-workspace/continuity-offline.md) covers a fresh callback process, duplicate and expired reads, cancellation and scope drift. Natural limited-task scheduling, account and model applicability, post-reset model availability, multi-Turn Pilot execution and automatic resume remain open. The M6.2 NO-GO remains in force.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

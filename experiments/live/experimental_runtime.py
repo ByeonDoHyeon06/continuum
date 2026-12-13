@@ -117,6 +117,13 @@ def native_environment():
     return binary, native_auth()
 
 
+def default_database():
+    base = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+    if not base.is_absolute():
+        raise ContractError('state directory must be absolute')
+    return base / 'continuum' / 'tasks.db'
+
+
 def request_record(store, task):
     row = store._row('SELECT payload,payload_digest FROM journal WHERE task_id=? AND generation=? AND revision=0',
                      key(task))
@@ -141,8 +148,10 @@ def operator_status(store, task, *, database=None):
         with owner(database) as free:
             if free:
                 reason = 'controller-unavailable-review-native-state'
-    return _summary(task, None) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
-                                   'next_recheck_at': None, 'next_resume_at': None, 'auto_resume': False}
+    wake = store.pending_wake(*key(task), at=int(time())) if task.wake_ref else None
+    due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
+    return _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
+                                 'next_recheck_at': due, 'next_resume_at': None, 'auto_resume': False}
 
 
 def operator_command(store, task, args, database):
@@ -157,7 +166,8 @@ def operator_command(store, task, args, database):
                 draft_path = None
                 if task.checkpoint_ref:
                     capture = store.capture_evidence(*key(task))
-                    verify_workspace(capture, root, explicitly_authorized=True)
+                    verify_workspace(capture, root, explicitly_authorized=True,
+                                     reject_ignored=record.get('mode') == 'native-workspace')
                     if capture.progress_ref.startswith('draft-sha256:'):
                         draft_path = Path(record['session_root']) / 'draft'
                         require(draft_path.is_file() and not draft_path.is_symlink()
@@ -166,8 +176,8 @@ def operator_command(store, task, args, database):
                                 'experimental-draft-integrity-mismatch')
                 return operator_status(store, task) | {
                     'thread_id': task.binding.session_id, 'codex_home': str(Path(record['session_root']) / 'codex-home'),
-                    'workspace': str(root), 'request': record['request'], 'target': record['target'],
-                    'required_text': record['required_text'], 'model': record['model'], 'effort': record['effort'],
+                    'workspace': str(root), 'request': record['request'], 'target': record.get('target'),
+                    'required_text': record['required_text'], 'allowed_changes': record.get('paths'), 'model': record['model'], 'effort': record['effort'],
                     'checkpoint_verified': task.checkpoint_ref is not None,
                     'terminal_turn_id': next((entry['evidence_ref'].removeprefix('native-turn:')
                         for entry in (json.loads(row['payload']).get('event', {})
@@ -179,7 +189,10 @@ def operator_command(store, task, args, database):
         return operator_status(store, task, database=database)
     if args.command == 'history':
         return {'task': operator_status(store, task, database=database), 'events': _events(store.history(*key(task)))}
-    if args.at is not None or args.confirm is not True or args.revision != task.revision or task.state in TERMINAL:
+    revision = args.revision
+    if revision is None and request_record(store, task).get('mode') == 'native-workspace':
+        revision = task.revision
+    if args.at is not None or args.confirm is not True or revision != task.revision or task.state in TERMINAL:
         raise ContractError('stale or terminal experimental task')
     if task.state in (State.RUNNING, State.REGISTERED, State.DRAINING):
         with owner(database) as free:
@@ -228,6 +241,10 @@ class ExperimentalRPC(Rpc):
 
 
 class Run:
+    effect_type = 'dynamicToolCall'
+    criteria = CRITERIA
+    scope = 'one-local-new-file'
+
     def __init__(self, store, options, root):
         self.store, self.options, self.root = store, options, root
         self.workspace = Path(options['workspace'])
@@ -328,14 +345,14 @@ class Run:
                     self.report['native_retry_signals'] += 1
             else:
                 item = params['item']
-                require(item.get('type') in ('userMessage', 'agentMessage', 'reasoning', 'dynamicToolCall'),
+                require(item.get('type') in ('userMessage', 'agentMessage', 'reasoning', self.effect_type),
                         'unexpected-native-effect')
-                if item['type'] != 'dynamicToolCall':
+                if item['type'] != self.effect_type:
                     return
-                self.observe_draft(method, item)
+                self.observe_effect(method, item)
         self.limit_events.append({'method': method, 'params': params})
 
-    def observe_draft(self, method, item):
+    def observe_effect(self, method, item):
         native_id = item.get('id')
         require(item.get('tool') == TOOL_NAME and item.get('namespace') is None
                 and isinstance(native_id, str) and bool(native_id), 'unexpected-draft-item')
@@ -359,14 +376,17 @@ class Run:
         grant = 'experimental:' + secrets.token_hex(16)
         approved = self.options | {'session_root': str(self.root)}
         request_hash = digest(approved['request'].encode())
-        contract = RequestContract(task_id, 1, 'experimental-request:' + request_hash, 'one-local-new-file',
-                                   CRITERIA, self.expiry, 1, True, request_hash, digest(canonical(approved).encode()),
+        contract = RequestContract(task_id, 1, 'experimental-request:' + request_hash, self.scope,
+                                   self.criteria, self.expiry, 1, True, request_hash, digest(canonical(approved).encode()),
                                    workspace_id, grant, ('read', 'write'), ('code',))
         execution = ExecutionBinding(EXPERIMENTAL_PROVIDER, auth_ref, self.thread_id, workspace_id,
                                      digest(encoded(binding)), 'experimental-local-controller',
                                      grant, 1, grant, ('read', 'write'), ('code',))
         self.task = self.store.register(contract, execution, timestamp(), experimental_request=approved)
         self.record('sqlite-request-registered')
+
+    def turn_prompt(self):
+        return self.options['request']
 
     async def run_turn(self, rpc):
         self.remaining()
@@ -377,7 +397,7 @@ class Run:
             require(self.store._load(key(self.task)).state == State.RUNNING, 'experimental-start-revoked')
             params = {
                 'threadId': self.thread_id,
-                'input': [{'type': 'text', 'text': self.options['request'], 'text_elements': []}],
+                'input': [{'type': 'text', 'text': self.turn_prompt(), 'text_elements': []}],
             }
             if self.options['effort'] is not None:
                 params['effort'] = self.options['effort']
@@ -389,7 +409,7 @@ class Run:
             left = self.remaining()
             task = self.store.get(*key(self.task))
             if (task.state == State.DRAINING and self.interrupt is None and self.turn == acknowledged
-                    and all(item is not None for item in self.effects.values())):
+                    and self.interrupt_ready()):
                 self.interrupt = await rpc.submit('turn/interrupt', {'threadId': self.thread_id, 'turnId': self.turn})
             try:
                 await rpc.read(min(1, left))
@@ -402,6 +422,15 @@ class Run:
         await rpc.quiet(seconds=0.2)
         return self.verify_terminal(response['thread'])
 
+    def interrupt_ready(self):
+        return all(item is not None for item in self.effects.values())
+
+    def verify_effects(self, items):
+        require(all(item is not None for item in self.effects.values())
+                and [item for item in items if item['type'] == self.effect_type] == list(self.effects.values())
+                and ((self.call is None and not self.effects) or (self.call in self.effects
+                     and self.draft_digest == digest(self.read_draft()))), 'unverified-native-draft-effect')
+
     def verify_terminal(self, thread):
         require(thread.get('id') == self.thread_id and thread.get('ephemeral') is False
                 and thread.get('status', {}).get('type') == 'idle' and len(thread['turns']) == 1,
@@ -410,21 +439,18 @@ class Run:
         require(turn['id'] == self.turn and turn['status'] == self.terminal['status'],
                 'persisted-native-turn-mismatch')
         items = turn['items']
-        require(all(item.get('type') in ('userMessage', 'agentMessage', 'reasoning', 'dynamicToolCall')
+        require(all(item.get('type') in ('userMessage', 'agentMessage', 'reasoning', self.effect_type)
                     for item in items), 'persisted-unexpected-effect')
         messages = [item['content'] for item in items if item['type'] == 'userMessage']
         require(len(messages) == 1 and len(messages[0]) == 1
                 and messages[0][0].get('type') == 'text'
-                and messages[0][0].get('text') == self.options['request'], 'original-native-request-mismatch')
-        require(all(item is not None for item in self.effects.values())
-                and [item for item in items if item['type'] == 'dynamicToolCall'] == list(self.effects.values())
-                and ((self.call is None and not self.effects) or (self.call in self.effects
-                     and self.draft_digest == digest(self.read_draft()))), 'unverified-native-draft-effect')
+                and messages[0][0].get('text') == self.turn_prompt(), 'original-native-request-mismatch')
+        self.verify_effects(items)
         terminal = turn['status']
         if terminal == 'failed':
             raw = encoded(self.limit_events)
             require(len(raw) <= MAX_REPLY_BYTES, 'usage-limit-transcript-too-large')
-            limit_failure_fixture(raw, self.task.binding, thread, effect_type='dynamicToolCall')
+            limit_failure_fixture(raw, self.task.binding, thread, effect_type=self.effect_type)
             return 'usage-limit', digest(encoded(thread))
         require(not self.error_seen, 'native-error-without-verified-terminal-limit')
         require(terminal == 'completed' or self.interrupt is not None, 'unapproved-native-interrupt')
@@ -448,7 +474,7 @@ class Run:
         finally:
             os.close(directory)
 
-    def finalize(self, outcome, history):
+    def commit_terminal(self):
         self.remaining()
         task = self.store.get(*key(self.task))
         # A concurrent cancel may win before the terminal receipt is committed.
@@ -459,6 +485,10 @@ class Run:
             if task.state != State.RUNNING or newer.state != State.DRAINING:
                 raise
             task = change(self.store, newer, Action.TURN_ENDED, evidence_ref='native-turn:' + self.turn)
+        return task
+
+    def finalize(self, outcome, history):
+        task = self.commit_terminal()
         baseline = capture_workspace(self.workspace, (), explicitly_authorized=True)
         require(canonical(asdict(baseline)) == canonical(self.options['baseline'])
                 and not os.path.lexists(self.workspace / self.options['target']), 'workspace-baseline-drift')
@@ -485,18 +515,22 @@ class Run:
         return change(self.store, task, Action.COMPLETE, verified_criteria=CRITERIA,
                       evidence_ref='artifact:' + self.draft_digest)
 
-    def park(self, task, history):
-        task = change(self.store, task, Action.DRAIN, evidence_ref='terminal-usage-limit:' + history)
+    def park(self, task, history, *, paths=(), progress=None, canceled=False):
+        if not canceled:
+            task = change(self.store, task, Action.DRAIN, evidence_ref='terminal-usage-limit:' + history)
         at = task.updated_at
         episode = DrainEpisode(task, at=at, deadline=self.expiry, operations=(), inventory_complete=True,
                                inventory_receipt='settled-native-history:' + history)
         episode.accept(BoundaryEvent(episode.fence, 1, at, Signal.QUIESCENT, 'idle-owned-thread'), now=at)
-        return episode.capture_experimental(
-            self.store, task, at, root=self.workspace, allowed_paths=(), native_history_ref='codex-history:' + history,
-            progress_ref='no-draft' if self.draft_digest is None else 'draft-sha256:' + self.draft_digest,
-            next_action_ref='manual-recovery-only', criteria=tuple(CriterionEvidence(c, 'unknown') for c in CRITERIA),
+        parked = episode.capture_experimental(
+            self.store, task, at, root=self.workspace, allowed_paths=paths, native_history_ref='codex-history:' + history,
+            progress_ref=progress or ('no-draft' if self.draft_digest is None else 'draft-sha256:' + self.draft_digest),
+            next_action_ref='manual-recovery-only', criteria=tuple(CriterionEvidence(c, 'unknown') for c in self.criteria),
             data_classes=('code',), explicitly_authorized=True,
         )
+        if canceled:
+            return change(self.store, parked, Action.CANCEL, evidence_ref='native-stop:' + history)
+        return parked
 
 
 async def execute_run(run, task_id, binary, auth):
@@ -536,18 +570,22 @@ def run_cli(store, args, database):
             raise ContractError('experimental-native-environment-unavailable') from exc
         root = database.parent / ('codex-experimental-' + secrets.token_hex(12))
         root.mkdir(mode=0o700)
-        run = Run(store, options, root)
-        try:
-            task = asyncio.run(execute_run(run, args.task, binary, auth))
+        return run_owned(Run(store, options, root), args.task, binary, auth, execute_run)
+
+
+def run_owned(run, task_id, binary, auth, execute):
+    store = run.store
+    try:
+        task = asyncio.run(execute(run, task_id, binary, auth))
+        return operator_status(store, task) | {'execution': run.measurements()}
+    except (TrialError, ContractError, OSError, ValueError, TypeError, KeyError, AttributeError, KeyboardInterrupt) as exc:
+        reason = str(exc) if type(exc) is TrialError else 'experimental-native-outcome-unverified'
+        if run.task is None:
+            return {'mode': 'codex-experimental', 'state': 'rejected', 'failure': reason,
+                    'execution': run.measurements()}
+        task = store.get(*key(run.task))
+        if task.state == State.CANCELED and task.attempt == 0:
             return operator_status(store, task) | {'execution': run.measurements()}
-        except (TrialError, ContractError, OSError, ValueError, TypeError, KeyError, AttributeError, KeyboardInterrupt) as exc:
-            reason = str(exc) if type(exc) is TrialError else 'experimental-native-outcome-unverified'
-            if run.task is None:
-                return {'mode': 'codex-experimental', 'state': 'rejected', 'failure': reason,
-                        'execution': run.measurements()}
-            task = store.get(*key(run.task))
-            if task.state == State.CANCELED and task.attempt == 0:
-                return operator_status(store, task) | {'execution': run.measurements()}
-            if task.state not in TERMINAL and task.state != State.WAITING:
-                task = change(store, task, Action.BLOCK, evidence_ref=reason)
-            return operator_status(store, task) | {'failure': reason, 'execution': run.measurements()}
+        if task.state not in TERMINAL and task.state != State.WAITING:
+            task = change(store, task, Action.BLOCK, evidence_ref=reason)
+        return operator_status(store, task) | {'failure': reason, 'execution': run.measurements()}
