@@ -448,7 +448,8 @@ class Rpc:
                 raise TrialError('unexpected-activity-after-terminal')
 
 
-def launch_config(binary, root, existing_auth, *, model=None, effort=None, instructions=None):
+def launch_config(binary, root, existing_auth, *, model=None, effort=None, instructions=None,
+                  permission_config=None):
     test_home = root / 'codex-home'
     test_home.mkdir()
     mountpoint = test_home / 'auth.json'
@@ -462,15 +463,19 @@ def launch_config(binary, root, existing_auth, *, model=None, effort=None, instr
     if instructions is None:
         instructions = ('Wait for each fixture tool response before making another tool call. '
                         'Use only the fixture tool.')
-    config.write_text(overrides +
+    policy = 'sandbox_mode = "read-only"\n' if permission_config is None else permission_config[0]
+    config.write_text(overrides + (policy if permission_config is not None else '') +
         'cli_auth_credentials_store = "file"\nforced_login_method = "chatgpt"\n'
         'model_provider = "openai"\nweb_search = "disabled"\n'
-        'approval_policy = "never"\nsandbox_mode = "read-only"\n'
+        'approval_policy = "never"\n' + (policy if permission_config is None else '') +
         'developer_instructions = ' + json.dumps(instructions) + '\n'
         '[analytics]\nenabled = false\n[features]\n' +
-        ''.join(f'{feature} = false\n' for feature in FEATURES_OFF)
+        ''.join(f'{feature} = false\n' for feature in FEATURES_OFF) +
+        (permission_config[1] if permission_config is not None else '')
     )
-    (test_home / 'environments.toml').write_text(NO_ENVIRONMENTS)
+    (test_home / 'environments.toml').write_text(
+        NO_ENVIRONMENTS if permission_config is None else 'include_local = true\n'
+    )
     return server_command(binary, root, existing_auth)
 
 
@@ -528,18 +533,22 @@ async def running_server(command, environment, trial, *, separate_group=True, rp
     require(exited_orderly, 'app-server-required-forced-cleanup')
 
 
-async def verify_test_config(rpc):
+async def verify_test_config(rpc, *, named_profile=None):
     result = await rpc.ask('config/read', {'cwd': str(rpc.trial.workspace)})
     cfg = result['config']
     features = cfg.get('features', {})
     require(all(features.get(name) is False for name in FEATURES_OFF)
             and cfg.get('model_provider') == 'openai' and cfg.get('web_search') == 'disabled'
-            and cfg.get('approval_policy') == 'never' and cfg.get('sandbox_mode') == 'read-only'
+            and cfg.get('approval_policy') == 'never'
+            and (cfg.get('sandbox_mode') == 'read-only' if named_profile is None
+                 else cfg.get('default_permissions') == named_profile)
             and not cfg.get('mcp_servers') and not cfg.get('model_providers')
             and cfg.get('forced_login_method') == 'chatgpt', 'effective-test-config-mismatch')
     inventory = await rpc.ask('mcpServerStatus/list', {'detail': 'toolsAndAuthOnly'})
     require(inventory.get('data') == [] and inventory.get('nextCursor') is None, 'unexpected-mcp-inventory')
-    rpc.trial.record('read-only-test-config-and-empty-mcp-verified')
+    rpc.trial.record('read-only-test-config-and-empty-mcp-verified' if named_profile is None
+                     else 'named-profile-and-empty-mcp-verified')
+    return cfg
 
 
 def native_path(value, field):

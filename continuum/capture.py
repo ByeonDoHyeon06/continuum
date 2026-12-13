@@ -72,7 +72,7 @@ class WorkspaceManifest:
         if paths!=tuple(sorted(set(paths))): raise ContractError('unsorted or duplicate artifact paths')
 
 
-def capture_workspace(root, allowed_paths, *, explicitly_authorized=False):
+def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow_subset=False, reject_ignored=False):
     """Read-only Git inventory and bytes hashes. Only trusted synthetic repos.
 
     Not a snapshot or a sandbox: the caller must keep the workspace quiescent.
@@ -100,7 +100,10 @@ def capture_workspace(root, allowed_paths, *, explicitly_authorized=False):
         index_flags=git('ls-files','-v','-z')
         if any(row[:1]!=b'H' for row in index_flags.split(b'\0')[:-1]):
             raise ContractError('unsupported index visibility flags')
-        status=git('status','--porcelain=v1','-z','--untracked-files=all','--no-renames','--ignore-submodules=none')
+        args = ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=none']
+        if reject_ignored:
+            args.append('--ignored=matching')
+        status = git(*args)
         changes={}
         for raw in status.split(b'\0')[:-1]:
             try: flag=raw[:2].decode('ascii'); path=raw[3:].decode('ascii')
@@ -110,7 +113,7 @@ def capture_workspace(root, allowed_paths, *, explicitly_authorized=False):
             if flag!='??' and (flag=='  ' or any(c not in ' AMD' for c in flag)):
                 raise ContractError('unsupported Git state')
             changes[path]=flag
-        if set(changes)!=set(allowed_paths): raise ContractError('allowlist does not match changed inventory')
+        if not allow_subset and set(changes)!=set(allowed_paths): raise ContractError('allowlist does not match changed inventory')
         return head,branch,changes
     total=0
     def digest(data):
@@ -200,12 +203,14 @@ class CaptureEvidence:
                                   f'{PREFIX}{t.revision+1}:{digest}',fingerprint(self.manifest),self.captured_at,self.criteria,self.progress_ref,self.next_action_ref,(),(),receipts,self.data_classes)
 
 
-def verify_workspace(evidence, root, *, explicitly_authorized=False):
+def verify_workspace(evidence, root, *, explicitly_authorized=False, reject_ignored=False):
     """Compare the current trusted shared workspace, without restoring any files."""
     if type(evidence) is not CaptureEvidence:
         raise ContractError('invalid capture evidence')
     evidence.validate()
-    observed=capture_workspace(root,tuple(a.path for a in evidence.manifest.artifacts),explicitly_authorized=explicitly_authorized)
+    paths = tuple(artifact.path for artifact in evidence.manifest.artifacts)
+    observed = capture_workspace(root, paths, explicitly_authorized=explicitly_authorized,
+                                 reject_ignored=reject_ignored)
     if observed!=evidence.manifest:
         raise ContractError('workspace differs from captured manifest')
     return True

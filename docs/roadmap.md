@@ -20,6 +20,8 @@ The [controller restart trial](design/controller-restart-trial.md) composes the 
 
 The [Codex Experimental Runtime](design/codex-experimental-runtime.md) is a source-checkout preview for a single confirmed local artifact. Its offline protocol path reuses the existing lifecycle, SQLite journal and evidence-bearing checkpoint with no scheduled wake. The [first authorized live run](../evidence/live/experimental-runtime/first-live.md) completed one small development artifact with one Thread and one Turn. The live Runtime limit/cancellation cases and production MVP admission remain open. The M6.2 NO-GO stays in force.
 
+The [native workspace preparation](design/codex-native-workspace.md) reuses the same Runtime with a disposable Git checkout, native file edits, one read-only test, and a manual checkpoint for verified cancellation or a natural limit. Authenticated native edits and active cancellation remain separate proposed trials.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |
