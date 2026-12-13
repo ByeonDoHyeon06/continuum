@@ -20,6 +20,10 @@ Request separate authorization for one 120-second foreground run, one persistent
 
 Experimental completion means the pinned, narrow path can start once, independently verify local output or park a verified natural denial, cancel safely and export manual recovery evidence. Report normal completion, natural-limit handling and cancellation as separate evidence and validate each before broadening the scope. The production MVP separately requires supported packaging and uninstall, validated observation and policy gates, and separately approved live Canary and automatic continuation. Preserve the original M6.2 NO-GO.
 
+## First live result
+
+The single foreground completion case passed on Ubuntu 24.04.4 and Codex 0.172.0. The Runtime used one persistent Thread and one Turn with a verified local publication, then exited. Natural usage-limit parking and active-turn cancellation were not exercised in that run. The operator-friction review and native-tool delegation proposal are recorded with the [live evidence](../../evidence/live/experimental-runtime/first-live.md).
+
 ## Operator commands
 
 Run from a reviewed source checkout. The standard bundle and `register` are still registration-only. The `run` example starts actual inference when confirmed. Use it only after separate approval of the proposed trial.
@@ -35,7 +39,7 @@ python3 -m continuum run --experimental --confirm --db "$trial_db" \
   --require-text '## Continue in Codex' --model APPROVED_MODEL --effort APPROVED_EFFORT --seconds 120
 ```
 
-The inference budget includes owned App Server startup and shutdown. Local Git admission and final artifact verification add time. Monitor in another terminal.
+The inference budget includes owned App Server startup and shutdown. Local Git admission and final artifact verification add time. Use `--effort default` to leave effort unset only when the approved profile expects an unset Thread response. Monitor in another terminal.
 
 ```sh
 python3 -m continuum status --db "$trial_db"

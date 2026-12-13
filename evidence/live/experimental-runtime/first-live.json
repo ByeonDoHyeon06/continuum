@@ -1,0 +1,109 @@
+{
+  "outcome": "completed",
+  "cli_exit_code": 0,
+  "cli_version": "0.172.0",
+  "approved_max_seconds": 120,
+  "process_measurements": {
+    "wall_seconds": 14.3,
+    "user_seconds": 0.44,
+    "system_seconds": 0.34,
+    "max_rss_kib": 164660.0
+  },
+  "runtime": {
+    "rpc_attempts": {
+      "initialize": 1,
+      "account/read": 1,
+      "config/read": 1,
+      "mcpServerStatus/list": 1,
+      "thread/start": 1,
+      "turn/start": 1,
+      "thread/read": 1
+    },
+    "timings_seconds": {
+      "initialize-submitted": 0.002599,
+      "account/read-submitted": 0.151789,
+      "config/read-submitted": 1.247001,
+      "mcpServerStatus/list-submitted": 1.251812,
+      "read-only-test-config-and-empty-mcp-verified": 1.253964,
+      "thread/start-submitted": 1.25398,
+      "sqlite-request-registered": 1.277363,
+      "turn/start-submitted": 1.279949,
+      "turn-started": 1.308325,
+      "turn-terminal": 13.832833,
+      "thread/read-submitted": 13.83285,
+      "app-server-exited": 14.063962,
+      "durable-outcome": 14.133313
+    },
+    "native_retry_signals": 0,
+    "last_client_rpc": "thread/read",
+    "effective_settings": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": null,
+      "serviceTier": null
+    },
+    "native_token_totals": {
+      "totalTokens": 23290,
+      "inputTokens": 22815,
+      "outputTokens": 475,
+      "cachedInputTokens": 11136,
+      "cacheWriteInputTokens": 0,
+      "reasoningOutputTokens": 0
+    },
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.02495038416236639
+      }
+    ],
+    "server_process_group_empty": true,
+    "runtime_seconds": 14.133563,
+    "native_turn_status": "completed",
+    "staged_effects": 1,
+    "unsettled_effects": 0
+  },
+  "native_rollout_cross_check": {
+    "threads": 1,
+    "turns": 1,
+    "matching_request": true,
+    "terminal_turn_matched": true,
+    "native_wrapper_call_and_output_pairs": 1,
+    "completed_dynamic_tool_calls": 1,
+    "dynamic_tool_input_matches_published_file": true,
+    "provider_turn_duration_ms": 12542,
+    "provider_time_to_first_token_ms": 2023
+  },
+  "sqlite_reopen": {
+    "state": "completed",
+    "journal_actions": [
+      "register",
+      "start",
+      "turn_ended",
+      "complete"
+    ],
+    "original_request_and_criteria_matched": true,
+    "row_counts": {
+      "tasks": 1,
+      "wakes": 0,
+      "leases": 0,
+      "quota_checks": 0,
+      "checkpoints": 0
+    }
+  },
+  "cli_checks": {
+    "status_list_completed": true,
+    "targeted_status_completed": true,
+    "private_recovery_matched": true,
+    "cancel_of_completed_task_refused": true
+  },
+  "artifact": {
+    "name": "RECOVERY-QUICKSTART.md",
+    "bytes": 1793,
+    "sha256": "b96c4c3885fee9a12d78e9a95d3ee8b1731bc8838a5cde95252681268d41b932",
+    "only_workspace_change": true
+  },
+  "automatic_retries": 0,
+  "quota_rpcs": 0,
+  "real_interrupts": 0,
+  "observed_natural_limit": false
+}
