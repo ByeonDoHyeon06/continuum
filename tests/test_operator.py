@@ -159,5 +159,48 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(self.store.get('task',1),t)
 
 
+
+    def test_codex_registration_cli_persists_scope_without_execution(self):
+        request = self.path.with_name('request.txt')
+        request.write_text('PRIVATE test request')
+        args = ('--db', str(self.path), '--task', 'register-only', '--workspace', str(self.path.parent),
+                '--request-file', str(request), '--expires-in', '600')
+        self.assertNotEqual(self.cli('register', *args).returncode, 0)
+        registered = self.cli('register', *args, '--confirm')
+        self.assertEqual(registered.returncode, 0, registered.stderr)
+        summary = json.loads(registered.stdout)
+        self.assertFalse(summary['live_execution_authorized'])
+        self.assertEqual(summary['wait_reason'], 'live-execution-gated')
+        self.assertIsNone(summary['next_recheck_at'])
+        task = self.store.get('register-only', 1)
+        attack = Event('register-only', 1, 0, 0, Action.START, task.updated_at,
+                       task.binding.binding_id, 1, binding=task.binding)
+        with self.assertRaisesRegex(ContractError, 'no execution authority'):
+            self.store.apply(attack)
+        self.assertIsNone(self.store.pending_wake('register-only', 1))
+        listed = json.loads(self.cli('status', '--db', str(self.path)).stdout)
+        self.assertEqual([item['task'] for item in listed['tasks']], ['register-only'])
+        history = self.cli('history', '--db', str(self.path), '--task', 'register-only', '--generation', '1')
+        self.assertNotIn('PRIVATE', history.stdout)
+        canceled = self.cli('cancel', '--db', str(self.path), '--task', 'register-only',
+                            '--generation', '1', '--revision', '0', '--confirm')
+        self.assertEqual(json.loads(canceled.stdout)['state'], 'canceled')
+
+    def test_codex_cleanup_leaves_simulation_and_audit_intact(self):
+        simulated = self.waiting()
+        request = self.path.with_name('request.txt')
+        request.write_text('keep the audit')
+        for name in ('one', 'two'):
+            response = self.cli('register', '--db', str(self.path), '--task', name, '--workspace',
+                                str(self.path.parent), '--request-file', str(request), '--expires-in', '60', '--confirm')
+            self.assertEqual(response.returncode, 0, response.stderr)
+        cleaned = self.cli('cleanup', '--db', str(self.path), '--confirm')
+        self.assertEqual(json.loads(cleaned.stdout)['retired_registrations'], 2)
+        self.assertEqual(self.store.get('task', 1), simulated)
+        self.assertEqual([entry['state'] for entry in json.loads(
+            self.cli('status', '--db', str(self.path)).stdout)['tasks']], ['canceled', 'canceled'])
+        retried = self.cli('cleanup', '--db', str(self.path), '--confirm')
+        self.assertEqual(json.loads(retried.stdout)['retired_registrations'], 0)
+
 if __name__ == '__main__':
     unittest.main()

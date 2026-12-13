@@ -226,6 +226,7 @@ _TRANSITIONS = {
 }
 
 
+MVP_REGISTRATION_PROVIDER = 'codex:operator-registration'
 RESTART_TRIAL_PROVIDER = 'codex-controller-restart-trial'
 RESTART_TRIAL_TASK = 'controller-restart-trial'
 RESTART_TRIAL_SIGNAL = 'operator-approved-controller-restart-test'
@@ -280,6 +281,8 @@ def reduce(task: Task, event: Event) -> Task:
     if event.at < task.updated_at:
         raise ContractError('nonmonotonic event time')
     action = event.action
+    if task.binding and task.binding.provider == MVP_REGISTRATION_PROVIDER and action != Action.CANCEL:
+        raise ContractError('operator registration has no execution authority')
     if action in (Action.CANCEL, Action.SUPERSEDE):
         target = State.CANCELED
     elif action == Action.FAIL:

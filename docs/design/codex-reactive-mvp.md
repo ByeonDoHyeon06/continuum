@@ -55,7 +55,7 @@ For the proposed first run, permit one operator-confirmed grant lasting at most 
 
 ## CLI and operator flow
 
-The first MVP uses a local installation and one supported Ubuntu/Codex pairing. The names below marked proposed describe the interface after gate acceptance.
+The first MVP uses a local installation and one supported Ubuntu/Codex pairing. The [current registration CLI](operator-contract.md#use-the-current-registration-cli) provides the local registration and removal flow while the live gate is closed. The names below marked proposed describe the live interface after gate acceptance.
 
 | Step | Interface |
 | --- | --- |

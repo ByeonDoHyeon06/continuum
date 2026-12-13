@@ -20,3 +20,28 @@ The store reads task, wake, binding/intent lineage and history in one SQLite rea
 The operator is an offline developer tool, not authenticated live authorization. No native agent events, real credentials, actual artifact capture, external scheduler, or host/process ownership is implemented. Cross-platform security and storage migration remain later work.
 
 See [evidence](../../evidence/m1/operator.md) and [skill contract](skill-contract.md).
+
+## Codex MVP operator surface before live activation
+
+Use the existing CLI and private SQLite contract. Register a request with explicit confirmation, a bounded grant and a request digest. The registration creates an isolated non-executing binding with no native session or quota authority. The lifecycle rejects execution and transfer from that binding. Status lists only these operator registrations when no task is supplied, and the existing task-specific simulation commands keep their contracts. No timer is created by registration. Cancel and cleanup retire only registrations in this lane, preserve their audit and do not touch a user's workspace, native history or systemd units. Systemd integration remains under the existing release gates.
+
+### Use the current registration CLI
+
+Run the module from a trusted source checkout or the extracted Codex bundle. Packaging and extraction can occur without Codex authentication. Use one private data directory for registrations. The setup check runs only local version and user-manager diagnostics.
+
+```sh
+install -d -m 700 "$HOME/.local/state/continuum"
+python3 -m continuum setup-status --provider codex --check-local
+python3 -m continuum register --db "$HOME/.local/state/continuum/tasks.db" --task demo \
+  --workspace ./project --request-file ./request.txt --expires-in 1800 --confirm
+python3 -m continuum status --db "$HOME/.local/state/continuum/tasks.db"
+python3 -m continuum status --db "$HOME/.local/state/continuum/tasks.db" --task demo --generation 1
+python3 -m continuum history --db "$HOME/.local/state/continuum/tasks.db" --task demo --generation 1
+python3 -m continuum cancel --db "$HOME/.local/state/continuum/tasks.db" \
+  --task demo --generation 1 --revision 0 --confirm
+python3 -m continuum cleanup --db "$HOME/.local/state/continuum/tasks.db" --confirm
+```
+
+Register stores the request digest, workspace scope and expiry. It does not store the request file's text, actual account or native Thread ID. `live_execution_authorized=false` and empty `next_recheck_at` and `next_resume_at` fields are expected. A simulated task still returns its stored `wake_due_at`. When the live gate is accepted, its clock and reason fields can be mapped to the same status surface.
+
+For manual recovery, inspect history and settle unknown effects before using a separately identified, idle native Thread. The registration CLI acquires no native Thread and never fabricates an exact ID. Explicit cleanup retires only Codex registrations and retains history. Remove the installed bundle folder when finished. No OS units are created by this CLI, so this command does not manage the user's systemd units. Safe removal of a future production timer projection is a release acceptance case.

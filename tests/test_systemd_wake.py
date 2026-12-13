@@ -114,3 +114,31 @@ with patch.object(ClockStamp, 'read', return_value=ClockStamp('a' * 32, 100 * 10
             self.assertEqual(process.returncode, 0)
             results.append(json.loads(output)['result'])
         self.assertCountEqual(results, ['synthetic-lease-claimed', 'wake-already-claimed'])
+
+    def test_scheduled_read_updates_shadow_once_with_no_execution(self):
+        import json
+        from continuum.lifecycle import Action
+        from continuum.quota_observer import ShadowObserver
+        from experiments.live.scheduled_quota_fixture import refresh_once
+        from test_codex_quota_shadow import result
+
+        task = self.waiting()
+        token = unit_id(PullScheduler(self.store).snapshot(90).future[0])
+        shadow = self.path.with_name('shadow.db')
+        reply = self.path.with_name('quota-fixture.json')
+        with closing(ShadowObserver(shadow)) as observer:
+            observer.bind('native-id', 'model', 'session', 90)
+            self.assertTrue(observer.matches_labels('model', 'session', 90))
+            self.assertFalse(observer.matches_labels('different-model', 'session', 90))
+        reply.write_text(json.dumps({'id': 5, 'result': result()}))
+        self.assertEqual(refresh_once(self.path, shadow, token, stamp(90), stamp(99), reply), 'wake-unavailable')
+        self.assertEqual(refresh_once(self.path, shadow, token, stamp(90), stamp(100), reply), 'shadow-observed')
+        reply.unlink()
+        self.assertEqual(refresh_once(self.path, shadow, token, stamp(90), stamp(100), reply), 'wake-already-claimed')
+        self.assertEqual(refresh_once(self.path, shadow, token, stamp(90), stamp(200), reply), 'wake-unavailable')
+        self.ctl.stop(task, 101, action=Action.CANCEL)
+        self.assertEqual(refresh_once(self.path, shadow, token, stamp(90), stamp(101), reply), 'wake-unavailable')
+        with closing(ShadowObserver(shadow)) as observer:
+            view = observer.view(101)
+            self.assertEqual([w['duration_minutes'] for w in view['windows']], [300, 10080])
+            self.assertIsNone(view['eligible_to_resume'])
