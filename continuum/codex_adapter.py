@@ -209,9 +209,14 @@ def quota_fixture(raw,received_at):
         raise ContractError('invalid quota diagnostic fixture') from e
 
 
-def limit_failure_fixture(raw, binding, thread):
+def limit_failure_fixture(raw, binding, thread, *, effect_type='fileChange'):
     """Verify a terminal usage-limit transcript and settled local file items."""
-    _binding(binding)
+    from .lifecycle import EXPERIMENTAL_PROVIDER
+    if not (type(binding) is ExecutionBinding and binding.provider == EXPERIMENTAL_PROVIDER
+            and effect_type == 'dynamicToolCall'):
+        _binding(binding)
+        if effect_type != 'fileChange':
+            raise ContractError('unsupported limit effect type')
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_REPLY_BYTES:
         raise ContractError('invalid limit transcript length')
     try:
@@ -253,7 +258,7 @@ def limit_failure_fixture(raw, binding, thread):
             continue
         item = params.get('item')
         if (method not in ('item/started', 'item/completed') or type(item) is not dict
-                or item.get('type') != 'fileChange'):
+                or item.get('type') != effect_type):
             raise ContractError('unsupported or unsettled limit effect')
         item_id = item.get('id')
         _ref(item_id)
@@ -268,9 +273,9 @@ def limit_failure_fixture(raw, binding, thread):
         raise ContractError('missing terminal limit notification')
     items = turn.get('items')
     if (type(items) is not list or any(type(item) is not dict or item.get('type')
-            not in ('userMessage', 'agentMessage', 'reasoning', 'fileChange') for item in items)
+            not in ('userMessage', 'agentMessage', 'reasoning', effect_type) for item in items)
             or set(started) != set(settled)
-            or [item for item in items if item['type'] == 'fileChange'] != list(settled.values())):
+            or [item for item in items if item['type'] == effect_type] != list(settled.values())):
         raise ContractError('unsettled persisted limit effects')
 
 

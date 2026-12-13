@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from .lifecycle import Action, ContractError, State, Task, _integer, is_restart_trial, _ref
+from .lifecycle import Action, ContractError, State, Task, _integer, is_restart_trial, is_experimental, _ref
 from .simulation import FakeProvider, SimulationController, StepResult
 
 
@@ -80,7 +80,8 @@ class DrainEpisode:
     Only an explicit boundary after every operation is settled can enable capture.
     """
     def __init__(self, task, *, at, deadline, operations, inventory_complete, inventory_receipt, restart_trial=False):
-        if type(task) is not Task or task.state != State.DRAINING or task.binding is None or not (is_restart_trial(task) if restart_trial else task.binding.provider.startswith('fake:')):
+        if type(task) is not Task or task.state != State.DRAINING or task.binding is None or not (is_restart_trial(task) if restart_trial else (
+                task.binding.provider.startswith('fake:') or is_experimental(task))):
             raise ContractError('synthetic draining task required')
         _integer(at); _integer(deadline); _ref(inventory_receipt)
         if at < task.updated_at or not at < deadline <= task.contract.expires_at:
@@ -190,6 +191,11 @@ class DrainEpisode:
             raise ContractError('foreign restart trial capture')
         return self._capture(store, task, now, **options)
 
+    def capture_experimental(self, store, task, now, **options):
+        if task != self._task or not is_experimental(task):
+            raise ContractError('foreign experimental capture')
+        return self._capture(store, task, now, due_at=None, **options)
+
     def _capture(self, store, task, now, *, root, allowed_paths, due_at, native_history_ref,
                  progress_ref, next_action_ref, criteria, data_classes, explicitly_authorized):
         from .capture import CaptureEvidence, ReceivedBoundary, capture_workspace
@@ -203,5 +209,6 @@ class DrainEpisode:
         cp=evidence.checkpoint()
         from .portability import fingerprint
         event=SimulationController._event(task,Action.CHECKPOINT,now,checkpoint_ref=cp.checkpoint_id,
-                                checkpoint_digest=fingerprint(cp),wake_ref='wake:'+fingerprint(cp))
+                                checkpoint_digest=fingerprint(cp),
+                                wake_ref=None if is_experimental(task) else 'wake:'+fingerprint(cp))
         return store.apply(event,checkpoint=cp,due_at=due_at,capture=evidence)

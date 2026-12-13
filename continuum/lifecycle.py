@@ -227,11 +227,16 @@ _TRANSITIONS = {
 
 
 MVP_REGISTRATION_PROVIDER = 'codex:operator-registration'
+EXPERIMENTAL_PROVIDER = 'codex:experimental'
 RESTART_TRIAL_PROVIDER = 'codex-controller-restart-trial'
 RESTART_TRIAL_TASK = 'controller-restart-trial'
 RESTART_TRIAL_SIGNAL = 'operator-approved-controller-restart-test'
 RESTART_TRIAL_REPEAT_SIGNAL = 'operator-approved-controller-repeat-test'
 RESTART_TRIAL_AUTHORIZATIONS = {2: RESTART_TRIAL_SIGNAL, 3: RESTART_TRIAL_REPEAT_SIGNAL}
+
+
+def is_experimental(task):
+    return task.binding is not None and task.binding.provider == EXPERIMENTAL_PROVIDER
 
 
 def is_restart_trial(task):
@@ -283,6 +288,10 @@ def reduce(task: Task, event: Event) -> Task:
     action = event.action
     if task.binding and task.binding.provider == MVP_REGISTRATION_PROVIDER and action != Action.CANCEL:
         raise ContractError('operator registration has no execution authority')
+    if is_experimental(task) and action not in (
+            Action.START, Action.DRAIN, Action.TURN_ENDED, Action.CHECKPOINT, Action.COMPLETE,
+            Action.BLOCK, Action.FAIL, Action.CANCEL):
+        raise ContractError('experimental execution has no continuation authority')
     if action in (Action.CANCEL, Action.SUPERSEDE):
         target = State.CANCELED
     elif action == Action.FAIL:
@@ -307,15 +316,16 @@ def reduce(task: Task, event: Event) -> Task:
     checkpoint, wake, completion = task.checkpoint_ref, task.wake_ref, task.completion_ref
     checkpoint_digest = task.checkpoint_digest
     if action in (Action.CHECKPOINT, Action.DEFER, Action.QUOTA_DENIED):
-        if event.checkpoint_ref is None or event.wake_ref is None:
-            raise ContractError('checkpoint and wake required')
+        parked = is_experimental(task) and action == Action.CHECKPOINT
+        if event.checkpoint_ref is None or (event.wake_ref is None) != parked:
+            raise ContractError('checkpoint and wake scope mismatch')
         if action == Action.CHECKPOINT:
             if event.checkpoint_digest is None:
                 raise ContractError('checkpoint digest required')
             checkpoint_digest = event.checkpoint_digest
         elif event.checkpoint_ref != checkpoint or (event.checkpoint_digest is not None and event.checkpoint_digest != checkpoint_digest):
             raise ContractError('checkpoint mismatch')
-        if event.wake_ref == wake:
+        if not parked and event.wake_ref == wake:
             raise ContractError('wake must be replaced')
         checkpoint, wake = event.checkpoint_ref, event.wake_ref
     if action in (Action.WAKE, Action.TRIAL_WAKE):
