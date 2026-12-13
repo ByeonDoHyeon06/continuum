@@ -62,6 +62,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [Live validation gates](design/live-validation-gates.md)
 - [Phase A live quota report and evidence](../evidence/live/phase-a/report.md)
 - [Cold and resident live quota costs](../evidence/live/quota-performance/report.md)
+- [Scheduled live Shadow read and duplicate evidence gap](../evidence/live/scheduled-quota/report.md)
 - [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
 - [Isolated execution control trial](design/execution-control-trial.md)
 - [Controller restart validation](design/controller-restart-trial.md)

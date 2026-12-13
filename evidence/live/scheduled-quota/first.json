@@ -1,0 +1,66 @@
+{
+  "result": "failed",
+  "codex_version": "codex-cli 0.172.0",
+  "timer_count_limit": 1,
+  "quota_rpc_limit": 1,
+  "excludeResetCreditDetails": true,
+  "model_turns": 0,
+  "automatic_retries": 0,
+  "parked_after_seed_process_exited": true,
+  "quota_rpc_attempts": 1,
+  "scheduled": {
+    "result": "shadow-observed",
+    "callback_seconds": 1.822016103,
+    "attempts": [
+      {
+        "relative_seconds": 1.3476307187229395,
+        "rpc_seconds": 0.4317683260887861,
+        "process_after_reply": {
+          "user_cpu_seconds": 0.13,
+          "system_cpu_seconds": 0.11,
+          "rss_kib": 102888,
+          "rss_high_water_kib": 102888
+        },
+        "rpc_cpu": {
+          "user_cpu_seconds": 0.010000000000000009,
+          "system_cpu_seconds": 0.0
+        }
+      }
+    ],
+    "server": {
+      "startup_seconds": 0.16299796663224697,
+      "process_at_initialize": {
+        "user_cpu_seconds": 0.05,
+        "system_cpu_seconds": 0.07,
+        "rss_kib": 87976,
+        "rss_high_water_kib": 87976
+      },
+      "account_check_seconds": 1.1840464547276497,
+      "exit_code": 0,
+      "shutdown_seconds": 0.0138379642739892
+    },
+    "event_counts": {
+      "account/updated": 1
+    },
+    "registration_to_due_seconds": 84.45157217979431,
+    "due_to_controller_entry_ms": 1129.106676,
+    "systemd_exec_to_controller_entry_ms": 8088303831.250898,
+    "controller_initialize_and_claim_ms": 14.013527,
+    "user_cpu_seconds": 0.122947,
+    "system_cpu_seconds": 0.029979,
+    "max_rss_kib": 29256
+  },
+  "exact_wake_and_non_dispatching_lease": true,
+  "shadow_persisted": true,
+  "same_account_binding": true,
+  "window_minutes": [
+    300,
+    10080
+  ],
+  "support": "unknown",
+  "eligible_to_resume": null,
+  "test_units_and_timer_stamp_removed": true,
+  "test_wake_lease_and_grant_retired": true,
+  "failure": "CalledProcessError",
+  "wall_seconds": 87.91941749490798
+}
