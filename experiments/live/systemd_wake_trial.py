@@ -52,7 +52,7 @@ def seed(root, prefix, due):
     with closing(OfflineTaskStore(db)) as store:
         ctl = SimulationController(store)
         provider = FakeProvider('fake:systemd-trial')
-        for role in ROLES:
+        for role in due:
             identity = prefix + '-' + role
             expires = due[role] + 120
             contract = RequestContract(identity, 1, 'synthetic-request', 'synthetic-scope',
@@ -148,11 +148,13 @@ def duration(row, name, due, registration):
                         '--property=ExecMainStartTimestampMonotonic,MainPID,Result,MemoryPeak,CPUUsageNSec').stdout
     info = dict(line.split('=', 1) for line in details.splitlines() if '=' in line)
     require(info.get('Result') == 'success' and info.get('MainPID') == '0', 'callback-service-not-finished')
-    launch_us = int(info['ExecMainStartTimestampMonotonic'])
+    launch_ns = int(info.get('ExecMainStartTimestampMonotonic') or 0) * 1000
+    launch_to_entry = (row['entry_monotonic_ns'] - launch_ns) / 10**6 if (
+        0 < launch_ns <= row['entry_monotonic_ns']) else None
     return {'result': row['result'],
             'registration_to_due_seconds': due - registration / SECOND,
             'due_to_controller_entry_ms': (row['entry_wall_ns'] - due * SECOND) / 10**6,
-            'systemd_exec_to_controller_entry_ms': (row['entry_monotonic_ns'] - launch_us * 1000) / 10**6,
+            'systemd_exec_to_controller_entry_ms': launch_to_entry,
             'controller_initialize_and_claim_ms': row['controller_seconds'] * 1000,
             'user_cpu_seconds': row['user_cpu_seconds'], 'system_cpu_seconds': row['system_cpu_seconds'],
             'max_rss_kib': row['max_rss_kib']}

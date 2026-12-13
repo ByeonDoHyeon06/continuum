@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from continuum.lifecycle import Action
 from continuum.scheduler import PullScheduler
@@ -142,3 +143,46 @@ with patch.object(ClockStamp, 'read', return_value=ClockStamp('a' * 32, 100 * 10
             view = observer.view(101)
             self.assertEqual([w['duration_minutes'] for w in view['windows']], [300, 10080])
             self.assertIsNone(view['eligible_to_resume'])
+
+    def test_scheduled_trial_callback_observes_once_and_duplicate_never_opens_reader(self):
+        from continuum.quota_observer import ShadowObserver
+        from experiments.live import scheduled_quota_trial
+
+        self.waiting()
+        token = unit_id(PullScheduler(self.store).snapshot(90).future[0])
+        root = self.path.parent
+        import sqlite3
+        with closing(sqlite3.connect(root / 'tasks.db')) as copy:
+            self.store.db.backup(copy)
+        (root / 'tasks.db').chmod(0o600)
+        shadow = root / 'scheduled-shadow.db'
+        (root / 'reader.json').write_text(json.dumps([str(shadow), 'unused', 'unused', 'model', 'session']))
+        with closing(ShadowObserver(shadow)):
+            pass
+
+        async def read_once(options, observer, binary, auth, deadline, row):
+            self.assertTrue(options.require_existing_scope)
+            self.assertEqual(options.reads, 1)
+            row['quota_rpc_attempts'] += 1
+
+        with (patch.object(ClockStamp, 'read', return_value=stamp(100)),
+              patch.object(scheduled_quota_trial, 'time_ns', return_value=100 * 10**9),
+              patch.object(scheduled_quota_trial, 'observe', new=AsyncMock(side_effect=read_once)) as reader):
+            self.assertEqual(scheduled_quota_trial.callback(root, token, stamp(90)), 0)
+            # A duplicate must stop before even opening reader configuration.
+            (root / 'reader.json').unlink()
+            self.assertEqual(scheduled_quota_trial.callback(root, token, stamp(90)), 0)
+            self.assertEqual(reader.await_count, 1)
+        audit = [json.loads(line) for line in (root / 'callbacks.jsonl').read_text().splitlines()]
+        self.assertEqual([(row['result'], row['quota_rpc_attempts']) for row in audit],
+                         [('shadow-observed', 1), ('wake-already-claimed', 0)])
+
+    def test_missing_systemd_start_timestamp_is_reported_as_unknown(self):
+        from types import SimpleNamespace
+        from experiments.live.systemd_wake_trial import duration
+
+        row = {'result': 'shadow-observed', 'entry_wall_ns': 100 * 10**9, 'entry_monotonic_ns': 90 * 10**9,
+               'controller_seconds': 0.01, 'user_cpu_seconds': 0.01, 'system_cpu_seconds': 0, 'max_rss_kib': 100}
+        output = 'ExecMainStartTimestampMonotonic=0\nMainPID=0\nResult=success\n'
+        with patch('experiments.live.systemd_wake_trial.systemctl', return_value=SimpleNamespace(stdout=output)):
+            self.assertIsNone(duration(row, 'unit', 100, 20 * 10**9)['systemd_exec_to_controller_entry_ms'])
