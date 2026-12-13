@@ -9,7 +9,7 @@ import sqlite3
 import stat
 
 from .codec import canonical, decode, encode
-from .lifecycle import Action, ContractError, Event, ExecutionBinding, RequestContract, State, Task, TERMINAL, reduce, register
+from .lifecycle import Action, ContractError, Event, ExecutionBinding, RequestContract, State, Task, TERMINAL, is_experimental, reduce, register
 from .portability import PortableCheckpoint, TransferIntent, bind_destination, fingerprint, prepare_transfer
 
 APP_ID = 0x434F4E54
@@ -228,8 +228,14 @@ class OfflineTaskStore:
         b = task.binding
         self.db.execute('INSERT INTO bindings VALUES(?,?,?,?,?)', (b.binding_id,*_key(task),b.ownership_epoch,encode(b)))
 
-    def register(self, contract: RequestContract, binding: ExecutionBinding, at: int):
+    def register(self, contract: RequestContract, binding: ExecutionBinding, at: int, *, experimental_request=None):
         task = register(contract,binding,at)
+        if is_experimental(task):
+            if (type(experimental_request) is not dict or
+                    _hash(canonical(experimental_request)) != contract.scope_digest or contract.max_attempts != 1):
+                raise ContractError('invalid experimental request binding')
+        elif experimental_request is not None:
+            raise ContractError('experimental request requires experimental binding')
         raw = encode(task)
         with self._transaction():
             previous = self._row('SELECT generation FROM tasks WHERE task_id=? ORDER BY generation DESC LIMIT 1', (contract.task_id,))
@@ -243,7 +249,10 @@ class OfflineTaskStore:
             self.db.execute('INSERT INTO tasks VALUES(?,?,?,?,?)', (*_key(task),0,raw,_hash(raw)))
             self.db.execute('INSERT INTO grants VALUES(?,?,?,?)', (contract.authorization_ref,*_key(task),'request'))
             self._insert_binding(task)
-            self._journal(task,'register',canonical({'contract':asdict(contract),'binding':asdict(binding),'at':at}),_hash(raw))
+            payload = {'contract': asdict(contract), 'binding': asdict(binding), 'at': at}
+            if experimental_request is not None:
+                payload['experimental_request'] = experimental_request
+            self._journal(task,'register',canonical(payload),_hash(raw))
             return self._load(_key(task))
 
     def _commit(self, old, new, kind, payload, due_at=None):
@@ -290,6 +299,8 @@ class OfflineTaskStore:
                 if checkpoint is None or (checkpoint.task_id,checkpoint.generation,checkpoint.request_digest,checkpoint.scope_digest,checkpoint.source_binding_id,checkpoint.source_epoch,checkpoint.checkpoint_id) != (*_key(task),c.request_digest,c.scope_digest,b.binding_id,b.ownership_epoch,new.checkpoint_ref) or fingerprint(checkpoint) != new.checkpoint_digest or not task.updated_at <= checkpoint.created_at <= event.at or set(x.criterion for x in checkpoint.criteria) != set(c.criteria) or not set(checkpoint.data_classes) <= set(b.data_classes):
                     raise ContractError('checkpoint does not match task and owner')
                 from .capture import CaptureEvidence, PREFIX
+                if is_experimental(task) and type(capture) is not CaptureEvidence:
+                    raise ContractError('experimental checkpoint requires captured evidence')
                 if checkpoint.artifact_manifest_ref.startswith(PREFIX) or capture is not None:
                     if type(capture) is not CaptureEvidence or capture.source!=task or capture.captured_at!=event.at or capture.checkpoint()!=checkpoint:
                         raise ContractError('capture evidence does not match checkpoint')

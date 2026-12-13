@@ -448,18 +448,25 @@ class Rpc:
                 raise TrialError('unexpected-activity-after-terminal')
 
 
-def launch_config(binary, root, existing_auth):
+def launch_config(binary, root, existing_auth, *, model=None, effort=None, instructions=None):
     test_home = root / 'codex-home'
     test_home.mkdir()
     mountpoint = test_home / 'auth.json'
     mountpoint.touch(mode=0o600)
     config = test_home / 'config.toml'
-    config.write_text(
+    overrides = ''
+    if model is not None:
+        overrides += 'model = ' + json.dumps(model) + '\n'
+    if effort is not None:
+        overrides += 'model_reasoning_effort = ' + json.dumps(effort) + '\n'
+    if instructions is None:
+        instructions = ('Wait for each fixture tool response before making another tool call. '
+                        'Use only the fixture tool.')
+    config.write_text(overrides +
         'cli_auth_credentials_store = "file"\nforced_login_method = "chatgpt"\n'
         'model_provider = "openai"\nweb_search = "disabled"\n'
         'approval_policy = "never"\nsandbox_mode = "read-only"\n'
-        'developer_instructions = "Wait for each fixture tool response before making another '
-        'tool call. Use only the fixture tool."\n'
+        'developer_instructions = ' + json.dumps(instructions) + '\n'
         '[analytics]\nenabled = false\n[features]\n' +
         ''.join(f'{feature} = false\n' for feature in FEATURES_OFF)
     )
@@ -480,14 +487,14 @@ def server_command(binary, root, existing_auth):
 
 
 @asynccontextmanager
-async def running_server(command, environment, trial, *, separate_group=True):
+async def running_server(command, environment, trial, *, separate_group=True, rpc_type=Rpc):
     trial.remaining()
     process = await asyncio.create_subprocess_exec(
         *command, cwd=trial.workspace, env=environment, stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         limit=2**20, start_new_session=separate_group,
     )
-    rpc = Rpc(process, trial)
+    rpc = rpc_type(process, trial)
     exited_orderly = False
     try:
         await rpc.ask('initialize', {

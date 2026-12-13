@@ -1,6 +1,7 @@
-"""Explicit local commands, not a live agent launcher."""
+"""Explicit local operator commands and the opt-in Codex experimental entry point."""
 import argparse
 import json
+from pathlib import Path
 import re
 import subprocess
 import time
@@ -8,7 +9,7 @@ import sqlite3
 import sys
 
 from .demo import run_demo
-from .lifecycle import ContractError, MVP_REGISTRATION_PROVIDER
+from .lifecycle import ContractError, EXPERIMENTAL_PROVIDER, MVP_REGISTRATION_PROVIDER, is_experimental
 from .operator import MvpOperator, OfflineOperator
 from .packaging import PLATFORMS, build_bundle, inspect_bundle, setup_status
 from .store import OfflineTaskStore
@@ -31,6 +32,14 @@ def local_codex_status():
     return result
 
 
+def experimental_runtime():
+    try:
+        from experiments.live import experimental_runtime as runtime
+    except ImportError as exc:
+        raise ContractError('experimental runtime requires a source checkout') from exc
+    return runtime
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Continuum — local registration and offline simulation')
     sub = parser.add_subparsers(dest='command', required=True)
@@ -48,9 +57,11 @@ def main(argv=None):
             p.add_argument('--check-local', action='store_true')
     for name in ('status', 'history', 'cancel'):
         p = sub.add_parser(name)
-        p.add_argument('--db', required=True, help='existing private simulation database')
+        p.add_argument('--db', required=True, help='existing private Continuum database')
         p.add_argument('--task', required=name != 'status')
         p.add_argument('--generation', required=name != 'status', type=int)
+        if name == 'status':
+            p.add_argument('--recovery', action='store_true', help='show private experimental manual recovery information')
         if name == 'cancel':
             p.add_argument('--revision', required=True, type=int)
             p.add_argument('--at', type=int, help='required only for simulation time')
@@ -63,6 +74,13 @@ def main(argv=None):
     register.add_argument('--workspace', required=True)
     register.add_argument('--expires-in', required=True, type=int)
     register.add_argument('--confirm', action='store_true', required=True)
+    experimental = sub.add_parser('run', help='explicit foreground Codex experimental execution')
+    for field in ('db', 'task', 'request-file', 'workspace', 'target', 'model', 'effort'):
+        experimental.add_argument('--' + field, required=True)
+    experimental.add_argument('--require-text', action='append', required=True)
+    experimental.add_argument('--seconds', type=int, default=120)
+    experimental.add_argument('--experimental', action='store_true', required=True)
+    experimental.add_argument('--confirm', action='store_true', required=True)
     cleanup = sub.add_parser('cleanup', help='retire Codex registrations and preserve the audit')
     cleanup.add_argument('--db', required=True)
     cleanup.add_argument('--confirm', action='store_true', required=True)
@@ -82,32 +100,61 @@ def main(argv=None):
             else:
                 result = setup_status(args.provider, cli_version=args.cli_version)
         else:
-            store = OfflineTaskStore(args.db, existing_only=args.command != 'register')
+            store = OfflineTaskStore(args.db, existing_only=args.command not in ('register', 'run'))
             try:
                 result = task_command(store, args)
             finally:
                 store.close()
         print(json.dumps(result, indent=2, ensure_ascii=True))
-        return 0
+        return int(args.command == 'run' and result['state'] in ('blocked', 'failed'))
     except (ContractError, OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         # Avoid echoing user-provided refs or raw database errors.
-        print('Continuum: offline operation rejected or state unavailable.', file=sys.stderr)
+        message = ('experimental execution rejected or state unavailable.' if args.command == 'run'
+                   else 'offline operation rejected or state unavailable.')
+        print('Continuum: ' + message, file=sys.stderr)
         return 1
 
 
 def task_command(store, args):
     now = int(time.time())
     registry = MvpOperator(store)
+    if args.command == 'run':
+        try:
+            return experimental_runtime().run_cli(store, args, Path(args.db).absolute())
+        except RuntimeError as exc:
+            raise ContractError('experimental execution preflight refused') from exc
     if args.command == 'register':
         return registry.register(args.task, args.generation, args.request_file, args.workspace,
                                  args.expires_in, now=now, confirmed=args.confirm)
     if args.command == 'cleanup':
         return registry.cleanup(now=now, confirmed=args.confirm)
     if args.command == 'status' and args.task is None and args.generation is None:
-        return registry.listing(now=now)
+        if args.recovery:
+            raise ContractError('private recovery requires an exact experimental task')
+        result = registry.listing(now=now)
+        rows = store.db.execute(
+            "SELECT task_id, generation FROM bindings WHERE epoch=1 "
+            "AND json_extract(payload, '$.provider')=? ORDER BY task_id, generation LIMIT 4097",
+            (EXPERIMENTAL_PROVIDER,),
+        ).fetchall()
+        if rows:
+            if len(rows) > 4096:
+                raise ContractError('experimental inventory bound exceeded')
+            runtime = experimental_runtime()
+            result['tasks'].extend(runtime.operator_status(store, store.get(*tuple(row)), database=Path(args.db).absolute())
+                                   for row in rows)
+            result['mode'] = 'codex-local'
+        return result
     if args.task is None or args.generation is None:
         raise ContractError('task and generation are required together')
     task = store.get(args.task, args.generation)
+    if is_experimental(task):
+        try:
+            return experimental_runtime().operator_command(store, task, args, Path(args.db).absolute())
+        except RuntimeError as exc:
+            raise ContractError('experimental operator action refused') from exc
+    if getattr(args, 'recovery', False):
+        raise ContractError('private recovery requires an exact experimental task')
     if task.binding and task.binding.provider == MVP_REGISTRATION_PROVIDER:
         if args.command == 'cancel':
             if args.at is not None:

@@ -1,7 +1,7 @@
 """M4.1 read-only pull scheduler; SQLite wake intents are authoritative."""
 from dataclasses import dataclass
 
-from .lifecycle import ContractError, State, _digest, _integer, _ref, is_restart_trial
+from .lifecycle import ContractError, State, _digest, _integer, _ref, is_experimental, is_restart_trial
 from .portability import fingerprint
 from .store import OfflineTaskStore, _key
 
@@ -85,10 +85,12 @@ class PullScheduler:
     def _entry(self,task,now):
         if task.state!=State.WAITING:
             return None,None
-        if task.wake_ref is None:
-            raise ContractError('waiting task without wake')
         def exclude(reason):
             return None,Exclusion(*_key(task),reason)
+        if is_experimental(task):
+            return exclude('experimental-manual-recovery-only')
+        if task.wake_ref is None:
+            raise ContractError('waiting task without wake')
         if now<task.updated_at: return exclude('clock-regressed')
         if now>=task.contract.expires_at: return exclude('authorization-expired')
         if self.store._host_hold(task): return exclude('host-unavailable')

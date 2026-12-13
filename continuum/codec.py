@@ -6,7 +6,7 @@ from types import UnionType
 from typing import get_args, get_origin, get_type_hints
 from functools import lru_cache
 
-from .lifecycle import ContractError, State, Task, validate_binding
+from .lifecycle import ContractError, State, Task, is_experimental, validate_binding
 
 MAX_BYTES = 1024 * 1024
 MAX_ITEMS = 4096
@@ -98,7 +98,7 @@ def validate_task(task):
     for digest in (task.checkpoint_digest, task.pending_transfer_digest):
         if digest is not None and (len(digest) != 64 or any(x not in '0123456789abcdef' for x in digest)):
             raise ContractError('invalid task digest')
-    if (task.state == State.WAITING) != (task.wake_ref is not None):
+    if (task.state == State.WAITING and not is_experimental(task)) != (task.wake_ref is not None):
         raise ContractError('inconsistent wake state')
     if task.state in (State.WAITING, State.RESUMING, State.TRANSFERRING) and task.checkpoint_ref is None:
         raise ContractError('missing checkpoint')
