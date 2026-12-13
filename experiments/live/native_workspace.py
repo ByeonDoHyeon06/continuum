@@ -7,7 +7,6 @@ from pathlib import Path, PurePosixPath
 import json
 import os
 import re
-import secrets
 import signal
 import subprocess
 import sys
@@ -104,6 +103,7 @@ def preview(args):
         parts = PurePosixPath(path).parts
         require(re.fullmatch(r'[A-Za-z0-9_/-][A-Za-z0-9_.\-/]{0,159}', path) is not None
                 and str(PurePosixPath(path)) == path
+                and path != 'config.toml'
                 and all(not part.startswith(('.', '/')) for part in parts), 'invalid-native-edit-path')
     checks = []
     for check in args.require_text:
@@ -118,21 +118,25 @@ def preview(args):
     raw = args.request.encode()
     require(0 < len(raw) <= MAX_TEXT and raw.strip(), 'invalid-native-request')
     model, effort = settings_from_config(args.model, args.effort)
-    database = Path(args.db).absolute() if args.db else default_database()
+    database = (Path(args.db) if args.db else default_database()).absolute()
+    require(database.parent.resolve() == database.parent, 'native-state-parent-is-not-canonical')
     context = committed_context(source, head, paths)
-    return {'mode': 'native-workspace', 'source': str(source), 'source_head': head, 'request': args.request,
+    spec = {'mode': 'native-workspace', 'source': str(source), 'source_head': head, 'request': args.request,
             'database': str(database),
             'model': model, 'effort': effort, 'budget_seconds': args.seconds, 'paths': paths,
             'required_text': checks, 'source_file_digests': context_digests(context), 'test': args.test, 'minimum_tests': args.min_tests, 'max_turns': 1,
             'permissions': {'workspace_writes': True, 'git_metadata_writes': False, 'network': False,
                             'approval_prompts': False, 'model_shell': False, 'test_profile': CHECK}}
+    task_id = 'native-' + digest(canonical(spec).encode())[:32]
+    workspace = database.parent / task_id / 'checkout'
+    return spec | {'workspace': str(workspace), 'project_trust': {str(workspace): 'trusted'}}
 
 
 def managed_workspace(spec, root):
     workspace = root / 'checkout'
     source = Path(spec['source'])
     require(git(source, 'rev-parse', '--verify', 'HEAD').decode() == spec['source_head'], 'preview-source-changed')
-    require(not git(source, 'ls-tree', spec['source_head'], '--', '.codex'),
+    require(not git(source, 'ls-tree', spec['source_head'], '--', '.codex', 'config.toml'),
             'project-local-Codex-configuration-outside-native-scope')
     unsupported = git(source, 'ls-tree', '-r', spec['source_head']).splitlines()
     require(all(not row.startswith((b'160000 ', b'120000 ')) for row in unsupported),
@@ -141,6 +145,8 @@ def managed_workspace(spec, root):
     git(workspace, 'checkout', '-q', '-B', 'continuum-managed', spec['source_head'])
     git(workspace, 'remote', 'remove', 'origin')
     require(not git(workspace, 'remote'), 'native-checkout-has-remotes')
+    require(workspace.resolve() == workspace and str(workspace) == spec['workspace'],
+            'native-checkout-does-not-match-approved-path')
     return workspace
 
 
@@ -157,6 +163,7 @@ def permission_config(workspace, binary, scratch):
         profiles.append(f'\n[permissions.{name}.filesystem]\n')
         profiles.extend(f'{json.dumps(path)} = {json.dumps(grant)}\n' for path, grant in paths.items())
         profiles.append(f'[permissions.{name}.network]\nenabled = false\n')
+    profiles.append(f'\n[projects.{json.dumps(str(workspace))}]\ntrust_level = "trusted"\n')
     return (f'default_permissions = "{EDIT}"\n', ''.join(profiles))
 
 
@@ -173,6 +180,18 @@ def verify_permissions(config, workspace, binary, scratch):
                 and network.get('enabled') is False
                 and all(value is None for key, value in network.items() if key != 'enabled'),
                 'native-permission-definition-mismatch')
+
+
+async def verify_native_config(server, run, binary):
+    cfg = await verify_test_config(server, named_profile=EDIT)
+    verify_permissions(cfg, run.workspace, binary, run.scratch)
+    project = {str(run.workspace): {'trust_level': 'trusted'}}
+    require(cfg.get('projects') == project, 'native-effective-project-trust-mismatch')
+    require(cfg.get('model') == run.options['model'] and cfg.get('model_reasoning_effort') == run.options['effort'],
+            'native-effective-model-or-effort-mismatch')
+    require(cfg.get('sandbox_mode') is None, 'native-legacy-sandbox-setting-unexpected')
+    return cfg
+
 
 
 class NativeRun(Run):
@@ -292,17 +311,27 @@ async def execute_with_scratch(run, task_id, binary, auth):
     command, env, config = launch_config(binary, run.root, auth, model=run.options['model'],
                                          effort=run.options['effort'], instructions=instructions,
                                          permission_config=permission_config(run.workspace, binary, run.scratch))
-    profile = test_profile_hashes(config.parent)
+    project = {str(run.workspace): {'trust_level': 'trusted'}}
+    require(run.options['project_trust'] == {str(run.workspace): 'trusted'}
+            and tomllib.loads(config.read_text())['projects'] == project, 'native-profile-trust-not-approved')
+    approved_hashes = test_profile_hashes(config.parent)
     async with owned_server(command, env, run) as server:
-        effective_config = await verify_test_config(server, named_profile=EDIT)
-        verify_permissions(effective_config, run.workspace, binary, run.scratch)
+        before = await verify_native_config(server, run, binary)
+        verify_profile_unchanged(config.parent, approved_hashes)
         response = await server.ask('thread/start', {
             'cwd': str(run.workspace), 'runtimeWorkspaceRoots': [str(run.workspace)],
             'ephemeral': False, 'model': run.options['model'], 'permissions': EDIT,
             'allowProviderModelFallback': False, 'approvalPolicy': 'never',
             'developerInstructions': instructions, 'dynamicTools': [],
         })
+        after = await verify_native_config(server, run, binary)
+        require(after == before, 'native-effective-config-changed-after-thread-start')
+        verify_profile_unchanged(config.parent, approved_hashes)
+        profile = test_profile_hashes(config.parent)
+        require(profile == approved_hashes, 'native-profile-changed-before-pinning')
         binding = settings(response, profile, run.workspace)
+        require((binding['model'], binding['reasoningEffort']) == (run.options['model'], run.options['effort']),
+                'approved-model-or-effort-mismatch')
         require(binding['activePermissionProfile'] == {'id': EDIT, 'extends': None}
                 and binding['sandbox'] == {'type': 'workspaceWrite', 'networkAccess': False,
                                            'writableRoots': [], 'excludeTmpdirEnvVar': True, 'excludeSlashTmp': True}
@@ -313,8 +342,11 @@ async def execute_with_scratch(run, task_id, binary, auth):
                 'native-edit-profile-unverified')
         verify_profile_unchanged(config.parent, profile)
         initial_auth = authority_ref(auth)
+        run.record('native-profile-pinned-after-thread-start')
         run.bind(task_id, response['thread'], binding, initial_auth)
+        verify_profile_unchanged(config.parent, profile)
         outcome, history = await run.run_turn(server)
+        verify_profile_unchanged(config.parent, profile)
         task = run.commit_terminal()
         manifest = run.snapshot()
         if task.state != State.DRAINING and outcome == 'completed':
@@ -322,6 +354,7 @@ async def execute_with_scratch(run, task_id, binary, auth):
         await server.quiet(seconds=0.2)
         verify_profile_unchanged(config.parent, profile)
         require(authority_ref(auth) == initial_auth, 'chatgpt-auth-provenance-changed')
+    verify_profile_unchanged(config.parent, profile)
     require(run.measurements().get('server_process_group_empty') is True, 'native-process-group-still-active')
     require(run.snapshot() == manifest, 'native-workspace-changed-after-exit')
     paths = tuple(row.path for row in manifest.artifacts)
@@ -349,8 +382,8 @@ def run_cli(args):
     database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(OfflineTaskStore(database)) as store, owner(database) as free:
         require(free, 'another-experimental-controller-active')
-        task_id = 'native-' + secrets.token_hex(8)
-        root = database.parent / task_id
+        root = Path(spec['workspace']).parent
+        task_id = root.name
         root.mkdir(mode=0o700)
         workspace = managed_workspace(spec, root)
         options = spec | {'workspace': str(workspace), 'baseline': asdict(

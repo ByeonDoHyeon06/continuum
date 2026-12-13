@@ -1,0 +1,91 @@
+{
+  "result": "passed-active-interrupt-before-edit",
+  "driver": {
+    "cancel_commands": 1,
+    "saw_active_turn_start": true,
+    "start_line_observed_seconds": 1.6564041879028082,
+    "cancel_submitted_seconds": 1.656435095705092,
+    "cancel_cli_exit": 0,
+    "cancel_returned_seconds": 1.7885875338688493,
+    "run_exit": 0,
+    "elapsed_seconds": 3.1651261737570167
+  },
+  "execution": {
+    "rpc_attempts": {
+      "initialize": 1,
+      "account/read": 1,
+      "config/read": 2,
+      "mcpServerStatus/list": 2,
+      "thread/start": 1,
+      "turn/start": 1,
+      "turn/interrupt": 1,
+      "thread/read": 1
+    },
+    "timings_seconds": {
+      "initialize-submitted": 0.002612,
+      "account/read-submitted": 0.174581,
+      "config/read-submitted": 1.169547,
+      "mcpServerStatus/list-submitted": 1.17412,
+      "named-profile-and-empty-mcp-verified": 1.176843,
+      "thread/start-submitted": 1.015673,
+      "native-profile-pinned-after-thread-start": 1.177569,
+      "sqlite-request-registered": 1.182573,
+      "turn/start-submitted": 1.185443,
+      "turn-started": 1.263236,
+      "turn/interrupt-submitted": 2.080938,
+      "turn-terminal": 2.099678,
+      "thread/read-submitted": 2.099713
+    },
+    "native_retry_signals": 0,
+    "last_client_rpc": "thread/read",
+    "effective_settings": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": null,
+      "serviceTier": null
+    },
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.02446248847991228
+      }
+    ],
+    "server_process_group_empty": true,
+    "runtime_seconds": 2.747998,
+    "native_turn_status": "interrupted",
+    "staged_effects": 0,
+    "unsettled_effects": 0
+  },
+  "interrupt_to_terminal_seconds": 0.01874,
+  "time_measurement": [
+    "wall_seconds=3.16",
+    "user_seconds=0.79",
+    "system_seconds=0.78",
+    "max_rss_kib=162524"
+  ],
+  "independent_checks": {
+    "exact_thread_and_turn": true,
+    "original_request_with_approved_context": true,
+    "sqlite_cancel_intent": true,
+    "native_terminal_reason": "interrupted",
+    "verified_idle_and_terminal_read": true,
+    "native_edit_or_command_receipts": 0,
+    "git_changes": 0,
+    "verified_checkpoint": true,
+    "journal_actions": [
+      "register",
+      "start",
+      "drain",
+      "turn_ended",
+      "checkpoint",
+      "cancel"
+    ],
+    "residual_durable_state": {
+      "wakes": 0,
+      "leases": 0,
+      "quota_checks": 0
+    }
+  },
+  "quota_rpcs": 0,
+  "automatic_retries": 0
+}

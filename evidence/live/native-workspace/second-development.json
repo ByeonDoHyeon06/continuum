@@ -1,0 +1,93 @@
+{
+  "result": "passed",
+  "execution": {
+    "rpc_attempts": {
+      "initialize": 1,
+      "account/read": 1,
+      "config/read": 2,
+      "mcpServerStatus/list": 2,
+      "thread/start": 1,
+      "turn/start": 1,
+      "thread/read": 1,
+      "command/exec": 1
+    },
+    "timings_seconds": {
+      "initialize-submitted": 0.002349,
+      "account/read-submitted": 0.167276,
+      "config/read-submitted": 1.259452,
+      "mcpServerStatus/list-submitted": 1.264754,
+      "named-profile-and-empty-mcp-verified": 1.267475,
+      "thread/start-submitted": 1.100853,
+      "native-profile-pinned-after-thread-start": 1.268237,
+      "sqlite-request-registered": 1.271873,
+      "turn/start-submitted": 1.27523,
+      "turn-started": 1.356668,
+      "turn-terminal": 15.665504,
+      "thread/read-submitted": 15.665527,
+      "command/exec-submitted": 15.973828
+    },
+    "native_retry_signals": 0,
+    "last_client_rpc": "command/exec",
+    "effective_settings": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": null,
+      "serviceTier": null
+    },
+    "native_token_totals": {
+      "totalTokens": 48735,
+      "inputTokens": 48185,
+      "outputTokens": 550,
+      "cachedInputTokens": 27904,
+      "cacheWriteInputTokens": 0,
+      "reasoningOutputTokens": 78
+    },
+    "native_verifier": {
+      "tests": 14,
+      "exit_code": 0
+    },
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.030524558387696743
+      }
+    ],
+    "server_process_group_empty": true,
+    "runtime_seconds": 18.330378,
+    "native_turn_status": "completed",
+    "staged_effects": 1,
+    "unsettled_effects": 0
+  },
+  "cli_exit_code": 0,
+  "budget_seconds": 120,
+  "time_measurement": [
+    "wall_seconds=18.75",
+    "user_seconds=1.88",
+    "system_seconds=2.65",
+    "max_rss_kib=169612"
+  ],
+  "independent_checks": {
+    "unchanged_git_head": true,
+    "approved_files": [
+      "experiments/live/experimental_runtime.py",
+      "tests/test_experimental_runtime.py"
+    ],
+    "exact_thread_and_turn": true,
+    "original_request_with_approved_context": true,
+    "native_file_change_receipts": 1,
+    "native_wrapper_receipts": 1,
+    "all_status_enum_values_verified": true,
+    "only_operator_status_field_changed": true,
+    "existing_tests_ast_unchanged": true,
+    "regression_exercises_both_true_and_one_false": true,
+    "unresolved_rows": {
+      "wakes": 0,
+      "leases": 0,
+      "checkpoints": 0,
+      "quota_checks": 0
+    }
+  },
+  "quota_rpcs": 0,
+  "automatic_retries": 0,
+  "natural_limit_observed": false
+}

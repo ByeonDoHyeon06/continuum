@@ -72,16 +72,40 @@ class NativeScenario(Scenario):
                 return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s'}
             return {'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
         response = await super().ask(method, params, seconds)
+        after = any(name == 'thread/start' for name, _ in self.methods)
         if method == 'config/read':
+            response['config'].update(projects={str(self.trial.workspace): {'trust_level': 'trusted'}},
+                                      model=self.trial.options['model'], model_reasoning_effort=self.trial.options['effort'])
+            if after and self.outcome == 'unapproved-trust':
+                response['config']['projects']['/other-workspace'] = {'trust_level': 'trusted'}
+            if after and self.outcome == 'model-drift':
+                response['config']['model'] = 'different-model'
+            if after and self.outcome == 'effort-drift':
+                response['config']['model_reasoning_effort'] = 'high'
+            if after and self.outcome == 'goals-drift':
+                response['config']['features']['goals'] = True
+            if after and self.outcome == 'project-setting-drift':
+                response['config']['project_doc_max_bytes'] = 5000
             response['config']['default_permissions'] = native.EDIT
             response['config']['sandbox_mode'] = None
             response['config']['permissions'] = {
                 name: {'filesystem': paths, 'network': {'enabled': False}}
                 for name, paths in native.profile_filesystems(self.trial.workspace, '/usr/bin/python3', self.trial.scratch).items()
             }
-            if self.outcome == 'permission-definition-drift':
+            if self.outcome == 'permission-definition-drift' or (after and self.outcome == 'filesystem-drift'):
                 response['config']['permissions'][native.CHECK]['filesystem'][':root'] = 'read'
+            if after and self.outcome == 'network-drift':
+                response['config']['permissions'][native.CHECK]['network']['enabled'] = True
+        elif method == 'mcpServerStatus/list' and after and self.outcome == 'mcp-drift':
+            response['data'].append({'name': 'unexpected'})
+        elif method == 'thread/read' and after and self.outcome == 'hash-drift':
+            path = self.trial.root / 'codex-home' / 'config.toml'
+            path.write_text(path.read_text() + '\n# unexpected mutation after pinning\n')
         elif method == 'thread/start':
+            if self.outcome == 'unapproved-trust-bytes':
+                path = self.trial.root / 'codex-home' / 'config.toml'
+                with path.open('a') as stream:
+                    stream.write('\n[projects."/other-workspace"]\ntrust_level = "trusted"\n')
             response.update(runtimeWorkspaceRoots=[str(self.trial.workspace)],
                             activePermissionProfile={'id': native.EDIT, 'extends': None},
                             sandbox={'type': 'workspaceWrite', 'networkAccess': self.outcome == 'open-network',
@@ -226,3 +250,37 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual((status, result['state'], result['failure']),
                          (1, 'rejected', 'native-permission-definition-mismatch'))
         self.assertNotIn('thread/start', [name for name, _ in self.server.methods])
+
+    def test_config_verified_before_and_after_thread_start(self):
+        status, result = self.run_case('completed')
+        self.assertEqual((status, result['state']), (0, 'completed'))
+        names = [method for method, _ in self.server.methods]
+        self.assertEqual(names[:6], ['config/read', 'mcpServerStatus/list', 'thread/start',
+                                    'config/read', 'mcpServerStatus/list', 'turn/start'])
+        import tomllib
+        config = tomllib.loads((self.server.trial.root / 'codex-home' / 'config.toml').read_text())
+        self.assertEqual(config['projects'], {str(self.server.trial.workspace): {'trust_level': 'trusted'}})
+
+    def test_post_thread_drift_blocks_before_model_turn(self):
+        expected = {
+            'unapproved-trust': 'native-effective-project-trust-mismatch',
+            'unapproved-trust-bytes': 'profile-file-changed:config.toml',
+            'model-drift': 'native-effective-model-or-effort-mismatch',
+            'effort-drift': 'native-effective-model-or-effort-mismatch',
+            'filesystem-drift': 'native-permission-definition-mismatch',
+            'network-drift': 'native-permission-definition-mismatch',
+            'goals-drift': 'effective-test-config-mismatch',
+            'mcp-drift': 'unexpected-mcp-inventory',
+            'project-setting-drift': 'native-effective-config-changed-after-thread-start',
+        }
+        for outcome, reason in expected.items():
+            with self.subTest(outcome=outcome), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / outcome)}):
+                status, result = self.run_case(outcome)
+                self.assertEqual((status, result['state'], result['failure']), (1, 'rejected', reason))
+                self.assertNotIn('turn/start', [method for method, _ in self.server.methods])
+
+    def test_configuration_changed_after_pinning_blocks_before_test(self):
+        status, result = self.run_case('hash-drift')
+        self.assertEqual((status, result['state'], result['failure']),
+                         (1, 'blocked', 'profile-file-changed:config.toml'))
+        self.assertNotIn('command/exec', [method for method, _ in self.server.methods])
