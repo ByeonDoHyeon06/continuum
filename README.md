@@ -1,51 +1,140 @@
 <div align="center">
 
-<img src="assets/readme/continuum-mark.svg" width="64" height="64" alt="" />
+<img src="assets/readme/continuum-mark.svg" width="64" height="64" alt="Continuum" />
 
 # Continuum
 
-사용량 한도에 닿기 전에 에이전트의 작업 상태를 저장합니다.<br />한도가 회복되면 같은 세션에서 이어가고, 필요하면 다른 에이전트에 맡길 수 있습니다.
+**에이전트의 작업을, 세션의 수명보다 길게.**
+
+Codex의 네이티브 실행은 그대로 두고, 작업의 상태와 권한, 체크포인트를 관리하는 작업 연속성 계층입니다.
 
 [한국어](README.md) · [English](README.en.md)<br />
-[사용 흐름](#사용-흐름) · [같은 세션 재개](#같은-세션-재개) · [다른 도구로 인계](#다른-도구로-인계) · [문서](#문서)
+[시작하기](#시작하기) · [검증 현황](#검증-현황) · [동작 방식](#동작-방식) · [로드맵](#로드맵)
 
 </div>
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 640px)" srcset="assets/readme/task-trace-mobile.svg" />
-    <img src="assets/readme/task-trace.svg" width="100%" alt="작업 실행, 체크포인트 저장, 같은 작업 재개를 하나의 흐름으로 표현한 그림." />
-  </picture>
-</p>
+> **Experimental Preview** — 현재 Ubuntu 24.04.4 / Codex CLI 0.172.0에서 제한된 실환경 검증을 진행하고 있습니다. 쿼터 기반 자동 재개는 아직 활성화되지 않았습니다.
 
-## 사용 흐름
+## 왜 Continuum인가
 
-> 이 리팩터링 마무리해줘. 테스트까지 통과해야 완료야. 한도가 가까우면 안전한 지점에서 멈췄다가 이어서 해줘.
+에이전트에게 작업을 한 번 맡겼다면 사용량 한도나 프로세스 종료 때문에 같은 요청을 다시 설명하고, 작업 상태를 수동으로 복원해야 하는 일이 줄어들어야 합니다.
 
-1. **실행.** 처음 맡긴 작업과 완료 기준을 기록합니다.
-2. **체크포인트.** 한도가 가까워지면 진행 중인 단계를 안전하게 마무리하고, 변경 사항과 테스트 결과, 다음 할 일을 남깁니다.
-3. **재개.** 한도가 회복되면 중단한 곳부터 이어서 작업하고, 처음 정한 기준으로 완료 여부를 확인합니다.
+Continuum은 최초 요청과 완료 조건을 작업 단위로 보존하고, 정확한 네이티브 세션과 작업 공간에 연결합니다. 에이전트 자체를 다시 구현하지 않습니다. 모델 추론, 파일 편집, 네이티브 세션 저장은 Codex가 담당하고, Continuum은 실행의 경계와 작업 연속성을 관리합니다.
 
-## 같은 세션 재개
+현재는 **Codex 단일 플랫폼의 반응형 재개(Reactive Resume)** 를 우선 검증합니다. 선제적 사용량 예측 및 다른 에이전트로의 작업 이전은 후속 범위입니다.
 
-다시 처음부터 설명할 필요가 없습니다. 자동 재개가 가능한 환경에서는 Continuum이 작업 상태와 사용량을 다시 확인한 뒤, 처음 일을 맡겼던 세션을 엽니다.
+## 시작하기
 
-![Codex 세션 S-014가 체크포인트를 저장하고 한도 회복을 기다린 뒤 같은 세션에서 재개되는 예시.](assets/readme/session-replay.svg)
+현재 실행 모드는 정식 설치형 제품이 아닌 소스 체크아웃 기반 실험 기능입니다. Python 3.11 이상, Git, 검증된 Codex CLI 0.172.0 환경을 사용합니다. 실제 작업 실행에는 기존 ChatGPT 인증과 명시적인 승인이 필요합니다.
 
-자동 재개를 지원하지 않는 환경이라면 체크포인트를 보고 직접 이어갈 수 있습니다. 작업을 취소했거나 새 승인이 필요하면 자동으로 계속하지 않습니다.
+```bash
+git clone https://github.com/ByeonDoHyeon06/continuum.git
+cd continuum
 
-## 다른 도구로 인계
+# 합성 시나리오 실행 (모델 호출 없음)
+python3 -m continuum demo
 
-Codex에서 Claude Code로 작업을 넘길 때는 **같은 목표로 새 세션**을 엽니다. 새 에이전트는 변경 사항과 테스트 결과를 확인한 뒤 남은 일부터 시작합니다.
+# 로컬 Codex 환경 확인
+python3 -m continuum setup-status --provider codex --check-local
+```
 
-![Codex가 목표, 변경 사항, 테스트 결과, 다음 할 일을 담은 체크포인트를 새 Claude Code 세션에 넘기는 예시.](assets/readme/task-transfer.svg)
+### 네이티브 개발 작업
 
-인계할 도구와 권한은 사용자가 정합니다. 한도에 닿았다는 이유로 모델이나 계정이 자동으로 바뀌지 않습니다.
+`run-native`는 승인된 Git 커밋에서 격리 작업 공간을 만들고, 원래 요청과 변경 범위 및 완료 조건을 기록합니다. Codex가 내장 편집 기능으로 작업하고, Continuum은 지정된 테스트와 변경사항을 별도로 검증합니다.
+
+다음은 [실환경 개발 실험](evidence/live/native-workspace/second-development.md)에 사용된 과제의 실행 미리보기입니다.
+
+```bash
+python3 -m continuum run-native --preview 'Add a manual recovery status hint.' \
+  --change experiments/live/experimental_runtime.py \
+  --change tests/test_experimental_runtime.py \
+  --require-text experiments/live/experimental_runtime.py=manual_recovery_required \
+  --require-text tests/test_experimental_runtime.py=test_status_exposes_manual_recovery_required \
+  --test test_experimental_runtime.py --min-tests 14
+```
+
+미리보기는 모델 Turn을 실행하지 않습니다. 실제 실행하려면 `--preview`를 제거하고 표시된 실행 범위를 검토한 뒤 `run`을 입력해 승인합니다. 현재 모드는 독립 Thread 하나, 모델 Turn 하나, 지정된 파일 범위와 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크, 외부 서비스 변경, 권한 확대, 자동 커밋 및 Push는 지원하지 않습니다. 결과는 격리 작업 공간에 남으며 원본 체크아웃에 자동 반영되지 않습니다.
+
+### 작업 관리
+
+```bash
+python3 -m continuum status
+python3 -m continuum status --task TASK_ID
+python3 -m continuum cancel --task TASK_ID --confirm
+python3 -m continuum status --task TASK_ID --recovery
+```
+
+기본 상태 저장소와 작업 ID는 네이티브 모드에서 자동 관리됩니다. 복구 출력에는 비공개 요청과 세션 식별 정보가 포함될 수 있으므로 외부에 공유하지 마세요.
+
+- [네이티브 작업 모드](docs/design/codex-native-workspace.md) — 미리보기, 실행 범위, 취소
+- [단일 파일 Experimental Runtime](docs/design/codex-experimental-runtime.md) — 제한된 산출물 생성 실험
+- [로컬 등록 CLI](docs/design/operator-contract.md#use-the-current-registration-cli) — 실행 없이 등록·상태 조회·정리
+
+## 검증 현황
+
+아래 상태는 2026년 12월 13일, PR #36까지 병합된 구현과 공개된 실험 증거를 기준으로 합니다. 실환경 검증은 승인된 격리 실험 범위에 한정되며 일반적인 신뢰성이나 제품 지원을 보장하지 않습니다.
+
+| 기능 | 상태 | 근거 |
+| --- | --- | --- |
+| 단일 파일 작업 실행 및 완료 검증 | 실환경 검증 | [첫 Runtime 실행](evidence/live/experimental-runtime/first-live.md) |
+| 네이티브 다중 파일 편집 및 테스트 | 실환경 검증 | [개발 재실험](evidence/live/native-workspace/second-development.md) |
+| 활성 Turn 취소 | 실환경 검증 (첫 편집 전) | [취소 실험](evidence/live/native-workspace/active-cancellation-after-trust-fix.md) |
+| 안전 중단·동일 Thread 복구 | 실환경 검증 (주입된 중단 신호) | [복구 실험](evidence/live/controller-restart/first-live.md) |
+| 체크포인트 이후 Controller 강제 종료·반복 복구 | 실환경 검증 (격리 fixture) | [후속 복구 실험](evidence/live/controller-restart/follow-up.md) |
+| 5시간·7일 쿼터 조회 및 Shadow 저장 | 실환경 검증 (읽기 전용) | [Shadow 관측](evidence/live/quota-performance/shadow-60s.md) |
+| systemd 예약 조회 및 중복 차단 | 개별 실환경 검증 | [예약 조회](evidence/live/scheduled-quota/report.md) · [소비된 Wake 재호출](evidence/live/scheduled-quota/consumed-wake.md) |
+| 자연 제한 체크포인트 → 예약 관측 | 오프라인 검증 | [통합 fixture](evidence/live/native-workspace/continuity-offline.md) |
+| 복수 Turn Pilot·자동 재개 | 설계 / 실환경 미검증 | [Pilot 설계](docs/design/native-continuity-pilot.md) |
+
+### 실측 기록
+
+| 실험 | 관측 결과 |
+| --- | --- |
+| 최초 Experimental Runtime | 14.30초 · 1 Turn · 단일 산출물 검증 |
+| 네이티브 개발 재실험 | 18.75초 · 1 Turn · 두 파일 수정 · 14개 테스트 통과 |
+| 활성 Turn 취소 | 중단 요청부터 종료 이벤트까지 18.74ms |
+| 예약 기반 쿼터 조회 | 예정 시각부터 콜백 진입까지 1.129초 · 조회 1회 · 모델 Turn 0회 |
+
+위 수치는 개별 실험의 관측값으로, 평균 성능이나 네이티브 대비 개선율이 아닙니다. 실제 공급자 쿼터 차감량은 확인되지 않았습니다. 최초 네이티브 개발 실험이 설정 무결성 검사에서 차단된 [기록](evidence/live/native-workspace/first-development.md)도 보존합니다.
+
+## 동작 방식
+
+```mermaid
+flowchart TD
+    A["원래 요청 · 완료 조건 · 실행 승인"] --> B["Codex 네이티브 실행"]
+    B --> C{"종료 결과 검증"}
+    C -->|완료 조건 충족| D["작업 완료"]
+    C -->|안전한 제한 종료| E["SQLite 체크포인트"]
+    C -->|미확정 효과 또는 설정 변경| F["차단 · 수동 검토"]
+    E --> G["현재: 수동 복구 대기"]
+    E -.-> H["검증 중: 예약 기반 쿼터 관측"]
+    H -.-> I["목표: 승인된 동일 Thread 재개"]
+```
+
+현재 네이티브 실행은 안전하게 확인된 제한 종료를 수동 복구 대상으로 저장하도록 구현되어 있으며, 실제 자연 제한에서의 동작은 아직 검증되지 않았습니다. 점선은 통합 검증 중인 경로와 향후 목표입니다.
+
+- **작업 계약:** 요청, 완료 조건, 실행 범위와 정확한 Thread/Turn을 영속화합니다.
+- **네이티브 실행:** Codex가 추론과 파일 편집을 담당합니다. Continuum은 승인 범위, 작업 영수증, Git 변경사항 및 테스트를 검증합니다.
+- **복구와 예약:** SQLite를 상태의 기준으로 사용하고, Wake·Lease를 통해 중복 실행을 방지합니다. 장시간 대기 중 App Server와 Controller를 종료하는 구조는 개별 예약 조회 실험에서 검증했습니다.
+- **쿼터 관측:** 관측된 초기화 힌트와 실제 실행 허가를 구분합니다. 불확실한 계정·모델 적용 범위 또는 미확정 효과를 허가로 해석하지 않습니다.
+
+## 로드맵
+
+현재 목표는 사용자가 승인한 실제 개발 작업이 자연스러운 한도 제한을 경험한 뒤, 동일 세션에서 사용자 개입 없이 원래 완료 조건까지 도달하는 Codex MVP입니다.
+
+| 단계 | 범위 |
+| --- | --- |
+| 현재 | 제한적 네이티브 실행, 체크포인트, Shadow 관측, 예약 및 복구 기반 |
+| 다음 | 복수 Turn Pilot, 자연 제한 및 초기화 관측, 일회성 재개 검증 |
+| MVP | 실제 무인 자동 재개, 설치·제거, 호스트 생명주기 검증 |
+| 이후 | 네이티브 대비 가치 평가, 선제적 예측 재검토, Claude Code·Gemini CLI 및 명시적 작업 이전 |
+
+고정 15% 선제 중단 정책은 [M6.2 합성 비교](evidence/m6/comparison.md)에서 강제 중단 사례를 줄였지만 전체 합성 실행 시간이 21.29% 증가해 사전 기준을 통과하지 못했습니다. 해당 정책은 채택하지 않았습니다. 다른 에이전트로의 실제 작업 이전 역시 아직 검증되지 않았으며, 모델이나 계정을 임의로 전환하지 않습니다.
+
+자세한 개발 단계와 승인 조건은 [로드맵](docs/roadmap.md)을 확인하세요.
 
 ## 문서
 
-- [로드맵](docs/roadmap.md) · [호환성](docs/design/compatibility.md): 개발 현황과 환경별 검증 범위
-- [아키텍처](docs/design/architecture.md) · [작업 인계](docs/design/task-portability.md): 세션과 체크포인트가 이어지는 방식
-- [평가 기준](docs/design/evaluation.md) · [문서 목차](docs/README.md): 검증 계획과 상세 문서
+[아키텍처](docs/design/architecture.md) · [Codex MVP](docs/design/codex-reactive-mvp.md) · [Pilot 설계](docs/design/native-continuity-pilot.md) · [호환성](docs/design/compatibility.md) · [검증 게이트](docs/design/live-validation-gates.md) · [작업 이전](docs/design/task-portability.md) · [평가 기준](docs/design/evaluation.md) · [전체 문서](docs/README.md)
 
-<sub>[로드맵](docs/roadmap.md) 완료 후의 사용 경험을 보여주는 출시 미리보기입니다. 도해와 세션 로그는 설명용 예시이며 실제 실행 기록은 아닙니다.</sub>
+<sub>Continuum은 개발 중인 실험적 프로젝트입니다. 실제 한도 기반 자동 재개, 재부팅·절전 이후 복구 및 정식 배포는 검증이 완료되지 않았습니다.</sub>
