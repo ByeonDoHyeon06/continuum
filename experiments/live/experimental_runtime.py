@@ -204,7 +204,7 @@ def operator_command(store, task, args, database):
                     task = change(store, task, Action.BLOCK, evidence_ref='controller-unavailable')
             elif task.state == State.RUNNING:
                 last = _events(store.history(*key(task)))[-1]
-                if last['action'] == Action.TURN_ENDED.value:
+                if last['action'] == Action.TURN_ENDED.value and task.contract.max_attempts == 1:
                     raise ContractError('experimental run is finalizing')
                 task = change(store, task, Action.DRAIN, evidence_ref=BEFORE_WRITE)
             elif task.state == State.REGISTERED:
@@ -245,18 +245,21 @@ class Run:
     criteria = CRITERIA
     scope = 'one-local-new-file'
 
-    def __init__(self, store, options, root):
+    def __init__(self, store, options, root, *, started=None, expiry=None):
         self.store, self.options, self.root = store, options, root
         self.workspace = Path(options['workspace'])
         self.draft = root / 'draft'
-        self.started = monotonic()
-        self.deadline = self.started + options['budget_seconds'] - 5
-        self.expiry = timestamp() + options['budget_seconds']
+        self.started = monotonic() if started is None else started
+        self.cleanup_deadline = self.started + options['budget_seconds']
+        self.deadline = self.cleanup_deadline - 5
+        self.expiry = timestamp() + options['budget_seconds'] if expiry is None else expiry
         self.task = self.thread_id = self.turn = self.terminal = self.call = self.draft_digest = None
         self.effects = {}
         self.limit_events = []
         self.error_seen = False
         self.interrupt = None
+        self.verified_turns = []
+        self.turn_receiving = False
         self.server_pid = None
         self.report = {'rpc_attempts': {}, 'timings_seconds': {}, 'native_retry_signals': 0}
 
@@ -316,16 +319,18 @@ class Run:
             raise TrialError('native-ownership-or-settings-drift')
         if method == 'thread/status/changed':
             require(params['status']['type'] != 'active' or (self.thread_id is not None
-                    and params.get('threadId') == self.thread_id and self.terminal is None),
+                    and params.get('threadId') == self.thread_id and self.turn_receiving and self.terminal is None),
                     'unexpected-native-thread-activity')
             return
         if method not in ('turn/started', 'turn/completed', 'item/started', 'item/completed', 'error'):
             return
-        require(self.task is not None and params.get('threadId') == self.thread_id and self.terminal is None,
+        require(self.task is not None and params.get('threadId') == self.thread_id
+                and self.turn_receiving and self.terminal is None,
                 'foreign-or-late-native-event')
         if method == 'turn/started':
             turn_id = params['turn']['id']
-            require(self.turn is None and isinstance(turn_id, str) and 0 < len(turn_id) <= 128,
+            require(self.turn is None and isinstance(turn_id, str) and 0 < len(turn_id) <= 128
+                    and turn_id not in {identity for identity, _ in self.verified_turns},
                     'unexpected-native-turn')
             self.turn = turn_id
             self.record('turn-started')
@@ -377,7 +382,8 @@ class Run:
         approved = self.options | {'session_root': str(self.root)}
         request_hash = digest(approved['request'].encode())
         contract = RequestContract(task_id, 1, 'experimental-request:' + request_hash, self.scope,
-                                   self.criteria, self.expiry, 1, True, request_hash, digest(canonical(approved).encode()),
+                                   self.criteria, self.expiry, self.options.get('max_turns', 1), True,
+                                   request_hash, digest(canonical(approved).encode()),
                                    workspace_id, grant, ('read', 'write'), ('code',))
         execution = ExecutionBinding(EXPERIMENTAL_PROVIDER, auth_ref, self.thread_id, workspace_id,
                                      digest(encoded(binding)), 'experimental-local-controller',
@@ -388,13 +394,33 @@ class Run:
     def turn_prompt(self):
         return self.options['request']
 
-    async def run_turn(self, rpc):
+    async def run_turn(self, rpc, *, followup=None):
         self.remaining()
-        self.task = change(self.store, self.task, Action.START)
+        if followup is None:
+            self.task = change(self.store, self.task, Action.START)
+        else:
+            current = self.store.get(*key(self.task))
+            if current.state == State.DRAINING:
+                return None
+            try:
+                self.task = change(self.store, current, Action.PILOT_TURN, evidence_ref=followup)
+            except ContractError:
+                if self.store.get(*key(current)).state == State.DRAINING:
+                    return None
+                raise
         # A cancellation committed first prevents this send. A cancellation
         # committed afterwards is handled as an exact-Turn interrupt.
         with self.store._transaction():
-            require(self.store._load(key(self.task)).state == State.RUNNING, 'experimental-start-revoked')
+            current = self.store._load(key(self.task))
+            if followup is not None and current.state == State.DRAINING:
+                return None
+            require(current == self.task and current.state == State.RUNNING, 'experimental-start-revoked')
+            self.remaining()
+            self.turn = self.terminal = self.interrupt = None
+            self.effects.clear()
+            self.limit_events.clear()
+            self.error_seen = False
+            self.turn_receiving = True
             params = {
                 'threadId': self.thread_id,
                 'input': [{'type': 'text', 'text': self.turn_prompt(), 'text_elements': []}],
@@ -420,7 +446,9 @@ class Run:
             await rpc.result(self.interrupt, seconds=5)
         response = await rpc.ask('thread/read', {'threadId': self.thread_id, 'includeTurns': True}, seconds=10)
         await rpc.quiet(seconds=0.2)
-        return self.verify_terminal(response['thread'])
+        outcome = self.verify_terminal(response['thread'])
+        self.turn_receiving = False
+        return outcome
 
     def interrupt_ready(self):
         return all(item is not None for item in self.effects.values())
@@ -431,11 +459,19 @@ class Run:
                 and ((self.call is None and not self.effects) or (self.call in self.effects
                      and self.draft_digest == digest(self.read_draft()))), 'unverified-native-draft-effect')
 
-    def verify_terminal(self, thread):
+    def verify_history(self, thread, *, one_new=False):
         require(thread.get('id') == self.thread_id and thread.get('ephemeral') is False
-                and thread.get('status', {}).get('type') == 'idle' and len(thread['turns']) == 1,
+                and thread.get('status', {}).get('type') == 'idle' and type(thread['turns']) is list
+                and len(thread['turns']) == len(self.verified_turns) + int(one_new),
                 'native-thread-not-exact-and-idle')
-        turn = thread['turns'][0]
+        prior = thread['turns'][:-1] if one_new else thread['turns']
+        require([(turn['id'], digest(encoded(turn))) for turn in prior] == self.verified_turns,
+                'prior-native-turn-history-changed')
+
+    def verify_terminal(self, thread):
+        self.verify_history(thread, one_new=True)
+        require(self.task.attempt == len(thread['turns']), 'native-turn-attempt-mismatch')
+        turn = thread['turns'][-1]
         require(turn['id'] == self.turn and turn['status'] == self.terminal['status'],
                 'persisted-native-turn-mismatch')
         items = turn['items']
@@ -451,9 +487,11 @@ class Run:
             raw = encoded(self.limit_events)
             require(len(raw) <= MAX_REPLY_BYTES, 'usage-limit-transcript-too-large')
             limit_failure_fixture(raw, self.task.binding, thread, effect_type=self.effect_type)
-            return 'usage-limit', digest(encoded(thread))
-        require(not self.error_seen, 'native-error-without-verified-terminal-limit')
-        require(terminal == 'completed' or self.interrupt is not None, 'unapproved-native-interrupt')
+            terminal = 'usage-limit'
+        else:
+            require(not self.error_seen, 'native-error-without-verified-terminal-limit')
+            require(terminal == 'completed' or self.interrupt is not None, 'unapproved-native-interrupt')
+        self.verified_turns.append((turn['id'], digest(encoded(turn))))
         return terminal, digest(encoded(thread))
 
     def read_draft(self):
@@ -515,7 +553,7 @@ class Run:
         return change(self.store, task, Action.COMPLETE, verified_criteria=CRITERIA,
                       evidence_ref='artifact:' + self.draft_digest)
 
-    def park(self, task, history, *, paths=(), progress=None, canceled=False):
+    def park(self, task, history, *, paths=(), progress=None, canceled=False, manifest=None):
         if not canceled:
             task = change(self.store, task, Action.DRAIN, evidence_ref='terminal-usage-limit:' + history)
         at = task.updated_at
@@ -526,7 +564,8 @@ class Run:
             self.store, task, at, root=self.workspace, allowed_paths=paths, native_history_ref='codex-history:' + history,
             progress_ref=progress or ('no-draft' if self.draft_digest is None else 'draft-sha256:' + self.draft_digest),
             next_action_ref='manual-recovery-only', criteria=tuple(CriterionEvidence(c, 'unknown') for c in self.criteria),
-            data_classes=('code',), explicitly_authorized=True,
+            data_classes=('code',), explicitly_authorized=True, expected_manifest=manifest,
+            deadline=self.cleanup_deadline if manifest is not None else None,
         )
         if canceled:
             return change(self.store, parked, Action.CANCEL, evidence_ref='native-stop:' + history)

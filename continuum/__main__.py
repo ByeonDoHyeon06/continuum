@@ -91,6 +91,7 @@ def main(argv=None):
     native.add_argument('--model')
     native.add_argument('--effort')
     native.add_argument('--seconds', type=int, default=120)
+    native.add_argument('--max-turns', type=int, choices=(1, 2), default=1)
     approve = native.add_mutually_exclusive_group()
     approve.add_argument('--preview', action='store_true')
     approve.add_argument('--approve', metavar='PREVIEW_DIGEST')

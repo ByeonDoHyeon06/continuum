@@ -9,7 +9,8 @@ import sqlite3
 import stat
 
 from .codec import canonical, decode, encode
-from .lifecycle import Action, ContractError, Event, ExecutionBinding, RequestContract, State, Task, TERMINAL, is_experimental, reduce, register
+from .lifecycle import (Action, ContractError, Event, ExecutionBinding, NATIVE_WORKSPACE_SCOPE,
+                        RequestContract, State, Task, TERMINAL, is_experimental, reduce, register)
 from .portability import PortableCheckpoint, TransferIntent, bind_destination, fingerprint, prepare_transfer
 
 APP_ID = 0x434F4E54
@@ -256,8 +257,16 @@ class OfflineTaskStore:
         task = register(contract,binding,at)
         if is_experimental(task):
             if (type(experimental_request) is not dict or
-                    _hash(canonical(experimental_request)) != contract.scope_digest or contract.max_attempts != 1):
+                    _hash(canonical(experimental_request)) != contract.scope_digest
+                    or experimental_request.get('max_turns', 1) != contract.max_attempts):
                 raise ContractError('invalid experimental request binding')
+            if contract.max_attempts != 1:
+                budget = experimental_request.get('budget_seconds')
+                if (contract.max_attempts != 2 or contract.scope_ref != NATIVE_WORKSPACE_SCOPE
+                        or experimental_request.get('mode') != 'native-workspace'
+                        or type(budget) is not int or not 30 <= budget <= 300
+                        or contract.expires_at - at > budget):
+                    raise ContractError('invalid native Pilot budget')
         elif experimental_request is not None:
             raise ContractError('experimental request requires experimental binding')
         raw = encode(task)
@@ -311,6 +320,14 @@ class OfflineTaskStore:
             task = self._load((event.task_id,event.generation))
             if event.action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
                 raise ContractError('read-only wake requires coordinated observation')
+            if event.action == Action.PILOT_TURN:
+                latest = self._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
+                                   (*_key(task), task.revision))
+                terminal = json.loads(latest['payload']).get('event', {})
+                if (terminal.get('action') != Action.TURN_ENDED.value
+                        or terminal.get('attempt') != task.attempt
+                        or not (terminal.get('evidence_ref') or '').startswith('native-turn:')):
+                    raise ContractError('settled prior Pilot Turn required')
             if event.action == Action.TRIAL_WAKE:
                 raise ContractError('trial wake requires fenced lease issuance')
             if task.checkpoint_ref is not None and event.action in (Action.WAKE,Action.LAUNCHED,Action.QUOTA_DENIED):

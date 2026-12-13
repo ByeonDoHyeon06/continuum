@@ -197,12 +197,16 @@ class DrainEpisode:
         return self._capture(store, task, now, due_at=None, **options)
 
     def _capture(self, store, task, now, *, root, allowed_paths, due_at, native_history_ref,
-                 progress_ref, next_action_ref, criteria, data_classes, explicitly_authorized):
+                 progress_ref, next_action_ref, criteria, data_classes, explicitly_authorized,
+                 expected_manifest=None, deadline=None):
         from .capture import CaptureEvidence, ReceivedBoundary, capture_workspace
         self.expire(now)
         if self.status != DrainStatus.READY:
             raise ContractError('capture requires cooperative boundary')
-        manifest=capture_workspace(root,allowed_paths,explicitly_authorized=explicitly_authorized)
+        manifest=capture_workspace(root,allowed_paths,explicitly_authorized=explicitly_authorized,
+                                   deadline=deadline, reject_ignored=expected_manifest is not None)
+        if expected_manifest is not None and manifest != expected_manifest:
+            raise ContractError('workspace changed before durable checkpoint')
         evidence=CaptureEvidence(task,self._started_at,self._deadline,self._operations,self._inventory_receipt,
                                  tuple(ReceivedBoundary(e,t) for e,t in self._events),now,manifest,
                                  native_history_ref,progress_ref,next_action_ref,criteria,data_classes)

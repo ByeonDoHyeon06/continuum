@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+from time import monotonic
 
 from .drain import BoundaryEvent, DrainEpisode, DrainStatus, Operation
 from .lifecycle import is_restart_trial, ContractError, State, Task, _digest, _integer, _ref
@@ -72,7 +73,8 @@ class WorkspaceManifest:
         if paths!=tuple(sorted(set(paths))): raise ContractError('unsorted or duplicate artifact paths')
 
 
-def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow_subset=False, reject_ignored=False):
+def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow_subset=False, reject_ignored=False,
+                      deadline=None):
     """Read-only Git inventory and bytes hashes. Only trusted synthetic repos.
 
     Not a snapshot or a sandbox: the caller must keep the workspace quiescent.
@@ -87,8 +89,11 @@ def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow
     env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
     env.update(GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull,GIT_OPTIONAL_LOCKS='0',GIT_TERMINAL_PROMPT='0',LC_ALL='C')
     def git(*args, limit=1024*1024):
+        timeout = 10 if deadline is None else min(10, deadline - monotonic())
+        if timeout <= 0:
+            raise ContractError('workspace inspection deadline expired')
         try:
-            r=subprocess.run(['git','-c','core.fsmonitor=false','-c','core.hooksPath='+os.devnull,'-C',str(root),*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=10,check=True)
+            r=subprocess.run(['git','-c','core.fsmonitor=false','-c','core.hooksPath='+os.devnull,'-C',str(root),*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=timeout,check=True)
         except (OSError,subprocess.SubprocessError) as e: raise ContractError('Git inspection failed') from e
         if len(r.stdout)>limit: raise ContractError('Git response bound exceeded')
         return r.stdout

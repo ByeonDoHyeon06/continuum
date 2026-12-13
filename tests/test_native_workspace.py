@@ -1,6 +1,7 @@
 """Offline native workspace, protocol and operator flows."""
 
 from contextlib import asynccontextmanager, chdir, closing, redirect_stderr, redirect_stdout
+from copy import deepcopy
 from io import StringIO
 import json
 import os
@@ -13,14 +14,21 @@ from unittest.mock import patch
 from continuum.__main__ import main
 from continuum.store import OfflineTaskStore
 from experiments.live import native_workspace as native
+from experiments.live.experimental_runtime import request_record
 from test_experimental_runtime import Scenario
 
 
 class NativeScenario(Scenario):
+    def __init__(self, run, outcome, request_cancel):
+        super().__init__(run, outcome, request_cancel)
+        self.turns = []
+        self.ack = None
+
     async def submit(self, method, params):
         self.methods.append((method, params))
         if method == 'turn/start':
-            await self.event(self.notice('turn/started', turn={'id': 'test-turn'}))
+            self.ack = 'test-turn' if not self.turns else 'test-turn-2'
+            await self.event(self.notice('turn/started', turn={'id': self.ack}))
             self.queue_edits(params['input'])
             return 10
         if method == 'turn/interrupt':
@@ -29,25 +37,52 @@ class NativeScenario(Scenario):
                     {'path': 'note.md', 'kind': {'type': 'add'}, 'diff': ''}]}
                 self.queued.insert(0, self.notice('item/started', turnId='test-turn', item=item))
             return 11
+        if method == 'command/exec':
+            return 20
         raise AssertionError(method)
+
+    async def result(self, request_id, seconds=25):
+        if request_id == 10:
+            if self.outcome == 'reply-lost' and self.ack == 'test-turn-2':
+                raise native.TrialError('rpc-or-event-timeout')
+            return {'turn': {'id': self.ack, 'status': 'inProgress'}}
+        if request_id == 20:
+            if self.outcome == 'test-fails':
+                return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s'}
+            if self.outcome == 'assertion-failure-first' and len(self.turns) == 1:
+                return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s\n\nFAILED (failures=1)\n'}
+            if self.outcome == 'test-timeout':
+                return {'exitCode': 124, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
+            return {'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
+        return await super().result(request_id, seconds)
 
     def queue_edits(self, user_content):
         repo = self.trial.workspace
-        self.assert_source_clean(repo)
+        if not self.turns:
+            self.assert_source_clean(repo)
         changes = [{'path': str(repo / 'example.py'), 'kind': {'type': 'update', 'move_path': None}, 'diff': ''},
                    {'path': str(repo / 'note.md'), 'kind': {'type': 'add'}, 'diff': ''}]
-        item = {'type': 'fileChange', 'id': 'patch-1', 'changes': changes, 'status': 'completed'}
-        self.queued.append(self.notice('item/started', turnId='test-turn', item=dict(item, status='inProgress')))
-        if self.outcome != 'unsettled-cancel':
-            self.queued.append(self.notice('item/completed', turnId='test-turn', item=item))
+        if self.outcome in ('partial', 'partial-limit', 'unfinished', 'cancel-between', 'history-drift',
+                            'deadline-between', 'config-between', 'unreceipted-between', 'reply-lost'):
+            changes = changes[1:] if self.turns else changes[:1]
+        if self.outcome == 'unfinished' and self.turns:
+            changes = changes[:0]
+        item = {'type': 'fileChange', 'id': 'patch-' + self.ack, 'changes': changes, 'status': 'completed'}
+        if changes:
+            self.queued.append(self.notice('item/started', turnId=self.ack, item=dict(item, status='inProgress')))
+        if changes and self.outcome != 'unsettled-cancel':
+            self.queued.append(self.notice('item/completed', turnId=self.ack, item=item))
         status, error = 'completed', None
         if self.outcome in ('cancel', 'late-edit', 'unsettled-cancel'):
             status = 'interrupted'
-        if self.outcome == 'limit':
+        if self.outcome == 'limit' or (self.outcome == 'partial-limit' and self.turns):
             status, error = 'failed', {'codexErrorInfo': 'usageLimitExceeded', 'message': 'fixture'}
-            self.queued.append(self.notice('error', turnId='test-turn', error=error, willRetry=False))
-        items = [{'type': 'userMessage', 'id': 'prompt', 'content': user_content}, item]
-        self.terminal_turn = {'id': 'test-turn', 'status': status, 'items': items, 'error': error}
+            self.queued.append(self.notice('error', turnId=self.ack, error=error, willRetry=False))
+        items = [{'type': 'userMessage', 'id': 'prompt', 'content': user_content}]
+        if changes:
+            items.append(item)
+        self.terminal_turn = {'id': self.ack, 'status': status, 'items': items, 'error': error}
+        self.turns.append(self.terminal_turn)
         self.queued.append(self.notice('turn/completed', turn=dict(self.terminal_turn, items=[])))
 
     def assert_source_clean(self, repo):
@@ -58,19 +93,16 @@ class NativeScenario(Scenario):
         event = self.queued[0]
         await super().read(timeout)
         if event['method'] == 'item/started':
-            (self.trial.workspace / 'example.py').write_text('VALUE = 2\n')
-            (self.trial.workspace / 'note.md').write_text('Updated behavior.\n')
+            files = {'example.py': 'VALUE = 2\n', 'note.md': 'Updated behavior.\n'}
+            for change in event['params']['item']['changes']:
+                path = Path(change['path'])
+                path.write_text(files[path.name])
             if self.outcome == 'out-of-scope':
                 (self.trial.workspace / 'hidden.txt').write_text('unexpected')
             if self.outcome in ('cancel', 'late-edit', 'unsettled-cancel'):
                 self.request_cancel(self.trial.task.contract.task_id)
 
     async def ask(self, method, params, seconds=25):
-        if method == 'command/exec':
-            self.methods.append((method, params))
-            if self.outcome == 'test-fails':
-                return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s'}
-            return {'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
         response = await super().ask(method, params, seconds)
         after = any(name == 'thread/start' for name, _ in self.methods)
         if method == 'config/read':
@@ -96,11 +128,24 @@ class NativeScenario(Scenario):
                 response['config']['permissions'][native.CHECK]['filesystem'][':root'] = 'read'
             if after and self.outcome == 'network-drift':
                 response['config']['permissions'][native.CHECK]['network']['enabled'] = True
+            if after and self.turns and self.outcome == 'config-between':
+                response['config']['permissions'][native.CHECK]['network']['enabled'] = True
         elif method == 'mcpServerStatus/list' and after and self.outcome == 'mcp-drift':
             response['data'].append({'name': 'unexpected'})
-        elif method == 'thread/read' and after and self.outcome == 'hash-drift':
-            path = self.trial.root / 'codex-home' / 'config.toml'
-            path.write_text(path.read_text() + '\n# unexpected mutation after pinning\n')
+        elif method == 'thread/read':
+            response['thread']['turns'] = deepcopy(self.turns)
+            if after and self.outcome == 'hash-drift':
+                path = self.trial.root / 'codex-home' / 'config.toml'
+                path.write_text(path.read_text() + '\n# unexpected mutation after pinning\n')
+            if self.trial.verified_turns and len(self.turns) == 1:
+                if self.outcome == 'cancel-between':
+                    self.request_cancel(self.trial.task.contract.task_id)
+                elif self.outcome == 'history-drift':
+                    response['thread']['turns'][0]['items'][0]['content'][0]['text'] = 'different original request'
+                elif self.outcome == 'deadline-between':
+                    self.trial.deadline = 0
+                elif self.outcome == 'unreceipted-between':
+                    (self.trial.workspace / 'note.md').write_text('Unreceipted change.\n')
         elif method == 'thread/start':
             if self.outcome == 'unapproved-trust-bytes':
                 path = self.trial.root / 'codex-home' / 'config.toml'
@@ -147,7 +192,7 @@ class NativeWorkspaceTests(unittest.TestCase):
             result = main(args)
         return result, json.loads(stdout.getvalue()) if stdout.getvalue() else None
 
-    def run_case(self, outcome):
+    def run_case(self, outcome, *, max_turns=1):
         def cancel(task_id):
             result, state = self.cli(['cancel', '--task', task_id, '--confirm'])
             self.assertEqual((result, state['state']), (0, 'draining'))
@@ -161,11 +206,12 @@ class NativeWorkspaceTests(unittest.TestCase):
                 self.server.running = False
                 run.report['server_process_group_empty'] = True
 
-        code, preview = self.cli(self.command + ['--preview'])
+        command = self.command if max_turns == 1 else self.command + ['--max-turns', str(max_turns)]
+        code, preview = self.cli(command + ['--preview'])
         self.assertEqual((code, preview['state']), (0, 'preview'))
         with (patch.object(native, 'native_environment', return_value=('/usr/bin/python3', self.auth)),
               patch.object(native, 'running_server', new=transport)):
-            return self.cli(self.command + ['--approve', preview['approval']])
+            return self.cli(command + ['--approve', preview['approval']])
 
     def test_preview_needs_no_state_or_auth_and_approval_is_exact(self):
         with patch.object(native, 'native_environment') as environment:
@@ -232,6 +278,89 @@ class NativeWorkspaceTests(unittest.TestCase):
     def test_native_test_failure_blocks_completion(self):
         _, result = self.run_case('test-fails')
         self.assertEqual((result['state'], result['failure']), ('blocked', 'approved-native-test-failed'))
+
+    def test_pilot_approval_binds_budget_and_keeps_selected_verifier_outside_edits(self):
+        code, preview = self.cli(self.command + ['--max-turns', '2', '--seconds', '300', '--preview'])
+        self.assertEqual((code, preview['max_turns'], preview['budget_seconds']), (0, 2, 300))
+        self.assertEqual(self.cli(self.command + ['--approve', preview['approval']]), (1, None))
+        self.assertEqual(self.cli(self.command + ['--seconds', '300', '--preview']), (1, None))
+        self.assertEqual(self.cli(self.command + ['--change', 'tests/test_example.py', '--require-text',
+                                                 'tests/test_example.py=fixture', '--max-turns', '2',
+                                                 '--preview']), (1, None))
+
+    def test_pilot_stops_after_first_independently_verified_completion(self):
+        code, result = self.run_case('completed', max_turns=2)
+        self.assertEqual((code, result['state'], result['attempt'], result['max_attempts']), (0, 'completed', 1, 2))
+        self.assertEqual([name for name, _ in self.server.methods].count('turn/start'), 1)
+        self.assertEqual(result['execution']['verified_turns'], [{'outcome': 'completed', 'unmet': None}])
+
+    def test_pilot_reuses_request_binding_and_thread_for_missing_work(self):
+        code, result = self.run_case('partial', max_turns=2)
+        self.assertEqual((code, result['state'], result['attempt']), (0, 'completed', 2))
+        methods = [name for name, _ in self.server.methods]
+        self.assertEqual((methods.count('thread/start'), methods.count('turn/start'), methods.count('command/exec')),
+                         (1, 2, 1))
+        submitted = [params for name, params in self.server.methods if name == 'turn/start']
+        self.assertEqual([row['threadId'] for row in submitted], ['test-thread'] * 2)
+        self.assertTrue(all('effort' not in params for params in submitted))
+        self.assertIn('Improve the example.\n', submitted[1]['input'][0]['text'])
+        self.assertIn('native-completion-paths-missing', submitted[1]['input'][0]['text'])
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            task = store.get(result['task'], 1)
+            record = request_record(store, task)
+            self.assertEqual((record['request'], record['model'], record['effort'], record['max_turns']),
+                             ('Improve the example.', 'fixture-model', None, 2))
+            self.assertEqual(task.contract.criteria, native.NativeRun.criteria)
+            events = [json.loads(row['payload'])['event'] for row in store.history(*native.key(task))[1:]]
+            self.assertEqual([row['action'] for row in events],
+                             ['start', 'turn_ended', 'pilot_turn', 'turn_ended', 'complete'])
+            self.assertEqual([row['binding_id'] for row in events], [task.binding.binding_id] * len(events))
+            self.assertEqual(events[1]['evidence_ref'], 'native-turn:test-turn')
+            self.assertEqual(events[3]['evidence_ref'], 'native-turn:test-turn-2')
+            self.assertIsNone(store.pending_wake(*native.key(task)))
+
+    def test_pilot_rechecks_only_a_verified_unittest_assertion_failure(self):
+        code, result = self.run_case('assertion-failure-first', max_turns=2)
+        self.assertEqual((code, result['state'], result['attempt']), (0, 'completed', 2))
+        self.assertEqual([name for name, _ in self.server.methods].count('command/exec'), 2)
+        self.assertEqual(result['execution']['verified_turns'][0]['unmet'], 'approved-native-test-assertions-failed')
+
+    def test_pilot_second_turn_limit_preserves_both_turns_work_without_a_wake(self):
+        code, result = self.run_case('partial-limit', max_turns=2)
+        self.assertEqual((code, result['state'], result['attempt']), (0, 'waiting', 2))
+        self.assertNotIn('command/exec', [name for name, _ in self.server.methods])
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            capture = store.capture_evidence(result['task'], 1)
+            self.assertEqual([a.path for a in capture.manifest.artifacts], ['example.py', 'note.md'])
+            self.assertIsNone(store.pending_wake(result['task'], 1))
+
+    def test_pilot_cancellation_between_turns_preserves_the_verified_boundary(self):
+        code, result = self.run_case('cancel-between', max_turns=2)
+        self.assertEqual((code, result['state'], result['attempt']), (0, 'canceled', 1))
+        methods = [name for name, _ in self.server.methods]
+        self.assertEqual(methods.count('turn/start'), 1)
+        self.assertNotIn('turn/interrupt', methods)
+        self.assertNotIn('command/exec', methods)
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            capture = store.capture_evidence(result['task'], 1)
+            self.assertEqual([entry.path for entry in capture.manifest.artifacts], ['example.py'])
+
+    def test_pilot_blocks_drift_uncertainty_or_budget_exhaustion(self):
+        cases = {
+            'history-drift': ('prior-native-turn-history-changed', 1),
+            'deadline-between': ('experimental-time-budget', 1),
+            'config-between': ('native-permission-definition-mismatch', 1),
+            'unreceipted-between': ('workspace-change-without-native-receipt', 1),
+            'test-timeout': ('approved-native-test-failed', 1),
+            'unfinished': ('native-completion-paths-missing', 2),
+            'reply-lost': ('rpc-or-event-timeout', 2),
+        }
+        for case, (reason, attempts) in cases.items():
+            with self.subTest(case=case), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / case)}):
+                code, result = self.run_case(case, max_turns=2)
+                self.assertEqual((code, result['state'], result['failure'], result['attempt']),
+                                 (1, 'blocked', reason, attempts))
+                self.assertEqual([name for name, _ in self.server.methods].count('turn/start'), attempts)
 
     def test_native_terminal_limit_parks_without_test_or_wake(self):
         status, result = self.run_case('limit')
