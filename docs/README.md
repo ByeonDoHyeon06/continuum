@@ -67,6 +67,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [Controller restart validation](design/controller-restart-trial.md)
 - [Codex integrated validation and native comparison](design/codex-integrated-validation-plan.md)
 - [Parked App Server and natural reset validation](design/codex-parked-wake-validation.md)
+- [Codex-only reactive MVP proposal](design/codex-reactive-mvp.md)
 
 ## Milestone plans
 
