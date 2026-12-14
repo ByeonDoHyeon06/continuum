@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager, chdir, closing, redirect_stderr, redirect_stdout
 from copy import deepcopy
+from dataclasses import asdict
 from io import StringIO
 import json
 import os
@@ -12,6 +13,8 @@ import unittest
 from unittest.mock import patch
 
 from continuum.__main__ import main
+from continuum.capture import capture_workspace
+from continuum.lifecycle import ContractError
 from continuum.store import OfflineTaskStore
 from experiments.live import native_workspace as native
 from experiments.live.experimental_runtime import request_record
@@ -50,7 +53,14 @@ class NativeScenario(Scenario):
             if self.outcome == 'test-fails':
                 return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s'}
             if self.outcome == 'assertion-failure-first' and len(self.turns) == 1:
-                return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s\n\nFAILED (failures=1)\n'}
+                stderr = ('FAIL: test_expected (test_example.Example.test_expected)\n'
+                          'Traceback (most recent call last):\n'
+                          f'  File "{self.trial.workspace}/example.py", line 2, in check\n'
+                          '    do_not_share_source_text\n'
+                          '  File "/outside/secret.py", line 8, in private\n'
+                          'AssertionError: private failure message\n\n'
+                          'Ran 2 tests in 0.010s\n\nFAILED (failures=1)\n')
+                return {'exitCode': 1, 'stderr': stderr, 'stdout': 'private stdout'}
             if self.outcome == 'test-timeout':
                 return {'exitCode': 124, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
             return {'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'}
@@ -324,6 +334,59 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual((code, result['state'], result['attempt']), (0, 'completed', 2))
         self.assertEqual([name for name, _ in self.server.methods].count('command/exec'), 2)
         self.assertEqual(result['execution']['verified_turns'][0]['unmet'], 'approved-native-test-assertions-failed')
+        prompt = [p['input'][0]['text'] for method, p in self.server.methods if method == 'turn/start'][-1]
+        for value in ('test_example.Example.test_expected', 'AssertionError', 'example.py', 'named-local-tests'):
+            self.assertIn(value, prompt)
+        for value in ('private failure message', '/outside', 'private stdout', 'do_not_share_source_text', str(self.root)):
+            self.assertNotIn(value, prompt)
+
+    def directory_repository(self):
+        for path in ('package', 'package/nested', 'package-extra'):
+            (self.source / path).mkdir()
+        for path in ('package/main.py', 'package/nested/helper.py', 'package-extra/main.py'):
+            (self.source / path).write_text('VALUE = 1\n')
+            self.git('add', path)
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'package')
+        self.git('restore', '--', 'example.py')
+        return ['run-native', 'Update package.', '--experimental-change-dir', 'package',
+                '--context', 'example.py', '--require-text', 'package/main.py=VALUE = 2', '--test', 'test_example.py']
+
+    def test_directory_scope_previews_committed_context_without_live_admission(self):
+        command = self.directory_repository()
+        code, preview = self.cli(command + ['--preview'])
+        self.assertEqual((code, preview['directories'], preview['read_only_context']),
+                         (0, ['package'], ['example.py']))
+        self.assertIn('example.py', preview['source_file_digests'])
+        with patch.object(native, 'native_environment') as auth:
+            self.assertEqual(self.cli(command + ['--approve', preview['approval']]), (1, None))
+            auth.assert_not_called()
+        self.assertEqual(self.cli(command + ['--experimental-change-dir', 'package/nested', '--preview']), (1, None))
+        self.assertEqual(self.cli(command + ['--experimental-change-dir', 'tests', '--preview']), (1, None))
+        self.assertEqual(self.cli(command + ['--require-text', 'package-extra/main.py=2', '--preview']), (1, None))
+
+    def test_directory_scope_fences_native_receipts_changes_and_sandbox(self):
+        self.directory_repository()
+        baseline = capture_workspace(self.source, (), explicitly_authorized=True)
+        options = {'workspace': str(self.source), 'budget_seconds': 60, 'paths': ('package/main.py',),
+                   'directories': ('package',), 'baseline': asdict(baseline)}
+        run = native.NativeRun(None, options, self.root)
+        inner = self.source / 'package/nested/helper.py'
+        inner.write_text('VALUE = 2\n')
+        profiles = native.profile_filesystems(self.source, '/usr/bin/python3', self.root / 'scratch', ('package',))
+        self.assertEqual(profiles[native.EDIT][str(self.source)], 'read')
+        self.assertEqual(profiles[native.EDIT][str(self.source / 'package')], 'write')
+        with self.assertRaisesRegex(native.TrialError, 'without-native-receipt'):
+            run.snapshot()
+        change = {'path': str(inner), 'kind': {'type': 'update', 'move_path': None}, 'diff': ''}
+        run.effects['fixture'] = {'changes': [change]}
+        manifest = run.snapshot()
+        self.assertEqual([row.path for row in manifest.artifacts], ['package/nested/helper.py'])
+        bad = {'id': 'foreign', 'changes': [{**change, 'path': 'package-extra/main.py'}]}
+        with self.assertRaisesRegex(native.TrialError, 'out-of-scope'):
+            run.observe_effect('item/started', bad)
+        (self.source / 'package-extra/main.py').write_text('VALUE = 3\n')
+        with self.assertRaises(ContractError):
+            run.snapshot(manifest)
 
     def test_pilot_second_turn_limit_preserves_both_turns_work_without_a_wake(self):
         code, result = self.run_case('partial-limit', max_turns=2)

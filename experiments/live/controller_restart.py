@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from continuum.capture import capture_workspace, verify_workspace
 from continuum.codex_adapter import (
@@ -19,6 +20,7 @@ from continuum.handoff import NATIVE_SIGNAL, native_continuation
 from continuum.lease import LaunchReceipt, LeaseCoordinator
 from continuum.lifecycle import Action, ContractError, State
 from continuum.portability import CriterionEvidence, fingerprint
+from continuum.quota_observer import AccountReadGrant, ShadowObserver
 from continuum.reconciliation import HostObservation, HostState, RecoveryResult, history_digest
 from continuum.scheduler import PullScheduler
 from continuum.simulation import FakeProvider, SimulationController
@@ -93,6 +95,8 @@ def launch_record(store, task):
 def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, now, *, due_at,
                   limit_notifications=None, limit_quota=None, canary_only=False):
     PROVIDER.check_binding(task.binding)
+    require(not task.contract.authorization_ref.startswith('advisory-canary:') or canary_only,
+            'advisory-canary-checkpoint-required')
     require(task.binding.workspace_id == workspace_fingerprint(workspace), 'workspace-identity-mismatch')
     thread = read_thread_fixture(task.binding, read_reply)
     progress = 'verified-fixture-progress'
@@ -130,6 +134,38 @@ def capture_pause(store, task, episode, read_reply, workspace, allowed_paths, no
 
 
 @dataclass(frozen=True)
+class FixtureResumeConsent:
+    """Consent sealed into the request grant before the first simulated execution."""
+
+    task_id: str
+    generation: int
+    request_digest: str
+    scope_digest: str
+    workspace_id: str
+    account_ref: str
+    config_fingerprint: str
+    expires_at: int
+    max_turns: int
+    confirmed: bool
+
+    @property
+    def ref(self):
+        return 'advisory-canary:' + fingerprint(self)
+
+    def verify(self, task, now):
+        contract, binding = task.contract, task.binding
+        require(self.confirmed is True and type(self.max_turns) is int and self.max_turns == 1
+                and type(self.expires_at) is int and now < self.expires_at <= contract.expires_at,
+                'advisory-canary-initial-consent-expired-or-invalid')
+        require(self.ref == contract.authorization_ref == binding.authority_ref
+                and (self.task_id, self.generation, self.request_digest, self.scope_digest, self.workspace_id,
+                     self.account_ref, self.config_fingerprint) ==
+                (contract.task_id, contract.generation, contract.request_digest, contract.scope_digest,
+                 contract.workspace_id, binding.account_ref, binding.config_fingerprint),
+                'advisory-canary-initial-consent-mismatch')
+
+
+@dataclass(frozen=True)
 class FixtureCanaryGrant:
     """One explicit grant for the file-only trial. No live verifier consumes it."""
 
@@ -139,6 +175,7 @@ class FixtureCanaryGrant:
     approved_at: int
     expires_at: int
     confirmed: bool
+    initial_consent: FixtureResumeConsent | None = None
 
     def verify(self, task, ticket, now):
         require(self.confirmed is True and type(self.approved_at) is int and type(self.expires_at) is int,
@@ -148,6 +185,42 @@ class FixtureCanaryGrant:
         require(self.wake_id == unit_id(ticket) and self.binding_digest == fingerprint(task.binding),
                 'canary-grant-scope-mismatch')
         require(now > ticket.due_at, 'canary-reset-hint-not-elapsed')
+        if self.initial_consent is not None:
+            require(type(self.initial_consent) is FixtureResumeConsent,
+                    'advisory-canary-initial-consent-required')
+            self.initial_consent.verify(task, now)
+            require(self.expires_at <= self.initial_consent.expires_at,
+                    'advisory-canary-expiry-exceeds-initial-consent')
+        else:
+            require(not task.contract.authorization_ref.startswith('advisory-canary:'),
+                    'advisory-canary-initial-consent-required')
+
+
+def verify_advisory_canary_read(receipt, task, ticket, account, at):
+    read = receipt.get('advisoryRead')
+    require(type(read) is dict and read.get('confirmed') is True
+            and read.get('wake') == unit_id(ticket) and read.get('checkpoint') == ticket.checkpoint_digest
+            and read.get('authGeneration') == task.binding.authority_fingerprint,
+            'advisory-canary-separate-read-approval-required')
+    issued, expires = read.get('approvedAt'), read.get('expiresAt')
+    require(type(issued) is int and type(expires) is int and ticket.due_at <= issued <= at < expires
+            and expires <= ticket.expires_at, 'advisory-canary-read-window-invalid')
+    auth = {'account_receipt': read.get('accountReceipt'), 'auth_generation': read['authGeneration']}
+    with TemporaryDirectory(prefix='continuum-advisory-canary-fixture-') as scratch:
+        shadow = Path(scratch) / 'shadow.db'
+        with closing(ShadowObserver(shadow)) as observer:
+            scope = observer.advisory_scope(**auth)
+            require(scope is not None, 'advisory-canary-authenticated-account-unverified')
+            quota_scope, authority = scope
+            grant = AccountReadGrant(quota_scope.account_ref, authority, issued, expires, True)
+            read_ticket = observer.claim_advisory(grant, issued, **auth)
+            require(read_ticket is not None and observer.ingest_advisory(read_ticket, grant, account, at, **auth),
+                    'advisory-canary-account-scope-mismatch')
+        with closing(ShadowObserver(shadow)) as observer:
+            view = observer.view(at)
+        require(view.get('account_verified') is True and view['local_received_at'] == at
+                and view['eligible_to_resume'] is None
+                and view['ordinary_usage_allowed'] is not False, 'advisory-canary-read-not-usable')
 
 
 def verify_canary_read(packet, task, ticket, grant, now):
@@ -168,6 +241,8 @@ def verify_canary_read(packet, task, ticket, grant, now):
             and observation['windows']
             and not {'invalid-bucket', 'invalid-window', 'bucket-id-mismatch', 'legacy-alias-unresolved'}
                     & set(observation['issues']), 'canary-quota-unverified')
+    if grant.initial_consent is not None:
+        verify_advisory_canary_read(receipt, task, ticket, account, at)
 
 
 class FixtureAppServer:

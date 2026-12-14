@@ -1,0 +1,23 @@
+{
+  "callback_count": 1,
+  "exact_wake_and_lease": true,
+  "mode": "systemd-terminal-synthetic",
+  "model_turns": 0,
+  "quota_rpcs": 0,
+  "registering_process_exited_on_sighup": true,
+  "result": "passed",
+  "scheduled": {
+    "controller_initialize_and_claim_ms": 13.218651999999999,
+    "due_to_controller_entry_ms": 1083.629983,
+    "max_rss_kib": 23040,
+    "registration_to_due_seconds": 89.54977345466614,
+    "result": "synthetic-lease-claimed",
+    "system_cpu_seconds": 0.014164,
+    "systemd_exec_to_controller_entry_ms": null,
+    "user_cpu_seconds": 0.078917
+  },
+  "terminal_closed_before_due_seconds": 89.495485097,
+  "timer_and_service_removed": true,
+  "wake_and_lease_retired": true,
+  "wall_seconds": 91.03368132282048
+}

@@ -74,7 +74,7 @@ class WorkspaceManifest:
 
 
 def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow_subset=False, reject_ignored=False,
-                      deadline=None):
+                      deadline=None, allowed_directories=()):
     """Read-only Git inventory and bytes hashes. Only trusted synthetic repos.
 
     Not a snapshot or a sandbox: the caller must keep the workspace quiescent.
@@ -84,6 +84,9 @@ def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow
     if type(allowed_paths) is not tuple or len(allowed_paths)>MAX_FILES: raise ContractError('invalid allowlist')
     for p in allowed_paths: _path(p)
     if len(set(allowed_paths))!=len(allowed_paths): raise ContractError('duplicate allowlist path')
+    if type(allowed_directories) is not tuple or len(allowed_directories) > 4 or (allowed_directories and not allow_subset):
+        raise ContractError('invalid directory allowlist')
+    for p in allowed_directories: _path(p)
     try: root=Path(root).resolve(strict=True)
     except OSError as e: raise ContractError('workspace unavailable') from e
     env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
@@ -113,7 +116,9 @@ def capture_workspace(root, allowed_paths, *, explicitly_authorized=False, allow
         for raw in status.split(b'\0')[:-1]:
             try: flag=raw[:2].decode('ascii'); path=raw[3:].decode('ascii')
             except UnicodeError as e: raise ContractError('unsupported changed path') from e
-            if len(raw)<4 or raw[2:3]!=b' ' or path not in allowed_paths or path in changes:
+            _path(path)
+            if (len(raw)<4 or raw[2:3]!=b' ' or path in changes or len(changes)>=MAX_FILES
+                    or (path not in allowed_paths and not any(path.startswith(directory + '/') for directory in allowed_directories))):
                 raise ContractError('changed path not uniquely allowlisted')
             if flag!='??' and (flag=='  ' or any(c not in ' AMD' for c in flag)):
                 raise ContractError('unsupported Git state')

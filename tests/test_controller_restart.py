@@ -22,7 +22,7 @@ from continuum.systemd_wake import ClockStamp
 from continuum.simulation import FakeProvider, SimulationController
 from continuum.store import OfflineTaskStore
 from experiments.live.controller_restart import (
-    FixtureAppServer, FixtureCanaryGrant, capture_pause, config_fingerprint, finish_fixture, recover_once,
+    FixtureAppServer, FixtureCanaryGrant, FixtureResumeConsent, capture_pause, config_fingerprint, finish_fixture, recover_once,
     workspace_fingerprint,
 )
 from experiments.live.execution_control_trial import ORIGINAL, encoded
@@ -490,6 +490,53 @@ print(json.dumps({'state': result.task.state.value, 'reason': result.reason}))
             self.assertIsNone(store.pending_wake(*KEY))
             self.assertIsNone(LeaseCoordinator(store).current(*KEY))
         self.assertEqual((self.workspace / 'a.txt').stat().st_mtime_ns, before.st_mtime_ns)
+
+    def advisory_canary_fixture(self):
+        self.database = self.root / 'advisory-tasks.db'
+        consent = FixtureResumeConsent(*KEY, self.request.request_digest, self.request.scope_digest,
+                                       self.request.workspace_id, self.binding.account_ref,
+                                       self.binding.config_fingerprint, 125, 1, True)
+        self.request = replace(self.request, authorization_ref=consent.ref)
+        self.binding = replace(self.binding, authority_ref=consent.ref)
+        with self.store_context() as store:
+            controller = SimulationController(store)
+            provider = FakeProvider('fake:codex')
+            controller.start(provider, controller.activate(provider, self.request, self.binding, 0,
+                                                             explicit_opt_in=True), 1)
+        parked = self.reactive_pause(canary_only=True)
+        grant = FixtureCanaryGrant(self.reactive_timer(), fingerprint(self.binding), 'paused-1', 20, 125, True, consent)
+        self.canary_receipt()
+        path = self.transcript / 'canary-quota.json'
+        packet = json.loads(path.read_bytes())
+        packet['result']['advisoryRead'] = {
+            'confirmed': True, 'wake': grant.wake_id, 'checkpoint': parked.checkpoint_digest,
+            'authGeneration': self.binding.authority_fingerprint, 'approvedAt': 20, 'expiresAt': 25,
+            'accountReceipt': {'account': {'type': 'chatgpt'},
+                               'workspaceRouting': {'chatgptAccountId': self.binding.account_ref}},
+        }
+        path.write_bytes(encoded(packet))
+        return grant, path, packet
+
+    def test_advisory_canary_binds_initial_consent_and_a_fresh_scheduled_read(self):
+        grant, _, _ = self.advisory_canary_fixture()
+        result = self.canary_run(grant)
+        self.assertEqual(result.task.state, State.RUNNING)
+        self.assertEqual([cmd['params']['threadId'] for cmd in self.commands()], [SESSION])
+        self.assertEqual(self.canary_run(grant).reason, 'wake-unavailable')
+        self.assertEqual(len(self.commands()), 1)
+
+    def test_advisory_canary_refuses_missing_initial_consent(self):
+        grant, _, _ = self.advisory_canary_fixture()
+        self.assertEqual(self.canary_run(replace(grant, initial_consent=None)).reason,
+                         'advisory-canary-initial-consent-required')
+        self.assertEqual(self.commands(), [])
+
+    def test_advisory_canary_does_not_promote_a_foreign_account_read(self):
+        grant, path, packet = self.advisory_canary_fixture()
+        packet['result']['advisoryRead']['accountReceipt']['workspaceRouting']['chatgptAccountId'] = 'other'
+        path.write_bytes(encoded(packet))
+        self.assertEqual(self.canary_run(grant).reason, 'advisory-canary-account-scope-mismatch')
+        self.assertEqual(self.commands(), [])
 
     def test_canary_expired_grant_blocks(self):
         self.assertEqual(self.canary_run(replace(self.canary_grant(), expires_at=21)).reason,

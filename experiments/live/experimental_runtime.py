@@ -144,13 +144,24 @@ def operator_status(store, task, *, database=None):
         State.WAITING: 'usage-limit-checkpoint-manual-recovery',
         State.BLOCKED: 'native-state-or-completion-unverified',
     }.get(task.state, task.state.value)
+    foreground_turns_remaining = 0
     if database is not None and task.state in (State.REGISTERED, State.RUNNING, State.DRAINING):
-        with owner(database) as free:
-            if free:
-                reason = 'controller-unavailable-review-native-state'
+        root = Path(request_record(store, task)['session_root'])
+        available = False
+        if root.parent == Path(database).absolute().parent:
+            try:
+                with owner(root) as free:
+                    available = not free
+            except OSError:
+                pass
+        if not available:
+            reason = 'controller-unavailable-review-native-state'
+        elif task.state == State.RUNNING and timestamp() < task.contract.expires_at:
+            foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt)
     wake = store.pending_wake(*key(task), at=int(time())) if task.wake_ref else None
     due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
     return _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
+                                 'foreground_turns_remaining': foreground_turns_remaining,
                                  'next_recheck_at': due, 'next_resume_at': None, 'auto_resume': False}
 
 
@@ -615,7 +626,9 @@ def run_cli(store, args, database):
 def run_owned(run, task_id, binary, auth, execute):
     store = run.store
     try:
-        task = asyncio.run(execute(run, task_id, binary, auth))
+        with owner(run.root) as free:
+            require(free, 'experimental-task-owner-already-active')
+            task = asyncio.run(execute(run, task_id, binary, auth))
         return operator_status(store, task) | {'execution': run.measurements()}
     except (TrialError, ContractError, OSError, ValueError, TypeError, KeyError, AttributeError, KeyboardInterrupt) as exc:
         reason = str(exc) if type(exc) is TrialError else 'experimental-native-outcome-unverified'

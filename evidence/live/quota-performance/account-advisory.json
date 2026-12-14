@@ -1,0 +1,33 @@
+{
+  "account_match": "verified",
+  "automatic_retries": 0,
+  "eligible_to_resume": null,
+  "exact_remaining_tokens": "unknown",
+  "independent_account_evidence": true,
+  "mode": "account-advisory",
+  "model_applicability": "unknown",
+  "model_turns": 0,
+  "ordinary_usage_allowed": true,
+  "persisted_and_reopened": true,
+  "provider_measured_at": "unknown",
+  "quota_rpc_attempts": 1,
+  "quota_rpc_seconds": 0.24009436089545488,
+  "result": "observed",
+  "server": {
+    "account_check_seconds": 1.2049445668235421,
+    "exit_code": 0,
+    "process_at_initialize": {
+      "rss_high_water_kib": 87864,
+      "rss_kib": 87864,
+      "system_cpu_seconds": 0.06,
+      "user_cpu_seconds": 0.05
+    },
+    "shutdown_seconds": 0.011680610477924347,
+    "startup_seconds": 0.14342461712658405
+  },
+  "wall_seconds": 1.625882113352418,
+  "window_durations_minutes": [
+    300,
+    10080
+  ]
+}

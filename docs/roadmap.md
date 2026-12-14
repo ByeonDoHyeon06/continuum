@@ -24,6 +24,8 @@ The [native workspace preparation](design/codex-native-workspace.md) reuses the 
 
 The [native continuity Pilot](design/native-continuity-pilot.md) adds an offline-only path from a verified terminal limit checkpoint through an observation Wake and read Lease to Shadow. [Fixture evidence](../evidence/live/native-workspace/continuity-offline.md) covers a fresh callback process, duplicate and expired reads, cancellation and scope drift. The bounded foreground Pilot permits a second Turn under the original grant only after a verified unmet check. [Offline Pilot evidence](../evidence/live/native-workspace/pilot-offline.md) covers exact same-Thread continuity, cancellation, a terminal quota denial and uncertain responses. Natural limited-task scheduling, account and model applicability, post-reset model availability, live Pilot execution and automatic resume remain open. The M6.2 NO-GO remains in force.
 
+The [first live Pilot](../evidence/live/native-workspace/first-pilot.md) verified one conditional second Turn on the original Thread and failed independent development acceptance. The [failure analysis](../evidence/live/native-workspace/first-pilot-follow-up.md) identifies the missing dependency context and failure diagnostics. The [terminal closure trial](../evidence/live/systemd/terminal-close.md) verified one synthetic callback after its registering terminal exited. The [account-only Advisory trial](../evidence/live/quota-performance/account-advisory.md) verified account matching and private persistence for one quota read. Successful live multi-Turn completion, directory-scope inference, natural rollover, logout, suspend, reboot and real automatic resume remain open.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

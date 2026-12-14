@@ -53,7 +53,7 @@ python3 -m continuum run-native --preview 'Add a manual recovery status hint.' \
   --test test_experimental_runtime.py --min-tests 14
 ```
 
-Preview sends no model Turn. For actual execution, remove `--preview`, review the displayed execution scope, and type `run` to approve. The current mode is limited to one owned Thread, one model Turn, explicitly approved files, and one named test command. Model shell execution, network access, external service changes, permission escalation, automatic commits, and pushes are excluded. Results remain in the isolated workspace; the original checkout is not updated automatically.
+Preview sends no model Turn. For actual execution, remove `--preview`, review the displayed execution scope, and type `run` to approve. The default mode uses one owned Thread, one model Turn, explicitly approved files, and one named test command. The experimental `--max-turns 2` option in [PR #38](https://github.com/ByeonDoHyeon06/continuum/pull/38) permits a second Turn on the same Thread only when independent verification identifies an unmet condition. Model shell execution, network access, external service changes, permission escalation, automatic commits, and pushes are excluded. Results remain in the isolated workspace.
 
 ### Managing tasks
 
@@ -72,7 +72,7 @@ Native mode manages the default state location and task ID automatically. Recove
 
 ## Validation
 
-Status as of December 13, 2026, based on the implementation merged through PR #36 and published experiment evidence. Live results are limited to approved, isolated trials; they do not establish general reliability or supported production operation.
+Status as of December 13, 2026. PR #36 merged the default runtime. The multi-Turn Pilot was exercised on its experimental branch. Each result applies to the authorized isolated trial in its evidence.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
@@ -84,7 +84,11 @@ Status as of December 13, 2026, based on the implementation merged through PR #3
 | 5-hour / 7-day quota reads and Shadow persistence | Live validated (read-only) | [Shadow observation](evidence/live/quota-performance/shadow-60s.md) |
 | systemd scheduled reads and duplicate rejection | Separate live trials | [Scheduled read](evidence/live/scheduled-quota/report.md) · [Consumed-Wake replay](evidence/live/scheduled-quota/consumed-wake.md) |
 | Natural-limit checkpoint → scheduled observation | Offline validated | [Integration fixture](evidence/live/native-workspace/continuity-offline.md) |
-| Multi-Turn Pilot and automatic resume | Proposed / not live validated | [Pilot design](docs/design/native-continuity-pilot.md) |
+| Multi-Turn execution management | Live validated · conditional second Turn on the same Thread | [First live Pilot](evidence/live/native-workspace/first-pilot.md) |
+| Pilot development acceptance | Failed · independent review confirmed a status contract error | [Failure analysis](evidence/live/native-workspace/first-pilot-follow-up.md) |
+| User timer after terminal closure | Live validated for one synthetic Wake | [Terminal closure trial](evidence/live/systemd/terminal-close.md) |
+| Account Advisory | Live validated · verified account, one read-only query | [Advisory measurements](evidence/live/quota-performance/account-advisory.md) |
+| Directory scope and Advisory–Canary integration | Offline validated · automatic resume disabled | [Policy design](docs/design/native-continuity-pilot.md) |
 
 ### Measured results
 
@@ -125,7 +129,7 @@ The immediate goal is a Codex MVP in which an authorized development task can en
 | Stage | Scope |
 | --- | --- |
 | Current | Bounded native execution, checkpoints, Shadow observation, scheduling and recovery foundations |
-| Next | Multi-Turn Pilot, natural-limit and reset observation, one-shot continuation validation |
+| Next | Successful Pilot completion, natural-limit and reset observation, one-shot continuation validation |
 | MVP | Actual unattended resume, installation and removal, host lifecycle verification |
 | Later | Comparison with native capabilities, reconsideration of proactive prediction, Claude Code / Gemini CLI and explicit handoff |
 

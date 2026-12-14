@@ -1,0 +1,18 @@
+diff --git a/docs/design/codex-native-workspace.md b/docs/design/codex-native-workspace.md
+index 5f574bd..08f2cf6 100644
+--- a/docs/design/codex-native-workspace.md
++++ b/docs/design/codex-native-workspace.md
+@@ -31,0 +32,2 @@ Use `python3 -m continuum status` to list tasks, `status --task ID` for one task
++Experimental Runtime status reports `foreground_turns_remaining` as the approved Turn limit minus the recorded attempts, with a minimum of zero. The count applies only to running tasks with a foreground Controller that still holds ownership and an execution deadline that has yet to pass. It is zero when ownership is lost, the deadline has passed, or the task is registered, waiting, draining, blocked, completed, or canceled. The field is informational and grants no authority to submit a Turn. Registration-only CLI output retains its existing format.
++
+diff --git a/experiments/live/experimental_runtime.py b/experiments/live/experimental_runtime.py
+index 239f024..a3a38ad 100644
+--- a/experiments/live/experimental_runtime.py
++++ b/experiments/live/experimental_runtime.py
+@@ -146,0 +147 @@ def operator_status(store, task, *, database=None):
++    foreground_turns_remaining = 0
+@@ -150,0 +152,2 @@ def operator_status(store, task, *, database=None):
++            elif task.state == State.RUNNING and timestamp() < task.contract.execution_deadline:
++                foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt)
+@@ -153,0 +157 @@ def operator_status(store, task, *, database=None):
++                                 'foreground_turns_remaining': foreground_turns_remaining,
