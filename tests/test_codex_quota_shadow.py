@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from continuum.quota_observer import ShadowObserver
+from continuum.quota_observer import AccountReadGrant, ShadowObserver
 
 
 def result(short=100, long=100, short_reset=150, long_reset=350):
@@ -15,6 +15,74 @@ def result(short=100, long=100, short_reset=150, long_reset=350):
     }
     return {'accountId': 'native-id', 'ordinaryUsageAllowed': False,
             'rateLimits': meter, 'rateLimitsByLimitId': {'orig-meter': meter}}
+
+
+class AccountAdvisoryTests(unittest.TestCase):
+    account = {'account_receipt': {'account': {'type': 'chatgpt'},
+                                   'workspaceRouting': {'chatgptAccountId': 'native-id'}},
+               'auth_generation': 'fixture-connection'}
+
+    def setUp(self):
+        self.path = Path(self.enterContext(TemporaryDirectory())) / 'shadow.db'
+        self.observer = self.enterContext(closing(ShadowObserver(self.path)))
+
+    def grant(self, at, *, expires=None, confirmed=True):
+        scope, authority = self.observer.advisory_scope(**self.account)
+        return AccountReadGrant(scope.account_ref, authority, at, at + 15 if expires is None else expires, confirmed)
+
+    def test_account_only_read_survives_reopen_and_preserves_explicit_denial(self):
+        grant = self.grant(100)
+        ticket = self.observer.claim_advisory(grant, 101, **self.account)
+        self.assertIsNotNone(ticket)
+        with closing(ShadowObserver(self.path)) as observer:
+            self.assertIsNone(observer.claim(101, discover=True))
+            self.assertFalse(observer.ingest(ticket, result(), 101))
+            self.assertTrue(observer.ingest_advisory(ticket, grant, result(), 101, **self.account))
+            view = observer.view(101)
+            self.assertEqual((view['mode'], view['account_verified'], view['local_received_at'],
+                              view['model_applicability']), ('account-advisory', True, 101, 'unknown'))
+            self.assertEqual({w['duration_minutes'] for w in view['windows']}, {300, 10080})
+            self.assertIsNone(view['read_due_in_seconds'])
+            self.assertIs(view['ordinary_usage_allowed'], False)
+            for field in ('eligible_to_resume', 'provider_measured_at', 'provider_precision',
+                          'exact_remaining_tokens'):
+                self.assertIsNone(view[field])
+            self.assertFalse(observer.matches_labels('unknown', 'fixture-connection', 101))
+            self.assertIsNone(observer.claim_advisory(grant, 112, **self.account))
+        self.assertNotIn(b'native-id', self.path.read_bytes())
+        following = self.grant(112)
+        ticket = self.observer.claim_advisory(following, 112, **self.account)
+        reply = {**result(short=9), 'ordinaryUsageAllowed': None}
+        self.assertTrue(self.observer.ingest_advisory(ticket, following, reply, 113, **self.account))
+        view = self.observer.view(113)
+        self.assertIsNone(view['ordinary_usage_allowed'])
+        self.assertIn('prior-explicit-denial-unresolved', view['issues'])
+        self.assertIsNone(view['eligible_to_resume'])
+
+    def test_missing_authority_foreign_account_and_expiry_block(self):
+        grant = self.grant(100, expires=105)
+        self.assertIsNone(self.observer.claim_advisory(self.grant(100, confirmed=False), 100, **self.account))
+        for receipt in (None, {'account': {'type': 'chatgpt'}},
+                        {'account': {'type': 'apiKey'}, 'workspaceRouting': {'chatgptAccountId': 'native-id'}}):
+            with self.subTest(receipt=receipt):
+                self.assertIsNone(self.observer.claim_advisory(grant, 100, **(self.account | {'account_receipt': receipt})))
+        self.assertIsNone(self.observer.claim_advisory(grant, 100, **(self.account | {'auth_generation': 'other'})))
+        ticket = self.observer.claim_advisory(grant, 101, **self.account)
+        self.assertIsNotNone(ticket)
+        self.assertFalse(self.observer.ingest_advisory(ticket, self.grant(100), result(), 104, **self.account))
+        self.assertFalse(self.observer.ingest_advisory(ticket, grant, result(), 105, **self.account))
+        self.assertIsNone(self.observer.claim_advisory(grant, 105, **self.account))
+        self.observer.invalidate(112)
+        newer = self.grant(112)
+        ticket = self.observer.claim_advisory(newer, 112, **self.account)
+        self.assertIsNotNone(ticket)
+        self.assertFalse(self.observer.ingest_advisory(ticket, newer, {**result(), 'accountId': 'other'},
+                                                       113, **self.account))
+        view = self.observer.view(113)
+        self.assertEqual((view['windows'], view['ordinary_usage_allowed'], view['account_verified']),
+                         ([], None, False))
+        self.assertIn('account-mismatch', view['issues'])
+        self.assertIsNone(self.observer.claim_advisory(newer, 123, **self.account))
 
 
 class ShadowObserverTests(unittest.TestCase):

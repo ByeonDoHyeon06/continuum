@@ -1,0 +1,107 @@
+{
+  "candidate_sha256": "47ec1266d4b4e43ae094f96739c3201ba16f018e4b8c7729ad2c9e6fc9625838",
+  "confirmed_edit_receipts": 2,
+  "exact_request_thread_turns_and_settings_verified": true,
+  "execution": {
+    "native_retry_signals": 0,
+    "native_token_totals": {
+      "cacheWriteInputTokens": 0,
+      "cachedInputTokens": 116864,
+      "inputTokens": 141857,
+      "outputTokens": 1238,
+      "reasoningOutputTokens": 516,
+      "totalTokens": 143095
+    },
+    "native_verifier": {
+      "exit_code": 1,
+      "tests": 13
+    },
+    "rpc_attempts": {
+      "account/read": 1,
+      "command/exec": 2,
+      "config/read": 4,
+      "initialize": 1,
+      "mcpServerStatus/list": 4,
+      "thread/read": 3,
+      "thread/start": 1,
+      "turn/start": 2
+    },
+    "runtime_seconds": 42.878944,
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.023999910801649094
+      }
+    ],
+    "unsettled_effects": 0,
+    "verified_turns": [
+      {
+        "outcome": "completed",
+        "unmet": "approved-native-test-assertions-failed"
+      },
+      {
+        "outcome": "completed",
+        "unmet": "approved-native-test-assertions-failed"
+      }
+    ]
+  },
+  "git_scope_verified": true,
+  "journal": [
+    "start",
+    "turn_ended",
+    "pilot_turn",
+    "turn_ended",
+    "block"
+  ],
+  "no_git_remotes_or_commits": true,
+  "overall": "failed",
+  "registration_dispatch_and_grant_code_unchanged": true,
+  "selected_test_assertion_names": "unknown",
+  "source_head": "35b951dc0f4e52d210837ef5786c4ec8fed83221",
+  "state_matrix": {
+    "active": {
+      "expected": 1,
+      "observed": "AttributeError:execution_deadline",
+      "passed": false
+    },
+    "blocked": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    },
+    "canceled": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    },
+    "completed": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    },
+    "draining": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    },
+    "expired": {
+      "expected": 0,
+      "observed": "AttributeError:execution_deadline",
+      "passed": false
+    },
+    "owner-lost": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    },
+    "waiting": {
+      "expected": 0,
+      "observed": 0,
+      "passed": true
+    }
+  },
+  "test_files_unchanged": true,
+  "tool_inventory_reads": 2,
+  "wake_lease_checkpoint_and_quota_check_absent": true
+}

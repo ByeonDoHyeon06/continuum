@@ -1,6 +1,7 @@
 """Exercise the CLI and durable runtime with a protocol-only App Server fixture."""
 
-from contextlib import asynccontextmanager, redirect_stderr, redirect_stdout
+from contextlib import asynccontextmanager, closing, redirect_stderr, redirect_stdout
+from dataclasses import replace
 from io import StringIO
 import json
 from pathlib import Path
@@ -207,6 +208,31 @@ class ExperimentalRuntimeTests(unittest.TestCase):
         self.assertNotIn('effort', params)
         profile = (self.server.trial.root / 'codex-home' / 'config.toml').read_text()
         self.assertNotIn('model_reasoning_effort', profile)
+
+    def test_foreground_turn_count_uses_exact_request_expiry_and_owner(self):
+        self.run_case('completed')
+        with closing(OfflineTaskStore(self.database)) as store:
+            task = store.get('trial', 1)
+            active = replace(task, state=State.RUNNING, contract=replace(task.contract, max_attempts=2))
+            root = Path(runtime.request_record(store, active)['session_root'])
+            expiry = active.contract.expires_at
+            with patch.object(runtime, 'timestamp', return_value=expiry - 1):
+                with runtime.owner(self.database):
+                    self.assertEqual(runtime.operator_status(store, active, database=self.database)
+                                     ['foreground_turns_remaining'], 0)
+                with runtime.owner(root) as free:
+                    self.assertTrue(free)
+                    self.assertEqual(runtime.operator_status(store, active, database=self.database)
+                                     ['foreground_turns_remaining'], 1)
+                    for state in (State.REGISTERED, State.DRAINING, State.WAITING, State.BLOCKED,
+                                  State.COMPLETED, State.CANCELED, State.FAILED):
+                        with self.subTest(state=state):
+                            self.assertEqual(runtime.operator_status(store, replace(active, state=state),
+                                                                     database=self.database)
+                                             ['foreground_turns_remaining'], 0)
+            with runtime.owner(root), patch.object(runtime, 'timestamp', return_value=expiry):
+                self.assertEqual(runtime.operator_status(store, active, database=self.database)
+                                 ['foreground_turns_remaining'], 0)
 
     def test_denial_before_any_tool_still_parks_a_clean_checkpoint(self):
         self.assertEqual(self.run_case('limit-no-draft')[1]['state'], 'waiting')

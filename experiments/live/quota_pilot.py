@@ -134,8 +134,11 @@ async def start_server(command, env, cwd, deadline, *, notify=None):
     return child, ReadOnlyRPC(child.stdout, child.stdin, deadline, notify=notify), start
 
 
-async def initialize(rpc, child, started, row):
-    await rpc.ask('initialize', {'clientInfo': {'name': 'continuum_quota_read', 'version': '0.0.0'}})
+async def initialize(rpc, child, started, row, *, workspace_routing=False):
+    params = {'clientInfo': {'name': 'continuum_quota_read', 'version': '0.0.0'}}
+    if workspace_routing:
+        params['capabilities'] = {'experimentalApi': True}
+    await rpc.ask('initialize', params)
     await rpc.send('initialized', {}, None, rpc.deadline)
     row['startup_seconds'] = monotonic() - started
     row['process_at_initialize'] = resources(child.pid)
@@ -144,6 +147,7 @@ async def initialize(rpc, child, started, row):
     if (account.get('account') or {}).get('type') != 'chatgpt':
         raise ProbeError('isolated-chatgpt-auth-unavailable')
     row['account_check_seconds'] = monotonic() - auth_start
+    return account
 
 
 async def shutdown(child, row):

@@ -16,6 +16,8 @@ APP_ID = 0x43515348
 DURATIONS = frozenset((300, 10080))
 MIN_SPACING = 10
 READ_LIFETIME = 20
+ADVISORY_SOURCE = 'account/rateLimits/read:advisory'
+UNRESOLVED_DENIAL = 'prior-explicit-denial-unresolved'
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,15 @@ class ReadTicket:
 
 
 @dataclass(frozen=True)
+class AccountReadGrant:
+    account_ref: str
+    authority_ref: str
+    issued_at: int
+    expires_at: int
+    confirmed: bool
+
+
+@dataclass(frozen=True)
 class ShadowState:
     at: int
     scope: QuotaScope | None = None
@@ -62,6 +73,10 @@ class ShadowState:
     windows: tuple[ObservedWindow, ...] = ()
     events: tuple[EventWatermark, ...] = ()
     issues: tuple[str, ...] = ()
+
+    @property
+    def account_advisory(self):
+        return self.scope is not None and self.scope.source == ADVISORY_SOURCE
 
 
 class ShadowObserver:
@@ -127,6 +142,63 @@ class ShadowObserver:
                            'account/rateLimits/read'),
                 self._alias('session', session))
 
+    def advisory_scope(self, account_receipt, auth_generation):
+        """Derive consent keys from an independent, already-authenticated account/read reply."""
+        if type(account_receipt) is not dict or not auth_generation:
+            return None
+        account, routing = account_receipt.get('account'), account_receipt.get('workspaceRouting')
+        if type(account) is not dict or account.get('type') != 'chatgpt' or type(routing) is not dict:
+            return None
+        account_id = routing.get('chatgptAccountId')
+        if type(account_id) is not str or not account_id.strip() or len(account_id) > 256:
+            return None
+        return (QuotaScope('codex', self._alias('account', account_id), 'unknown', ADVISORY_SOURCE),
+                self._alias('advisory-authority', auth_generation))
+
+    def _advisory_grant_scope(self, grant, account_receipt, auth_generation, now):
+        if type(grant) is not AccountReadGrant or grant.confirmed is not True:
+            return None
+        timestamp(grant.issued_at)
+        timestamp(grant.expires_at)
+        if not grant.issued_at <= now < grant.expires_at or grant.expires_at - grant.issued_at > READ_LIFETIME:
+            return None
+        binding = self.advisory_scope(account_receipt, auth_generation)
+        if binding is None:
+            return None
+        scope, authority = binding
+        if (scope.account_ref, authority) != (grant.account_ref, grant.authority_ref):
+            return None
+        return scope, authority
+
+    def _advisory_grant_tag(self, grant):
+        return self._alias('advisory-grant', _hash(encode(grant)))
+
+    def claim_advisory(self, grant, now, *, account_receipt, auth_generation):
+        """Reserve one account read before I/O. Neither this grant nor its ticket can launch a Turn."""
+        with self._transaction():
+            state = self._load(now)
+            binding = self._advisory_grant_scope(grant, account_receipt, auth_generation, now)
+            if binding is None or (state.last_poll_at is not None
+                    and (state.last_poll_at >= grant.issued_at or now < state.last_poll_at + MIN_SPACING)):
+                return None
+            if state.ticket is not None and now < state.ticket.at + READ_LIFETIME:
+                return None
+            if (state.scope, state.session_ref) != binding:
+                state = ShadowState(now, *binding)
+            ticket = ReadTicket(secrets.token_hex(16) + ':' + self._advisory_grant_tag(grant), now)
+            self._save(replace(state, at=now, ticket=ticket, pending_at=None, last_poll_at=now))
+            return ticket
+
+    def ingest_advisory(self, ticket, grant, result, now, *, account_receipt, auth_generation):
+        with self._transaction():
+            state = self._load(now)
+            binding = self._advisory_grant_scope(grant, account_receipt, auth_generation, now)
+            if (binding is None or binding != (state.scope, state.session_ref)
+                    or type(ticket) is not ReadTicket or ticket != state.ticket
+                    or ticket.id.partition(':')[2] != self._advisory_grant_tag(grant)):
+                return False
+            return self._ingest_scoped(state, result, now)
+
     def bind(self, account, model, session, now):
         """Call only with locally known identities. Scope asserts routing, not applicability."""
         scope, session_ref = self._scope(account, model, session)
@@ -148,14 +220,14 @@ class ShadowObserver:
     def request(self, now):
         with self._transaction():
             state = self._load(now)
-            if state.scope is not None and state.pending_at is None:
+            if state.scope is not None and not state.account_advisory and state.pending_at is None:
                 self._save(replace(state, at=now, pending_at=now))
 
     def rate_event(self, event, now):
         """A sparse notification only marks the scoped observation dirty."""
         with self._transaction():
             state = self._load(now)
-            if state.scope is None:
+            if state.scope is None or state.account_advisory:
                 return False
             raw = event.get('rateLimits') if type(event) is dict else None
             meter = raw.get('limitId') if type(raw) is dict else None
@@ -197,6 +269,8 @@ class ShadowObserver:
     def claim(self, now, *, discover=False, expected=None):
         with self._transaction():
             state = self._load(now)
+            if state.account_advisory:
+                return None
             if expected is not None and state != expected:
                 return None
             due = self._due(state)
@@ -216,44 +290,60 @@ class ShadowObserver:
             state = self._load(now)
             if state.ticket is None or state.ticket != ticket or now >= ticket.at + READ_LIFETIME:
                 return False
-            account = result.get('accountId') if type(result) is dict else None
-            if type(account) is not str or not account.strip() or len(account) > 256:
-                self._save(ShadowState(now, last_poll_at=state.last_poll_at, issues=('account-identifier-unknown',)))
+            if state.account_advisory:
                 return False
+            return self._ingest_scoped(state, result, now, discovery_scope=discovery_scope)
+
+    def _ingest_scoped(self, state, result, now, *, discovery_scope=None):
+        account = result.get('accountId') if type(result) is dict else None
+        if type(account) is not str or not account.strip() or len(account) > 256:
+            issue = 'account-identifier-unknown'
+        else:
             if discovery_scope is not None:
                 scope, session_ref = self._scope(account, *discovery_scope)
                 if (state.scope, state.session_ref) != (scope, session_ref):
                     state = ShadowState(now, scope, session_ref, state.last_poll_at)
-            if state.scope is None or self._alias('account', account) != state.scope.account_ref:
-                self._save(ShadowState(now, last_poll_at=state.last_poll_at, issues=('account-mismatch',)))
-                return False
-            result = inspect(result, now, meter_alias=lambda key: self._alias('meter', key))
-            prior = {window.key: window for window in state.windows}
-            windows = []
-            for w in result['windows']:
-                if w['duration_minutes'] not in DURATIONS or len(w['bucket']) != 64:
-                    continue
-                sample = ObservedWindow(w['bucket'], w['window'], w['duration_minutes'],
-                                        100 - w['remaining'], w['reset_at'], None)
-                old = prior.get(sample.key)
-                if old is not None and old.reset_hint_at is not None and sample.reset_hint_at is not None:
-                    if sample.reset_hint_at == old.reset_hint_at:
-                        sample = replace(sample, rollover_at=old.rollover_at)
-                    elif (state.received_at < old.reset_hint_at <= now
-                          and sample.reset_hint_at > max(old.reset_hint_at, now)
-                          and sample.used_percent < old.used_percent):
-                        sample = replace(sample, rollover_at=now)
-                windows.append(sample)
-            self._save(replace(state, at=now, ticket=None, received_at=now, windows=tuple(windows),
-                               permission=result['ordinary_usage_allowed'], issues=tuple(result['issues'])))
-            return True
+            issue = ('account-mismatch' if state.scope is None
+                     or self._alias('account', account) != state.scope.account_ref else None)
+        if issue is not None:
+            # Denials belong to the verified account. Do not carry them across ambiguous routing.
+            scope, authority = (state.scope, state.session_ref) if state.account_advisory else (None, None)
+            self._save(ShadowState(now, scope, authority, state.last_poll_at, issues=(issue,)))
+            return False
+        result = inspect(result, now, meter_alias=lambda key: self._alias('meter', key))
+        prior = {window.key: window for window in state.windows}
+        windows = []
+        for window in result['windows']:
+            if window['duration_minutes'] not in DURATIONS or len(window['bucket']) != 64:
+                continue
+            sample = ObservedWindow(window['bucket'], window['window'], window['duration_minutes'],
+                                    100 - window['remaining'], window['reset_at'], None)
+            old = prior.get(sample.key)
+            if old is not None and old.reset_hint_at is not None and sample.reset_hint_at is not None:
+                if sample.reset_hint_at == old.reset_hint_at:
+                    sample = replace(sample, rollover_at=old.rollover_at)
+                elif (state.received_at < old.reset_hint_at <= now
+                      and sample.reset_hint_at > max(old.reset_hint_at, now)
+                      and sample.used_percent < old.used_percent):
+                    sample = replace(sample, rollover_at=now)
+            windows.append(sample)
+        permission = result['ordinary_usage_allowed']
+        issues = tuple(result['issues'])
+        if state.account_advisory and permission is None and (state.permission is False or UNRESOLVED_DENIAL in state.issues):
+            issues += (UNRESOLVED_DENIAL,)
+        self._save(replace(state, at=now, ticket=None, received_at=now, windows=tuple(windows),
+                           permission=permission, issues=issues))
+        return True
 
     def fail(self, ticket, now):
         with self._transaction():
             state = self._load(now)
             if isinstance(ticket, ReadTicket) and state.ticket == ticket:
+                issues = ('read-failed',)
+                if state.account_advisory and (state.permission is False or UNRESOLVED_DENIAL in state.issues):
+                    issues += (UNRESOLVED_DENIAL,)
                 self._save(replace(state, at=now, ticket=None, received_at=None, permission=None, windows=(),
-                                   issues=('read-failed',)))
+                                   issues=issues))
 
     def view(self, now):
         state = self._load(now)
@@ -273,9 +363,13 @@ class ShadowObserver:
             # remain in the opt-in, owner-only local database.
             windows.append({'meter': window.meter, 'slot': window.slot, 'duration_minutes': window.duration_minutes,
                             'status': status, 'displayed_full': window.used_percent == 100})
-        due = self._due(state)
-        return {'mode': 'shadow', 'support': 'unknown', 'coverage_complete': False,
+        due = None if state.account_advisory else self._due(state)
+        view = {'mode': 'shadow', 'support': 'unknown', 'coverage_complete': False,
                 'eligible_to_resume': None, 'provider_measured_at': None, 'provider_precision': None,
                 'dirty': state.pending_at is not None or state.ticket is not None,
                 'read_due_in_seconds': None if due is None else max(0, due - now),
                 'ordinary_usage_allowed': state.permission, 'windows': windows, 'issues': state.issues}
+        if state.account_advisory:
+            view.update(mode='account-advisory', model_applicability='unknown', exact_remaining_tokens=None,
+                        account_verified=state.received_at is not None, local_received_at=state.received_at)
+        return view

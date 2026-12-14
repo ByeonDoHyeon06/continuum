@@ -22,6 +22,7 @@ class State(str, Enum):
 
 class Action(str, Enum):
     START = 'start'
+    PILOT_TURN = 'pilot_turn'
     DRAIN = 'drain'
     CHECKPOINT = 'checkpoint'
     OBSERVE_AT = 'observe_at'
@@ -216,7 +217,7 @@ class Event:
 TERMINAL = frozenset({State.COMPLETED, State.CANCELED, State.FAILED})
 _TRANSITIONS = {
     State.REGISTERED: {Action.START: State.RUNNING},
-    State.RUNNING: {Action.DRAIN: State.DRAINING, Action.TURN_ENDED: State.RUNNING,
+    State.RUNNING: {Action.DRAIN: State.DRAINING, Action.TURN_ENDED: State.RUNNING, Action.PILOT_TURN: State.RUNNING,
                     Action.COMPLETE: State.COMPLETED},
     State.DRAINING: {Action.CHECKPOINT: State.WAITING, Action.TURN_ENDED: State.DRAINING,
                      Action.COMPLETE: State.COMPLETED},
@@ -231,6 +232,7 @@ _TRANSITIONS = {
 
 MVP_REGISTRATION_PROVIDER = 'codex:operator-registration'
 EXPERIMENTAL_PROVIDER = 'codex:experimental'
+NATIVE_WORKSPACE_SCOPE = 'native-local-workspace'
 RESTART_TRIAL_PROVIDER = 'codex-controller-restart-trial'
 RESTART_TRIAL_TASK = 'controller-restart-trial'
 RESTART_TRIAL_SIGNAL = 'operator-approved-controller-restart-test'
@@ -292,7 +294,7 @@ def reduce(task: Task, event: Event) -> Task:
     if task.binding and task.binding.provider == MVP_REGISTRATION_PROVIDER and action != Action.CANCEL:
         raise ContractError('operator registration has no execution authority')
     if is_experimental(task) and action not in (
-            Action.START, Action.DRAIN, Action.TURN_ENDED, Action.CHECKPOINT, Action.COMPLETE,
+            Action.START, Action.PILOT_TURN, Action.DRAIN, Action.TURN_ENDED, Action.CHECKPOINT, Action.COMPLETE,
             Action.BLOCK, Action.FAIL, Action.CANCEL, Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
         raise ContractError('experimental execution has no continuation authority')
     if action in (Action.CANCEL, Action.SUPERSEDE):
@@ -305,14 +307,18 @@ def reduce(task: Task, event: Event) -> Task:
         target = _TRANSITIONS.get(task.state, {}).get(action)
         if target is None:
             raise ContractError('illegal transition')
-    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED, Action.COMPLETE):
+    if action == Action.PILOT_TURN and (
+            not is_experimental(task) or c.scope_ref != NATIVE_WORKSPACE_SCOPE or task.attempt != 1
+            or c.max_attempts != 2 or not event.evidence_ref or not event.evidence_ref.startswith('native-unmet:')):
+        raise ContractError('verified native Pilot continuation required')
+    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED, Action.COMPLETE):
         if task.binding is None or event.binding != task.binding:
             raise ContractError('binding mismatch')
-    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED):
+    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED):
         if event.at >= c.expires_at:
             raise ContractError('authorization expired')
     attempt = task.attempt
-    if action in (Action.START, Action.WAKE, Action.TRIAL_WAKE):
+    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE):
         if attempt >= c.max_attempts:
             raise ContractError('attempt budget exhausted')
         attempt += 1

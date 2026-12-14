@@ -53,7 +53,7 @@ python3 -m continuum run-native --preview 'Add a manual recovery status hint.' \
   --test test_experimental_runtime.py --min-tests 14
 ```
 
-미리보기는 모델 Turn을 실행하지 않습니다. 실제 실행하려면 `--preview`를 제거하고 표시된 실행 범위를 검토한 뒤 `run`을 입력해 승인합니다. 현재 모드는 독립 Thread 하나, 모델 Turn 하나, 지정된 파일 범위와 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크, 외부 서비스 변경, 권한 확대, 자동 커밋 및 Push는 지원하지 않습니다. 결과는 격리 작업 공간에 남으며 원본 체크아웃에 자동 반영되지 않습니다.
+미리보기는 모델 Turn을 실행하지 않습니다. 실제 실행하려면 `--preview`를 제거하고 표시된 실행 범위를 검토한 뒤 `run`을 입력해 승인합니다. 기본 모드는 독립 Thread 하나, 모델 Turn 하나, 지정된 파일 범위와 테스트 명령 하나로 제한됩니다. [PR #38](https://github.com/ByeonDoHyeon06/continuum/pull/38)의 실험용 옵션 `--max-turns 2`는 같은 Thread에서 독립 검증이 미충족 조건을 확인한 경우에만 두 번째 Turn을 허용합니다. 모델의 셸 실행, 네트워크, 외부 서비스 변경, 권한 확대, 자동 커밋 및 Push는 지원하지 않습니다. 결과는 격리 작업 공간에 남으며 원본 체크아웃에 자동 반영되지 않습니다.
 
 ### 작업 관리
 
@@ -72,7 +72,7 @@ python3 -m continuum status --task TASK_ID --recovery
 
 ## 검증 현황
 
-아래 상태는 2026년 12월 13일, PR #36까지 병합된 구현과 공개된 실험 증거를 기준으로 합니다. 실환경 검증은 승인된 격리 실험 범위에 한정되며 일반적인 신뢰성이나 제품 지원을 보장하지 않습니다.
+아래 상태는 2026년 12월 13일 기준입니다. 기본 실행 경로는 PR #36에서 병합됐으며, 복수 Turn Pilot은 별도의 실험 브랜치에서 검증했습니다. 실환경 검증 범위는 각 기록의 승인된 격리 실험에 한정됩니다.
 
 | 기능 | 상태 | 근거 |
 | --- | --- | --- |
@@ -84,7 +84,11 @@ python3 -m continuum status --task TASK_ID --recovery
 | 5시간·7일 쿼터 조회 및 Shadow 저장 | 실환경 검증 (읽기 전용) | [Shadow 관측](evidence/live/quota-performance/shadow-60s.md) |
 | systemd 예약 조회 및 중복 차단 | 개별 실환경 검증 | [예약 조회](evidence/live/scheduled-quota/report.md) · [소비된 Wake 재호출](evidence/live/scheduled-quota/consumed-wake.md) |
 | 자연 제한 체크포인트 → 예약 관측 | 오프라인 검증 | [통합 fixture](evidence/live/native-workspace/continuity-offline.md) |
-| 복수 Turn Pilot·자동 재개 | 설계 / 실환경 미검증 | [Pilot 설계](docs/design/native-continuity-pilot.md) |
+| 복수 Turn 실행 관리 | 실환경 검증 · 동일 Thread에서 조건부 두 번째 Turn | [첫 실환경 Pilot](evidence/live/native-workspace/first-pilot.md) |
+| Pilot 개발 과제 완료 | 실패 · 독립 검증에서 상태 계약 오류 확인 | [실패 분석](evidence/live/native-workspace/first-pilot-follow-up.md) |
+| 터미널 종료 이후 사용자 타이머 | 실환경 검증 (합성 Wake 한 건) | [터미널 종료 실험](evidence/live/systemd/terminal-close.md) |
+| 계정 단위 Advisory | 실환경 검증 · 계정 일치, 읽기 전용 조회 1회 | [Advisory 실측](evidence/live/quota-performance/account-advisory.md) |
+| 하위 디렉터리 작업 범위 · Advisory–Canary 연결 | 오프라인 검증 · 자동 재개 비활성 | [정책 설계](docs/design/native-continuity-pilot.md) |
 
 ### 실측 기록
 
@@ -125,7 +129,7 @@ flowchart TD
 | 단계 | 범위 |
 | --- | --- |
 | 현재 | 제한적 네이티브 실행, 체크포인트, Shadow 관측, 예약 및 복구 기반 |
-| 다음 | 복수 Turn Pilot, 자연 제한 및 초기화 관측, 일회성 재개 검증 |
+| 다음 | Pilot의 성공적인 완료 검증, 자연 제한 및 초기화 관측, 일회성 재개 검증 |
 | MVP | 실제 무인 자동 재개, 설치·제거, 호스트 생명주기 검증 |
 | 이후 | 네이티브 대비 가치 평가, 선제적 예측 재검토, Claude Code·Gemini CLI 및 명시적 작업 이전 |
 
