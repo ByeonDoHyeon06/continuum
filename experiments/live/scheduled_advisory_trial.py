@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import resource
 import secrets
+import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, monotonic_ns, sleep, time_ns
@@ -49,9 +51,11 @@ def callback(root, token, projected):
                 require(remaining > 4, 'advisory-read-expired')
         if lease is not None:
             binary, auth = Path(plan['binary']), Path(plan['auth'])
-            require(binary.is_absolute() and auth.is_absolute() and auth.is_file() and not auth.is_symlink()
+            require(os.environ.get('PATH') == os.defpath and binary.is_absolute() and os.access(binary, os.X_OK)
+                    and auth.is_absolute() and auth.is_file() and not auth.is_symlink()
                     and authority_ref(binary) == plan['binary_identity']
                     and authority_ref(auth) == plan['credential'], 'scheduled-advisory-runtime-changed')
+            row['pinned_execution_environment'] = True
             reader = root / 'scheduled-reader'
             reader.mkdir(mode=0o700)
             deadline = min(entry_mono / SECOND + 25, monotonic() + remaining - 4)
@@ -72,8 +76,14 @@ def callback(root, token, projected):
 
 def trial(root, report):
     binary, auth = Path(native_binary()).resolve(), native_auth()
-    require(os.getuid() != 0 and execute([binary, '--version']).stdout.strip() == CODEX_VERSION,
+    service_environment = {'PATH': os.defpath, 'LANG': 'C'}
+    require(os.getuid() != 0 and binary.is_absolute() and os.access(binary, os.X_OK)
+            and auth.is_absolute() and auth.is_file() and not auth.is_symlink()
+            and all(shutil.which(name, path=os.defpath) for name in ('unshare', 'sh', 'mount'))
+            and subprocess.check_output([binary, '--version'], env=service_environment, cwd=ROOT,
+                                        timeout=4, text=True).strip() == CODEX_VERSION,
             'unreviewed-advisory-environment')
+    report['pre_registration_runtime_verified'] = True
     systemctl('is-system-running')
     credential = authority_ref(auth)
     preflight = root / 'identity-reader'
@@ -114,7 +124,8 @@ def trial(root, report):
         first = wait_rows(audit, 1, cutoff)[0]
         report['quota_rpc_attempts'] = first['quota_rpc_attempts']
         report['callback'] = {key: first[key] for key in first if key in (
-            'result', 'failure', 'independent_account_evidence', 'quota_rpc_attempts', 'quota_rpc_seconds', 'server')}
+            'result', 'failure', 'independent_account_evidence', 'pinned_execution_environment',
+            'quota_rpc_attempts', 'quota_rpc_seconds', 'server')}
         require(first['result'] == 'account-advisory-observed' and first['quota_rpc_attempts'] == 1,
                 'scheduled-advisory-not-observed')
         service = tag + '.service'
@@ -136,7 +147,8 @@ def trial(root, report):
                       ordinary_usage_allowed=view['ordinary_usage_allowed'],
                       window_minutes=sorted({window['duration_minutes'] for window in view['windows']}))
         # Invoke the identical callback again without registering a second timer.
-        execute(command)
+        subprocess.run(command, cwd=ROOT, env=os.environ | service_environment, check=True, timeout=8,
+                       capture_output=True)
         repeated = wait_rows(audit, 2, cutoff)[1]
         report['duplicate'] = {'result': repeated['result'], 'quota_rpc_attempts': repeated['quota_rpc_attempts'],
                                'fresh_process': repeated['pid'] != first['pid']}

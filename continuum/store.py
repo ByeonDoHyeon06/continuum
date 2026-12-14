@@ -269,7 +269,7 @@ class OfflineTaskStore:
                         or type(foreground) is not int or not at < foreground <= at + budget
                         or type(approval) is not dict
                         or approval.keys() - {'hint_reads'} != {'mode', 'task_ttl_seconds', 'quota_reads', 'canary_turns'}
-                        or approval['mode'] != 'offline-rehearsal'
+                        or approval['mode'] not in ('offline-rehearsal', 'experimental-observation')
                         or type(approval['task_ttl_seconds']) is not int
                         or not budget < approval['task_ttl_seconds'] <= 8 * 86400
                         or contract.expires_at != foreground + approval['task_ttl_seconds'] - budget
@@ -279,6 +279,10 @@ class OfflineTaskStore:
                         or approval['canary_turns'] > approval['quota_reads']
                         or approval['canary_turns'] >= contract.max_attempts):
                     raise ContractError('invalid integrated task approval')
+                if approval['mode'] == 'experimental-observation' and (
+                        experimental_request.get('directories')
+                        or type(experimental_request.get('live_runtime')) is not dict):
+                    raise ContractError('missing live continuity runtime binding')
             elif contract.max_attempts != 1:
                 budget = experimental_request.get('budget_seconds')
                 if (contract.max_attempts != 2 or contract.scope_ref != NATIVE_WORKSPACE_SCOPE
@@ -339,6 +343,8 @@ class OfflineTaskStore:
             task = self._load((event.task_id,event.generation))
             if event.action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION, Action.AUDIT_CONTINUITY):
                 raise ContractError('read-only wake requires coordinated observation')
+            if event.action == Action.CANARY_TURN:
+                raise ContractError('Canary requires a separate atomic execution reservation')
             if event.action == Action.PILOT_TURN:
                 latest = self._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
                                    (*_key(task), task.revision))

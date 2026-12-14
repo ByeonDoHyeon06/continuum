@@ -88,7 +88,7 @@ Status as of December 13, 2026. PR #36 merged the default runtime. The multi-Tur
 | Pilot development acceptance | Failed · independent review confirmed a status contract error | [Failure analysis](evidence/live/native-workspace/first-pilot-follow-up.md) |
 | User timer after terminal closure | Live validated for one synthetic Wake | [Terminal closure trial](evidence/live/systemd/terminal-close.md) |
 | Account Advisory | Live validated · verified account, one read-only query | [Advisory measurements](evidence/live/quota-performance/account-advisory.md) |
-| Directory scope and Advisory–Canary integration | Offline validated · automatic resume disabled | [Policy design](docs/design/native-continuity-pilot.md) |
+| Experimental Continuity | Synthetic Wake delivered one live Advisory read · natural-limit workflow unverified · Canary disabled | [Scheduled measurements](evidence/live/scheduled-quota/advisory-retry.md), [Operational scope](docs/design/integrated-continuity-rehearsal.md) |
 
 ### Measured results
 

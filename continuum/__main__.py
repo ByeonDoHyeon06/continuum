@@ -96,6 +96,7 @@ def main(argv=None):
     native.add_argument('--seconds', type=int, default=120)
     native.add_argument('--max-turns', type=int, choices=(1, 2), default=1)
     native.add_argument('--experimental-continuity', action='store_true')
+    native.add_argument('--activate-continuity-observation', action='store_true')
     native.add_argument('--task-ttl-seconds', type=int)
     native.add_argument('--allow-quota-read', action='store_true')
     native.add_argument('--allow-initial-quota-read', action='store_true')

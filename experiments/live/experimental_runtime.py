@@ -160,7 +160,9 @@ def operator_status(store, task, *, database=None):
         if not available:
             reason = 'controller-unavailable-review-native-state'
         elif task.state == State.RUNNING and now < foreground_expiry:
-            foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt)
+            approval = record.get('continuity', {})
+            reserved = approval.get('canary_turns', 0) if approval.get('mode') == 'experimental-observation' else 0
+            foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt - reserved)
     wake = store.pending_wake(*key(task), at=now) if task.wake_ref else None
     due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
     status = _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
@@ -230,7 +232,15 @@ def operator_command(store, task, args, database):
         return operator_status(store, task)
     if task.state == State.BLOCKED:
         return operator_status(store, task)
-    return operator_status(store, change(store, task, Action.CANCEL))
+    ticket = None
+    if task.wake_ref and store._read_grant(task).get('live_advisory') is True:
+        from continuum.systemd_wake import SystemdWake
+        ticket, _ = SystemdWake(store, observation_only=True).scheduler._entry(task, task.updated_at)
+    canceled = change(store, task, Action.CANCEL)
+    if ticket is not None:
+        from experiments.live.native_live_continuity import stop_timer
+        stop_timer(ticket)
+    return operator_status(store, canceled)
 
 
 class ExperimentalRPC(Rpc):
@@ -416,9 +426,11 @@ class Run:
     def turn_prompt(self):
         return self.options['request']
 
-    async def run_turn(self, rpc, *, followup=None):
+    async def run_turn(self, rpc, *, followup=None, reserved=None):
         self.remaining()
-        if followup is None:
+        if reserved is not None:
+            require(followup is None and self.task.state == State.RUNNING, 'canary-reservation-required')
+        elif followup is None:
             self.task = change(self.store, self.task, Action.START)
         else:
             current = self.store.get(*key(self.task))
@@ -438,6 +450,12 @@ class Run:
                 return None
             require(current == self.task and current.state == State.RUNNING, 'experimental-start-revoked')
             self.remaining()
+            if reserved is not None:
+                row = self.store._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
+                                      (*key(current), current.revision))
+                require(json.loads(row['payload'])['event']['action'] == Action.CANARY_TURN.value,
+                        'canary-reservation-required')
+                reserved()
             self.turn = self.terminal = self.interrupt = None
             self.effects.clear()
             self.limit_events.clear()
@@ -514,6 +532,8 @@ class Run:
             require(not self.error_seen, 'native-error-without-verified-terminal-limit')
             require(terminal == 'completed' or self.interrupt is not None, 'unapproved-native-interrupt')
         self.verified_turns.append((turn['id'], digest(encoded(turn))))
+        if self.options.get('continuity', {}).get('mode') == 'experimental-observation':
+            return terminal, digest(encoded([thread['id'], thread['turns']]))
         return terminal, digest(encoded(thread))
 
     def read_draft(self):

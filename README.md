@@ -88,7 +88,7 @@ python3 -m continuum status --task TASK_ID --recovery
 | Pilot 개발 과제 완료 | 실패 · 독립 검증에서 상태 계약 오류 확인 | [실패 분석](evidence/live/native-workspace/first-pilot-follow-up.md) |
 | 터미널 종료 이후 사용자 타이머 | 실환경 검증 (합성 Wake 한 건) | [터미널 종료 실험](evidence/live/systemd/terminal-close.md) |
 | 계정 단위 Advisory | 실환경 검증 · 계정 일치, 읽기 전용 조회 1회 | [Advisory 실측](evidence/live/quota-performance/account-advisory.md) |
-| 하위 디렉터리 작업 범위 · Advisory–Canary 연결 | 오프라인 검증 · 자동 재개 비활성 | [정책 설계](docs/design/native-continuity-pilot.md) |
+| 실험용 Continuity | 합성 Wake의 실제 Advisory 예약 조회 통과 · 자연 제한부터 재개까지는 미검증 · Canary 비활성 | [예약 실측](evidence/live/scheduled-quota/advisory-retry.md), [실행 범위](docs/design/integrated-continuity-rehearsal.md) |
 
 ### 실측 기록
 

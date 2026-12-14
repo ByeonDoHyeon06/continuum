@@ -509,6 +509,7 @@ async def running_server(command, environment, trial, *, separate_group=True, rp
         await rpc.send({'method': 'initialized'})
         account = await rpc.ask('account/read', {'refreshToken': False})
         require((account.get('account') or {}).get('type') == 'chatgpt', 'isolated-chatgpt-auth-unavailable')
+        rpc.account_receipt = account
         del account
         yield rpc
     finally:

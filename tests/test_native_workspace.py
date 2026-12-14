@@ -628,6 +628,181 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual(result['state'], 'waiting', result)
         return result, fixture, self.integrated_stamp
 
+    def live_continuity_fixture(self, *, initial_permission=None):
+        from continuum.quota_observer import AccountReadGrant, ShadowObserver
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live import native_live_continuity as live
+        from test_codex_quota_shadow import result as quota_result
+
+        account = {'account': {'type': 'chatgpt'}, 'workspaceRouting': {'chatgptAccountId': 'native-id'}}
+        calls = []
+        timers = []
+
+        async def observe(binary, auth, root, observer, deadline, report, **kwargs):
+            self.assertFalse(self.server.running)
+            now = live.timestamp()
+            calls.append(now)
+            routing = {'account_receipt': account, 'auth_generation': kwargs['observation_generation']}
+            scope, authority = observer.advisory_scope(**routing)
+            self.assertEqual(kwargs['expected_account'], scope.account_ref)
+            self.assertEqual(kwargs['expected_credential'], native.authority_ref(self.auth))
+            grant = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
+            ticket = observer.claim_advisory(grant, now, **routing)
+            data = quota_result(short=100 if len(calls) == 1 else 1, long=5,
+                                short_reset=now + 200, long_reset=now + 400)
+            if len(calls) == 1 and initial_permission is not None:
+                data['ordinaryUsageAllowed'] = initial_permission
+            else:
+                data.pop('ordinaryUsageAllowed', None)
+            self.assertTrue(observer.ingest_advisory(ticket, grant, data, now, **routing))
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            self.server = NativeScenario(run, 'limit', None)
+            self.server.account_receipt = account
+            original_ask = self.server.ask
+
+            async def ask(method, params, seconds=25):
+                response = await original_ask(method, params, seconds)
+                if method == 'thread/start':
+                    self.start_receipt = deepcopy(response)
+                return response
+
+            self.server.ask = ask
+            try:
+                yield self.server
+            finally:
+                self.server.running = False
+                run.report['server_process_group_empty'] = True
+
+        command = self.command + ['--max-turns', '2', '--experimental-continuity', '--task-ttl-seconds', '1200',
+                                  '--activate-continuity-observation', '--allow-initial-quota-read',
+                                  '--allow-quota-read', '--allow-canary']
+        code, spec = self.cli(command + ['--preview'])
+        self.assertEqual((code, spec['continuity']['mode']), (0, 'experimental-observation'))
+        self.enterContext(patch.object(live, 'native_auth', return_value=self.auth))
+        self.enterContext(patch.object(live, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)))
+        self.enterContext(patch.object(live, 'observe', new=observe))
+        with (patch.object(native, 'native_environment', return_value=('/usr/bin/python3', self.auth)),
+              patch.object(native, 'running_server', new=transport),
+              patch.object(live, '_register', side_effect=lambda *args: timers.append(args[1:]))):
+            code, observed = self.cli(command + ['--approve', spec['approval']])
+        self.assertEqual((code, observed['state'], observed['hint_reads_remaining']), (0, 'waiting', 0), observed)
+        self.assertEqual((len(calls), len(timers)), (1, 1))
+        parked, stamp, _ = timers[0]
+        with closing(OfflineTaskStore(self.db)) as store:
+            ticket, _ = SystemdWake(store, observation_only=True).scheduler._entry(parked, stamp.now)
+        due = self.observation_clock(stamp, ticket.due_at - stamp.now)
+        self.enterContext(patch.dict(os.environ, {'PATH': os.defpath}))
+        self.enterContext(patch.object(live, 'timestamp', return_value=due.now))
+        return observed['task'], (self.db, unit_id(ticket), stamp, due), calls, account, ticket
+
+    def test_live_callback_and_approved_canary_use_disjoint_authority(self):
+        from continuum.lifecycle import Action
+        from continuum.portability import fingerprint
+        from continuum.quota_observer import ShadowObserver
+        from continuum.store import OfflineTaskStore
+        from experiments.live import native_canary as canary, native_live_continuity as live
+
+        task_id, args, calls, account, ticket = self.live_continuity_fixture()
+        self.assertIn('--property=TimeoutStartSec=29s', live._systemd_command(ticket, args[2], self.db))
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 2)
+        db = self.db
+        old_turns = deepcopy(self.server.turns)
+        self.assertEqual(len(old_turns), 1)
+        with closing(OfflineTaskStore(db)) as store:
+            task = store.get(task_id, 1)
+            record = request_record(store, task)
+            self.assertIsNone(store.pending_wake(task_id, 1))
+            with closing(ShadowObserver(Path(record['session_root']) / 'advisory.db')) as observer:
+                sample = observer.view(args[-1].now)
+                self.assertIsNone(sample['ordinary_usage_allowed'])
+                self.assertIsNone(sample['eligible_to_resume'])
+            with self.assertRaisesRegex(ContractError, 'disabled'):
+                canary.execute_approved(db, task_id, 1, fingerprint(task))
+            with self.assertRaisesRegex(ContractError, 'separate atomic execution'):
+                store.apply(canary._event(task, Action.CANARY_TURN, args[-1].now,
+                                          evidence_ref='live-canary:' + fingerprint(task)))
+
+        replies = []
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            server = NativeScenario(run, 'unfinished', None)
+            server.turns = deepcopy(old_turns)
+            server.account_receipt = account
+            original_ask = server.ask
+
+            async def ask(method, params, seconds=25):
+                if method == 'thread/resume':
+                    self.assertEqual(params, {'threadId': task.binding.session_id})
+                    return deepcopy(self.start_receipt) | {
+                        'thread': dict(self.start_receipt['thread'], turns=deepcopy(server.turns))}
+                return await original_ask(method, params, seconds)
+
+            server.ask = ask
+            try:
+                yield server
+            finally:
+                replies.extend(server.methods)
+                run.report['server_process_group_empty'] = True
+
+        # Only a fixture changes the activation gate. The same dispatcher
+        # issues one fake Turn and independently checks the original workspace.
+        with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+              patch.object(canary, 'timestamp', return_value=args[-1].now),
+              patch('experiments.live.experimental_runtime.timestamp', return_value=args[-1].now),
+              patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)),
+              patch.object(native, 'running_server', new=transport)):
+            with self.assertRaisesRegex(ContractError, 'separate-canary'):
+                canary.execute_approved(db, task_id, 1, 'wrong')
+            completed = canary.execute_approved(db, task_id, 1, fingerprint(task))
+            with self.assertRaises(ContractError):
+                canary.execute_approved(db, task_id, 1, fingerprint(task))
+        self.assertEqual(completed['state'], 'completed', completed)
+        self.assertEqual([method for method, _ in replies].count('turn/start'), 1)
+        self.assertEqual([method for method, _ in replies].count('command/exec'), 1)
+        with closing(OfflineTaskStore(db)) as store:
+            current = store.get(task_id, 1)
+            self.assertEqual((current.attempt, current.binding, current.checkpoint_digest),
+                             (2, task.binding, task.checkpoint_digest))
+            self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
+
+    def test_live_callback_retains_unresolved_denial_and_ceases_on_replay(self):
+        from experiments.live import native_live_continuity as live
+        _task_id, args, calls, _, _ = self.live_continuity_fixture(initial_permission=False)
+        self.assertEqual(live.callback(*args), 'advisory-denied')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 2)
+
+    def test_live_callback_expiry_retires_wake_without_a_read(self):
+        from experiments.live import native_live_continuity as live
+        task_id, args, calls, _, ticket = self.live_continuity_fixture()
+        expired = self.observation_clock(args[2], ticket.expires_at - args[2].now)
+        self.assertEqual(live.callback(*args[:-1], expired), 'live-advisory-read-expired')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 1)
+        with closing(OfflineTaskStore(self.db)) as store:
+            self.assertIsNone(store.pending_wake(task_id, 1))
+            self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
+
+    def test_live_callback_response_loss_consumes_permission_and_creates_no_candidate(self):
+        from continuum.portability import fingerprint
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, calls, _, _ = self.live_continuity_fixture()
+        with patch.object(live, 'observe', side_effect=TimeoutError) as attempt:
+            self.assertEqual(live.callback(*args), 'advisory-read-unverified')
+            self.assertEqual(live.callback(*args), 'wake-unavailable')
+            self.assertEqual(attempt.await_count, 1)
+        self.assertEqual(len(calls), 1)
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, task, args[-1].now, fingerprint(task))
+            self.assertEqual(task.attempt, 1)
+
     def test_integrated_fixture_reopens_after_foreground_expiry_and_consumes_one_canary(self):
         from continuum.lease import LeaseCoordinator
         from continuum.quota_observer import ShadowObserver

@@ -15,7 +15,7 @@ from continuum.codec import canonical
 from continuum.codex_adapter import MAX_REPLY_BYTES, _parse, _unique, started_turn_fixture
 from continuum.lifecycle import Action, ContractError, Event, State, is_experimental, reduce
 from continuum.portability import fingerprint
-from continuum.quota_observer import AccountReadGrant, DURATIONS, ShadowObserver, UNRESOLVED_DENIAL
+from continuum.quota_observer import AccountReadGrant, DENIAL_ISSUES, DURATIONS, ShadowObserver, UNRESOLVED_DENIAL
 from continuum.store import OfflineTaskStore, _hash
 from continuum.systemd_wake import ClockStamp, SystemdWake
 from experiments.live.execution_control_trial import TrialError
@@ -143,6 +143,12 @@ class NativeObservation:
     def _deadline(self, task, reset):
         return self.approval.expires_at
 
+    def _hint(self, state, now):
+        return _reset_hint(state, now)
+
+    def _grant_fields(self, task, reset):
+        return {'scope': scope_digest(self.scope)}
+
     def _schedule(self, store, parked):
         now = self.stamp.now
         with store._transaction(), closing(ShadowObserver(self.shadow)) as observer:
@@ -150,7 +156,7 @@ class NativeObservation:
             _require(task == parked and task.wake_ref is None, 'native-observation-task-changed')
             record = _checkpoint(store, task)
             state = self._prepare(task, record, observer, now)
-            reset = _reset_hint(state, now)
+            reset = self._hint(state, now)
             _require(reset is not None, 'native-shadow-denial-unverified')
             due = reset + RESET_DELAY_SECONDS
             expires = self._deadline(task, reset)
@@ -161,10 +167,9 @@ class NativeObservation:
                                 (*key(task), Action.OBSERVE_AT.value)) is None,
                      'native-read-allowance-already-booked')
             payload = {'checkpoint': task.checkpoint_digest, 'binding': fingerprint(task.binding),
-                       'scope': scope_digest(self.scope), 'sample': fingerprint(state), 'shadow': str(self.shadow),
+                       'sample': fingerprint(state), 'shadow': str(self.shadow),
                        'clock': asdict(self.stamp), 'expires_at': expires}
-            if type(self) is IntegratedObservation:
-                payload.update(integrated=True, reset_hint=reset, request=task.contract.scope_digest)
+            payload.update(self._grant_fields(task, reset))
             event = _event(task, Action.OBSERVE_AT, now, wake_ref='observe:' + _hash(canonical(payload)))
             return store._commit(task, reduce(task, event), 'event',
                                  canonical({'event': asdict(event), 'due_at': due, 'read_grant': payload}), due)
@@ -237,6 +242,11 @@ class IntegratedObservation(NativeObservation):
     def _deadline(self, task, reset):
         return min(task.contract.expires_at, reset + RESET_EXPIRY_SECONDS)
 
+    def _grant_fields(self, task, reset):
+        return super()._grant_fields(task, reset) | {
+            'integrated': True, 'reset_hint': reset, 'request': task.contract.scope_digest,
+        }
+
 
 def _verify_advisory_binding(task, scope):
     _require(type(scope) is AdvisoryFixtureScope and scope.credential_ref == task.binding.account_ref
@@ -253,8 +263,9 @@ def _advisory_match(task, observer, scope, now):
     return state
 
 
-def _audit(store, task, now, outcome, **data):
-    event = _event(task, Action.AUDIT_CONTINUITY, now, evidence_ref='offline-continuity:' + outcome)
+def _audit(store, task, now, outcome, *, live=False, **data):
+    prefix = 'live-continuity:' if live else 'offline-continuity:'
+    event = _event(task, Action.AUDIT_CONTINUITY, now, evidence_ref=prefix + outcome)
     return store._commit(task, reduce(task, event), 'event',
                          canonical({'event': asdict(event), 'due_at': None, **data}))
 
@@ -267,16 +278,18 @@ def integrated_status(store, task, approval, foreground_expiry, now):
     events = _continuity_events(store, task)
     retired = any(event.get('action') == Action.RETIRE_OBSERVATION.value for event in events)
     booked = any(event.get('action') == Action.OBSERVE_AT.value for event in events)
-    outcomes = [event['evidence_ref'].removeprefix('offline-continuity:') for event in events
+    outcomes = [event['evidence_ref'].split(':', 1)[1] for event in events
                 if event.get('action') == Action.AUDIT_CONTINUITY.value]
     open_task = now < task.contract.expires_at and task.state in (State.REGISTERED, State.RUNNING, State.WAITING)
-    return {'continuity_mode': 'offline-rehearsal', 'foreground_expires_at': foreground_expiry,
+    live = approval['mode'] == 'experimental-observation'
+    return {'continuity_mode': approval['mode'], 'foreground_expires_at': foreground_expiry,
             'task_expires_at': task.contract.expires_at,
             'hint_reads_remaining': (approval.get('hint_reads', 0)
                                      if open_task and not booked and 'hint-read-consumed' not in outcomes else 0),
             'quota_reads_remaining': approval['quota_reads'] if open_task and not retired else 0,
             'canary_turns_remaining': (approval['canary_turns']
-                                       if open_task and not retired and task.attempt < task.contract.max_attempts else 0),
+                                       if open_task and (not retired or live and outcomes[-1:] == ['advisory-observed'])
+                                       and task.attempt < task.contract.max_attempts else 0),
             'manual_recovery_required': task.state in (State.WAITING, State.BLOCKED),
             'last_continuity_outcome': outcomes[-1] if outcomes else None}
 
@@ -344,6 +357,16 @@ def _fixture_canary(data, task, record, capture):
     return 'canary-fixture-completed'
 
 
+def advisory_verdict(view, *, verified):
+    if not verified or view.get('account_verified') is not True or view['eligible_to_resume'] is not None:
+        return 'advisory-read-unverified'
+    if view['ordinary_usage_allowed'] is False or DENIAL_ISSUES.intersection(view['issues']):
+        return 'advisory-denied'
+    if not view['windows'] or INVALID_WINDOWS.intersection(view['issues']):
+        return 'advisory-read-unverified'
+    return 'advisory-observed'
+
+
 def _read_integrated(store, task, record, scope, state, observer, fixture, grant, now):
     expiry = min(grant['expires_at'], now + 20)
     read = AccountReadGrant(state.scope.account_ref, state.session_ref, now, expiry, True)
@@ -358,16 +381,7 @@ def _read_integrated(store, task, record, scope, state, observer, fixture, grant
         except (ContractError, OSError, ValueError):
             observer.fail(ticket, now)
             verified = False
-        view = observer.view(now)
-        if not verified or view.get('account_verified') is not True or view['eligible_to_resume'] is not None:
-            verdict = 'advisory-read-unverified'
-        elif (view['ordinary_usage_allowed'] is False or UNRESOLVED_DENIAL in view['issues']
-              or {'provider-limit-reached-reported', 'spend-control-reached'}.intersection(view['issues'])):
-            verdict = 'advisory-denied'
-        elif not view['windows'] or INVALID_WINDOWS.intersection(view['issues']):
-            verdict = 'advisory-read-unverified'
-        else:
-            verdict = 'advisory-observed'
+        verdict = advisory_verdict(observer.view(now), verified=verified)
     return _audit(store, task, now, verdict, read_fingerprint=fingerprint(observer._load(now))), verdict
 
 

@@ -18,6 +18,7 @@ MIN_SPACING = 10
 READ_LIFETIME = 20
 ADVISORY_SOURCE = 'account/rateLimits/read:advisory'
 UNRESOLVED_DENIAL = 'prior-explicit-denial-unresolved'
+DENIAL_ISSUES = frozenset({'provider-limit-reached-reported', 'spend-control-reached', UNRESOLVED_DENIAL})
 
 
 @dataclass(frozen=True)
@@ -329,7 +330,7 @@ class ShadowObserver:
             windows.append(sample)
         permission = result['ordinary_usage_allowed']
         issues = tuple(result['issues'])
-        if state.account_advisory and permission is None and (state.permission is False or UNRESOLVED_DENIAL in state.issues):
+        if state.account_advisory and permission is None and (state.permission is False or DENIAL_ISSUES.intersection(state.issues)):
             issues += (UNRESOLVED_DENIAL,)
         self._save(replace(state, at=now, ticket=None, received_at=now, windows=tuple(windows),
                            permission=permission, issues=issues))
@@ -340,7 +341,7 @@ class ShadowObserver:
             state = self._load(now)
             if isinstance(ticket, ReadTicket) and state.ticket == ticket:
                 issues = ('read-failed',)
-                if state.account_advisory and (state.permission is False or UNRESOLVED_DENIAL in state.issues):
+                if state.account_advisory and (state.permission is False or DENIAL_ISSUES.intersection(state.issues)):
                     issues += (UNRESOLVED_DENIAL,)
                 self._save(replace(state, at=now, ticket=None, received_at=None, permission=None, windows=(),
                                    issues=issues))

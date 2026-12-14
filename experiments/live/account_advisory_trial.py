@@ -20,7 +20,8 @@ from experiments.live.quota_pilot import initialize, shutdown, start_server
 
 
 async def observe(binary, auth, root, observer, deadline, report, *,
-                  account_only=False, expected_account=None, expected_credential=None):
+                  account_only=False, expected_account=None, expected_credential=None,
+                  observation_generation=None, expires_at=None):
     changed = False
     auth_ref = authority_ref(auth)
     if expected_credential is not None and auth_ref != expected_credential:
@@ -39,7 +40,7 @@ async def observe(binary, auth, root, observer, deadline, report, *,
     child, rpc, started = await start_server(command, env, cwd, deadline, notify=notify)
     try:
         account = await initialize(rpc, child, started, server, workspace_routing=True)
-        generation = secrets.token_hex(16)
+        generation = observation_generation or secrets.token_hex(16)
         receipt = {'account_receipt': account, 'auth_generation': generation}
         scope = observer.advisory_scope(**receipt)
         report['independent_account_evidence'] = scope is not None and not changed
@@ -50,7 +51,8 @@ async def observe(binary, auth, root, observer, deadline, report, *,
         if expected_account is not None and quota_scope.account_ref != expected_account:
             raise ProbeError('scheduled-advisory-account-changed')
         if not account_only:
-            grant = AccountReadGrant(quota_scope.account_ref, authority, now, now + 20, True)
+            expires = now + 20 if expires_at is None else min(now + 20, expires_at)
+            grant = AccountReadGrant(quota_scope.account_ref, authority, now, expires, True)
             ticket = observer.claim_advisory(grant, now, **receipt)
             if ticket is None or monotonic() >= deadline:
                 raise ProbeError('advisory-read-not-authorized')

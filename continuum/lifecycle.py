@@ -23,6 +23,7 @@ class State(str, Enum):
 class Action(str, Enum):
     START = 'start'
     PILOT_TURN = 'pilot_turn'
+    CANARY_TURN = 'canary_turn'
     DRAIN = 'drain'
     CHECKPOINT = 'checkpoint'
     OBSERVE_AT = 'observe_at'
@@ -223,7 +224,7 @@ _TRANSITIONS = {
     State.DRAINING: {Action.CHECKPOINT: State.WAITING, Action.TURN_ENDED: State.DRAINING,
                      Action.COMPLETE: State.COMPLETED},
     State.WAITING: {Action.OBSERVE_AT: State.WAITING, Action.RETIRE_OBSERVATION: State.WAITING,
-                    Action.AUDIT_CONTINUITY: State.WAITING,
+                    Action.AUDIT_CONTINUITY: State.WAITING, Action.CANARY_TURN: State.RUNNING,
                     Action.DEFER: State.WAITING, Action.WAKE: State.RESUMING,
                     Action.TRIAL_WAKE: State.RESUMING},
     State.RESUMING: {Action.LAUNCHED: State.RUNNING, Action.QUOTA_DENIED: State.WAITING},
@@ -298,7 +299,7 @@ def reduce(task: Task, event: Event) -> Task:
     if is_experimental(task) and action not in (
             Action.START, Action.PILOT_TURN, Action.DRAIN, Action.TURN_ENDED, Action.CHECKPOINT, Action.COMPLETE,
             Action.BLOCK, Action.FAIL, Action.CANCEL, Action.OBSERVE_AT, Action.RETIRE_OBSERVATION,
-            Action.AUDIT_CONTINUITY):
+            Action.AUDIT_CONTINUITY, Action.CANARY_TURN):
         raise ContractError('experimental execution has no continuation authority')
     if action in (Action.CANCEL, Action.SUPERSEDE):
         target = State.CANCELED
@@ -314,14 +315,20 @@ def reduce(task: Task, event: Event) -> Task:
             not is_experimental(task) or c.scope_ref != NATIVE_WORKSPACE_SCOPE or task.attempt != 1
             or c.max_attempts != 2 or not event.evidence_ref or not event.evidence_ref.startswith('native-unmet:')):
         raise ContractError('verified native Pilot continuation required')
-    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED, Action.COMPLETE):
+    if action == Action.CANARY_TURN and (
+            not is_experimental(task) or c.scope_ref != NATIVE_WORKSPACE_SCOPE or task.attempt < 1
+            or task.wake_ref is not None or not task.checkpoint_digest or not event.evidence_ref
+            or not event.evidence_ref.startswith('live-canary:')):
+        raise ContractError('verified experimental Canary reservation required')
+    if action in (Action.START, Action.PILOT_TURN, Action.CANARY_TURN, Action.WAKE, Action.TRIAL_WAKE,
+                  Action.LAUNCHED, Action.COMPLETE):
         if task.binding is None or event.binding != task.binding:
             raise ContractError('binding mismatch')
-    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED):
+    if action in (Action.START, Action.PILOT_TURN, Action.CANARY_TURN, Action.WAKE, Action.TRIAL_WAKE, Action.LAUNCHED):
         if event.at >= c.expires_at:
             raise ContractError('authorization expired')
     attempt = task.attempt
-    if action in (Action.START, Action.PILOT_TURN, Action.WAKE, Action.TRIAL_WAKE):
+    if action in (Action.START, Action.PILOT_TURN, Action.CANARY_TURN, Action.WAKE, Action.TRIAL_WAKE):
         if attempt >= c.max_attempts:
             raise ContractError('attempt budget exhausted')
         attempt += 1
@@ -329,7 +336,7 @@ def reduce(task: Task, event: Event) -> Task:
     checkpoint_digest = task.checkpoint_digest
     if action == Action.AUDIT_CONTINUITY and (not is_experimental(task) or task.wake_ref is not None
             or not checkpoint_digest or event.binding != task.binding or event.evidence_ref is None
-            or not event.evidence_ref.startswith('offline-continuity:')):
+            or not event.evidence_ref.startswith(('offline-continuity:', 'live-continuity:'))):
         raise ContractError('continuity audit requires a retired experimental Wake')
     if action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
         if not is_experimental(task) or not checkpoint or not checkpoint_digest or event.binding != task.binding:
