@@ -67,6 +67,12 @@ def _reserve(store, expected, now, confirmation):
 
 
 class CanaryRun(NativeRun):
+    opening_account = False
+
+    def remaining(self):
+        _require(timestamp() < self.expiry, 'canary-task-expired')
+        return super().remaining()
+
     def observe(self, method, params):
         if method == 'account/updated' and params.get('reason') == 'workspaceRoutingReady' and self.opening_account:
             return
