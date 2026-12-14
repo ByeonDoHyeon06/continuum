@@ -145,8 +145,11 @@ def operator_status(store, task, *, database=None):
         State.BLOCKED: 'native-state-or-completion-unverified',
     }.get(task.state, task.state.value)
     foreground_turns_remaining = 0
+    record = request_record(store, task)
+    now = timestamp()
+    foreground_expiry = record.get('foreground_expires_at', task.contract.expires_at)
     if database is not None and task.state in (State.REGISTERED, State.RUNNING, State.DRAINING):
-        root = Path(request_record(store, task)['session_root'])
+        root = Path(record['session_root'])
         available = False
         if root.parent == Path(database).absolute().parent:
             try:
@@ -156,13 +159,17 @@ def operator_status(store, task, *, database=None):
                 pass
         if not available:
             reason = 'controller-unavailable-review-native-state'
-        elif task.state == State.RUNNING and timestamp() < task.contract.expires_at:
+        elif task.state == State.RUNNING and now < foreground_expiry:
             foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt)
-    wake = store.pending_wake(*key(task), at=int(time())) if task.wake_ref else None
+    wake = store.pending_wake(*key(task), at=now) if task.wake_ref else None
     due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
-    return _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
+    status = _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
                                  'foreground_turns_remaining': foreground_turns_remaining,
                                  'next_recheck_at': due, 'next_resume_at': None, 'auto_resume': False}
+    if approval := record.get('continuity'):
+        from experiments.live.native_observation import integrated_status
+        status.update(integrated_status(store, task, approval, foreground_expiry, now))
+    return status
 
 
 def operator_command(store, task, args, database):
@@ -391,9 +398,13 @@ class Run:
         workspace_id = self.options['baseline']['root_digest']
         grant = 'experimental:' + secrets.token_hex(16)
         approved = self.options | {'session_root': str(self.root)}
+        expires = self.expiry
+        if approval := self.options.get('continuity'):
+            approved['foreground_expires_at'] = self.expiry
+            expires += approval['task_ttl_seconds'] - self.options['budget_seconds']
         request_hash = digest(approved['request'].encode())
         contract = RequestContract(task_id, 1, 'experimental-request:' + request_hash, self.scope,
-                                   self.criteria, self.expiry, self.options.get('max_turns', 1), True,
+                                   self.criteria, expires, self.options.get('max_turns', 1), True,
                                    request_hash, digest(canonical(approved).encode()),
                                    workspace_id, grant, ('read', 'write'), ('code',))
         execution = ExecutionBinding(EXPERIMENTAL_PROVIDER, auth_ref, self.thread_id, workspace_id,

@@ -26,6 +26,8 @@ The [native continuity Pilot](design/native-continuity-pilot.md) adds an offline
 
 The [first live Pilot](../evidence/live/native-workspace/first-pilot.md) verified one conditional second Turn on the original Thread and failed independent development acceptance. The [failure analysis](../evidence/live/native-workspace/first-pilot-follow-up.md) identifies the missing dependency context and failure diagnostics. The [terminal closure trial](../evidence/live/systemd/terminal-close.md) verified one synthetic callback after its registering terminal exited. The [account-only Advisory trial](../evidence/live/quota-performance/account-advisory.md) verified account matching and private persistence for one quota read. Successful live multi-Turn completion, directory-scope inference, natural rollover, logout, suspend, reboot and real automatic resume remain open.
 
+The [Integrated Continuity rehearsal](design/integrated-continuity-rehearsal.md) connects initial approval, a native terminal-limit checkpoint, the read-only Wake, account Advisory persistence and a one-shot Canary fixture. The [unsigned directory preflight](../evidence/live/native-workspace/directory-preflight.md) verifies pinned native command execution and directory boundaries without a model Turn. Live integrated scheduling, Canary, and model command exposure under the expanded scope remain separate gates.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

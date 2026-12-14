@@ -8,7 +8,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 import unittest
 from unittest.mock import patch
 
@@ -17,7 +19,7 @@ from continuum.capture import capture_workspace
 from continuum.lifecycle import ContractError
 from continuum.store import OfflineTaskStore
 from experiments.live import native_workspace as native
-from experiments.live.experimental_runtime import request_record
+from experiments.live.experimental_runtime import owner, request_record
 from test_experimental_runtime import Scenario
 
 
@@ -534,6 +536,176 @@ class NativeWorkspaceTests(unittest.TestCase):
                          (0, 'waiting', 'read-wake-scheduled-offline'))
         self.assertIsNotNone(result['next_recheck_at'])
         self.assertIsNone(result['next_resume_at'])
+
+    def integrated_fixture(self, *, canary=True, quota=True, second=False):
+        from continuum.portability import fingerprint
+        from continuum.quota_observer import AccountReadGrant, ShadowObserver
+        from continuum.systemd_wake import ClockStamp
+        from experiments.live.native_observation import AdvisoryFixtureScope, IntegratedObservation
+        from test_codex_quota_shadow import result as quota_result
+
+        command = self.command + ['--max-turns', '2', '--experimental-continuity', '--task-ttl-seconds', '1200']
+        if quota:
+            command.append('--allow-quota-read')
+        if canary:
+            command.append('--allow-canary')
+        code, spec = self.cli(command + ['--preview'])
+        self.assertEqual(code, 0)
+        self.assertEqual(spec['continuity']['mode'], 'offline-rehearsal')
+        with patch.object(native, 'native_environment') as authenticate:
+            self.assertEqual(self.cli(command + ['--approve', spec['approval']]), (1, None))
+            authenticate.assert_not_called()
+        del spec['state'], spec['approval']
+        self.db.parent.mkdir(parents=True, mode=0o700)
+        root = Path(spec['workspace']).parent
+        root.mkdir(mode=0o700)
+        workspace = native.managed_workspace(spec, root, deadline=monotonic() + 10)
+        options = spec | {'baseline': asdict(capture_workspace(workspace, (), explicitly_authorized=True))}
+        fixture = root / 'fixture-replies'
+        fixture.mkdir(mode=0o700)
+        reserve = native.NativeRun.reserve_observation
+
+        def handoff(run, parked):
+            self.assertFalse(self.server.running)
+            now = parked.updated_at
+            stamp = ClockStamp('a' * 32, now * 10**9, 20 * 10**9)
+            account = {'account': {'type': 'chatgpt'}, 'workspaceRouting': {'chatgptAccountId': 'native-id'}}
+            witness = AdvisoryFixtureScope(account, 'isolated-fixture-reader', parked.binding.account_ref,
+                                           parked.binding.config_fingerprint)
+            shadow = root / 'shadow.db'
+            with closing(ShadowObserver(shadow)) as observer:
+                scope, authority = observer.advisory_scope(account, witness.auth_generation)
+                read = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
+                identity = {'account_receipt': account, 'auth_generation': witness.auth_generation}
+                ticket = observer.claim_advisory(read, now, **identity)
+                self.assertTrue(observer.ingest_advisory(ticket, read, quota_result(
+                    short_reset=now + 200, long_reset=now + 400), now, **identity))
+            (fixture / 'scope.json').write_text(json.dumps(asdict(witness)))
+            (fixture / 'reply.json').write_text(json.dumps({'id': 5, 'result': quota_result(
+                short=1, long=1, short_reset=now + 1300, long_reset=now + 3000) | {'ordinaryUsageAllowed': True}}))
+            capture = run.store.capture_evidence(*native.key(parked))
+            (fixture / 'canary.json').write_text(json.dumps({
+                'thread': parked.binding.session_id, 'binding': fingerprint(parked.binding),
+                'checkpoint': parked.checkpoint_digest, 'history': capture.native_history_ref,
+                'request': parked.contract.request_digest, 'deniedTurn': 'test-turn',
+                'start': {'id': 3, 'result': {'turn': {'id': 'fixture-one-shot', 'status': 'inProgress'}}},
+                'terminal': {'threadId': parked.binding.session_id, 'id': 'fixture-one-shot',
+                             'status': 'completed', 'idle': True, 'unsettled_effects': 0},
+                'files': {'example.py': 'VALUE = 2\n', 'note.md': 'Updated'},
+                'effects': [{'path': 'note.md', 'status': 'completed'}],
+                'test': {'selector': 'test_example.py', 'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'},
+            }))
+            run.observation = IntegratedObservation(shadow, witness, stamp)
+            self.integrated_stamp = stamp
+            return reserve(run, parked)
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            self.server = NativeScenario(run, 'partial-limit' if second else 'limit', None)
+            try:
+                yield self.server
+            finally:
+                self.server.running = False
+                run.report['server_process_group_empty'] = True
+
+        with closing(OfflineTaskStore(self.db)) as store, owner(self.db):
+            run = native.NativeRun(store, options, root)
+            run.context = native.committed_context(workspace, spec['source_head'], tuple(spec['paths']))
+            with (patch.object(native, 'running_server', new=transport),
+                  patch.object(native.NativeRun, 'reserve_observation', handoff), redirect_stderr(StringIO())):
+                result = native.run_owned(run, root.name, '/usr/bin/python3', self.auth, native.execute)
+        self.assertEqual(result['state'], 'waiting', result)
+        return result, fixture, self.integrated_stamp
+
+    def test_integrated_fixture_reopens_after_foreground_expiry_and_consumes_one_canary(self):
+        from continuum.lease import LeaseCoordinator
+        from continuum.quota_observer import ShadowObserver
+        from continuum.systemd_wake import SystemdWake, unit_id
+
+        result, fixture, stamp = self.integrated_fixture()
+        due = result['next_recheck_at']
+        self.assertLess(result['foreground_expires_at'], due)
+        self.assertLess(due, result['task_expires_at'])
+        self.assertTrue(result['manual_recovery_required'])
+        project = Path(__file__).resolve().parents[1]
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            host = SystemdWake(store, observation_only=True)
+            ticket, = host.scheduler.snapshot(stamp.now).future
+            self.assertIn(unit_id(ticket), host.units(stamp, self.db, Path(sys.executable),
+                                                      project, fixture=fixture)[0].content)
+        code = """
+from pathlib import Path
+from continuum.systemd_wake import ClockStamp, SECOND
+from experiments.live.native_observation import callback
+import sys
+db, fixture, token, boot, wall, mono, due = sys.argv[1:]
+projected = ClockStamp(boot, int(wall), int(mono))
+current = ClockStamp(boot, int(due) * SECOND, int(mono) + int(due) * SECOND - int(wall))
+print(callback(Path(db), Path(fixture), token, projected, current))
+"""
+        args = [sys.executable, '-c', code, str(self.db), str(fixture), unit_id(ticket),
+                stamp.boot, str(stamp.wall_ns), str(stamp.boottime_ns), str(due)]
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(),
+                         'canary-fixture-completed')
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'wake-unavailable')
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            task = store.get(result['task'], 1)
+            self.assertEqual((task.state.value, task.attempt, task.checkpoint_digest),
+                             ('waiting', 1, ticket.checkpoint_digest))
+            self.assertIsNone(LeaseCoordinator(store).current(*native.key(task)))
+        status = self.cli(['status', '--task', result['task']])[1]
+        self.assertEqual((status['quota_reads_remaining'], status['canary_turns_remaining'],
+                          status['next_recheck_at'], status['last_continuity_outcome'], status['auto_resume']),
+                         (0, 0, None, 'canary-fixture-completed', False))
+        with closing(ShadowObserver(fixture.parent / 'shadow.db')) as shadow:
+            self.assertIsNone(shadow.view(due)['eligible_to_resume'])
+
+    def test_integrated_fixture_blocks_denial_incomplete_terminal_and_account_drift(self):
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        for kind, verdict in (('denial', 'advisory-denied'), ('incomplete', 'canary-fixture-unverified'),
+                              ('drift', 'read-scope-unverified'), ('fixture-rejection', 'canary-provider-rejected'),
+                              ('invalid-artifact', 'canary-fixture-unverified'), ('expired', 'wake-unavailable'),
+                              ('canceled', 'wake-unavailable'), ('read-only', 'advisory-observed'),
+                              ('turn-cap', 'canary-turn-budget-exhausted')):
+            with self.subTest(kind=kind), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / kind)}):
+                self.db = self.root / kind / 'continuum' / 'tasks.db'
+                result, fixture, stamp = self.integrated_fixture(canary=kind != 'read-only', second=kind == 'turn-cap')
+                seconds = result['next_recheck_at'] - stamp.now
+                if kind == 'expired':
+                    seconds = result['task_expires_at'] - stamp.now
+                elif kind in ('read-only', 'turn-cap', 'canceled'):
+                    (fixture / 'canary.json').unlink()
+                else:
+                    target = fixture / {'denial': 'reply.json', 'drift': 'scope.json'}.get(kind, 'canary.json')
+                    data = json.loads(target.read_text())
+                    if kind == 'denial':
+                        data['result']['ordinaryUsageAllowed'] = False
+                    elif kind == 'drift':
+                        data['config_fingerprint'] = 'changed'
+                    elif kind == 'fixture-rejection':
+                        data['start'] = {'id': 3, 'error': {'code': -32000, 'message': 'fixture',
+                                                          'data': {'codexErrorInfo': 'usageLimitExceeded'}}}
+                    elif kind == 'invalid-artifact':
+                        data['files']['example.py'] = 'unexpected'
+                    else:
+                        del data['terminal']
+                    target.write_text(json.dumps(data))
+                with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+                    ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(stamp.now).future
+                if kind == 'canceled':
+                    code, status = self.cli(['cancel', '--task', result['task'], '--confirm'])
+                    self.assertEqual((code, status['state']), (0, 'canceled'))
+                current = self.observation_clock(stamp, seconds)
+                self.assertEqual(callback(self.db, fixture, unit_id(ticket), stamp, current), verdict)
+
+    def test_integrated_fixture_keeps_the_checkpoint_if_the_read_was_not_approved(self):
+        result, _, _ = self.integrated_fixture(canary=False, quota=False)
+        self.assertTrue(result['checkpoint_present'])
+        self.assertIsNone(result['next_recheck_at'])
+        self.assertEqual(result['quota_reads_remaining'], 0)
+        self.assertEqual(result['execution']['observation'], 'integrated-read-not-approved')
 
     def test_native_read_only_projection_and_fresh_process_callback(self):
         import shlex

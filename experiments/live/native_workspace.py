@@ -28,7 +28,7 @@ from experiments.live.execution_control_trial import (
     test_profile_hashes, verify_profile_unchanged, verify_test_config,
 )
 from experiments.live.controller_restart_live import authority_ref
-from experiments.live.native_verification import test_diagnostics
+from experiments.live.native_verification import completed_unittest, test_diagnostics
 
 EDIT = 'continuum-edit'
 CHECK = 'continuum-check'
@@ -102,6 +102,14 @@ def preview(args):
     source = Path(git(Path.cwd(), 'rev-parse', '--show-toplevel').decode()).resolve(strict=True)
     head = git(source, 'rev-parse', '--verify', 'HEAD').decode()
     require(30 <= args.seconds <= (300 if args.max_turns == 2 else 180), 'invalid-native-time-budget')
+    if args.experimental_continuity:
+        require(type(args.task_ttl_seconds) is int and args.seconds < args.task_ttl_seconds <= 8 * 86400,
+                'invalid-integrated-task-lifetime')
+        require(not args.allow_canary or args.allow_quota_read, 'canary-requires-separate-quota-read-approval')
+        require(not args.allow_canary or args.max_turns >= 2, 'canary-requires-a-remaining-task-turn')
+    else:
+        require(args.task_ttl_seconds is None and not args.allow_quota_read and not args.allow_canary,
+                'integrated-approval-requires-experimental-continuity')
     dirs = tuple(sorted(set(args.experimental_change_dir or ())))
     require(len(dirs) <= 4 and len(dirs) == len(args.experimental_change_dir or ()), 'invalid-native-directory-count')
     if dirs:
@@ -157,6 +165,9 @@ def preview(args):
         spec['directories'] = dirs
     if dependencies:
         spec['read_only_context'] = dependencies
+    if args.experimental_continuity:
+        spec['continuity'] = {'mode': 'offline-rehearsal', 'task_ttl_seconds': args.task_ttl_seconds,
+                              'quota_reads': int(args.allow_quota_read), 'canary_turns': int(args.allow_canary)}
     task_id = 'native-' + digest(canonical(spec).encode())[:32]
     workspace = database.parent / task_id / 'checkout'
     return spec | {'workspace': str(workspace), 'project_trust': {str(workspace): 'trusted'}}
@@ -241,9 +252,10 @@ class NativeRun(Run):
         if self.observation is None:
             self.report['observation'] = 'not-scheduled-scope-or-read-approval-unverified'
             return parked
-        from experiments.live.native_observation import NativeObservation
+        from experiments.live.native_observation import IntegratedObservation, NativeObservation
 
-        require(type(self.observation) is NativeObservation, 'invalid-observation-adapter')
+        expected = IntegratedObservation if 'continuity' in self.options else NativeObservation
+        require(type(self.observation) is expected, 'invalid-observation-adapter')
         try:
             updated = self.observation.schedule(self.store, parked)
         except (ContractError, TrialError) as exc:
@@ -360,7 +372,7 @@ class NativeRun(Run):
         require(type(exit_code) is int and len(counts) == 1 and int(counts[0]) >= self.options['minimum_tests']
                 and not response.get('timedOut') and not response.get('outputTruncated'), 'approved-native-test-failed')
         self.report['native_verifier'] = {'tests': int(counts[0]), 'exit_code': exit_code}
-        if exit_code == 0 and re.search(r'^OK\s*\Z', text, re.MULTILINE):
+        if completed_unittest(response, self.options['minimum_tests']):
             self.feedback = None
             return None
         rejected = re.search(r'^FAILED \((failures|errors)=[1-9][0-9]*(, errors=[1-9][0-9]*)?\)\s*\Z',
@@ -508,6 +520,7 @@ def run_cli(args):
     commitment = digest(canonical(spec).encode())
     if args.preview:
         return {'state': 'preview', 'approval': commitment, **spec}
+    require('continuity' not in spec, 'integrated-continuity-is-offline-only')
     require(not spec.get('directories'), 'native-directory-scope-is-offline-only')
     print(json.dumps({'approval': commitment, **spec}, indent=2), file=sys.stderr)
     answer = args.approve

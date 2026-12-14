@@ -260,7 +260,25 @@ class OfflineTaskStore:
                     _hash(canonical(experimental_request)) != contract.scope_digest
                     or experimental_request.get('max_turns', 1) != contract.max_attempts):
                 raise ContractError('invalid experimental request binding')
-            if contract.max_attempts != 1:
+            if 'continuity' in experimental_request:
+                approval = experimental_request['continuity']
+                foreground = experimental_request.get('foreground_expires_at')
+                budget = experimental_request.get('budget_seconds')
+                if (contract.scope_ref != NATIVE_WORKSPACE_SCOPE or experimental_request.get('mode') != 'native-workspace'
+                        or type(budget) is not int or not 30 <= budget <= 300 or contract.max_attempts not in (1, 2)
+                        or type(foreground) is not int or not at < foreground <= at + budget
+                        or type(approval) is not dict
+                        or approval.keys() != {'mode', 'task_ttl_seconds', 'quota_reads', 'canary_turns'}
+                        or approval['mode'] != 'offline-rehearsal'
+                        or type(approval['task_ttl_seconds']) is not int
+                        or not budget < approval['task_ttl_seconds'] <= 8 * 86400
+                        or contract.expires_at != foreground + approval['task_ttl_seconds'] - budget
+                        or any(type(approval[k]) is not int or approval[k] not in (0, 1)
+                               for k in ('quota_reads', 'canary_turns'))
+                        or approval['canary_turns'] > approval['quota_reads']
+                        or approval['canary_turns'] >= contract.max_attempts):
+                    raise ContractError('invalid integrated task approval')
+            elif contract.max_attempts != 1:
                 budget = experimental_request.get('budget_seconds')
                 if (contract.max_attempts != 2 or contract.scope_ref != NATIVE_WORKSPACE_SCOPE
                         or experimental_request.get('mode') != 'native-workspace'
@@ -318,7 +336,7 @@ class OfflineTaskStore:
         encode(event)
         with self._transaction():
             task = self._load((event.task_id,event.generation))
-            if event.action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION):
+            if event.action in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION, Action.AUDIT_CONTINUITY):
                 raise ContractError('read-only wake requires coordinated observation')
             if event.action == Action.PILOT_TURN:
                 latest = self._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
