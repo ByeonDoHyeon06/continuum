@@ -28,6 +28,8 @@ The [first live Pilot](../evidence/live/native-workspace/first-pilot.md) verifie
 
 The [Integrated Continuity rehearsal](design/integrated-continuity-rehearsal.md) connects initial approval, a native terminal-limit checkpoint, the read-only Wake, account Advisory persistence and a one-shot Canary fixture. The [unsigned directory preflight](../evidence/live/native-workspace/directory-preflight.md) verifies pinned native command execution and directory boundaries without a model Turn. Live integrated scheduling, Canary, and model command exposure under the expanded scope remain separate gates.
 
+The [approved directory development trial](../evidence/live/native-workspace/directory-development.md) completed the requested recovery guidance change with one native Turn and immutable verification. The [first scheduled account Advisory](../evidence/live/scheduled-quota/advisory-first.md) fired its synthetic Wake and then stopped before any quota RPC because the service could not resolve Codex. The binary pin is verified offline. Integrated live Advisory completion, natural-limit continuity, and model resume remain open.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

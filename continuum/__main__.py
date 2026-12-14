@@ -98,6 +98,7 @@ def main(argv=None):
     native.add_argument('--experimental-continuity', action='store_true')
     native.add_argument('--task-ttl-seconds', type=int)
     native.add_argument('--allow-quota-read', action='store_true')
+    native.add_argument('--allow-initial-quota-read', action='store_true')
     native.add_argument('--allow-canary', action='store_true')
     approve = native.add_mutually_exclusive_group()
     approve.add_argument('--preview', action='store_true')

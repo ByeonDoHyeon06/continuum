@@ -98,17 +98,18 @@ def context_digests(files):
     return {path: digest(text.encode()) if text is not None else None for path, text in files.items()}
 
 
-def preview(args):
+def preview(args, *, approved_directory_trial=False):
     source = Path(git(Path.cwd(), 'rev-parse', '--show-toplevel').decode()).resolve(strict=True)
     head = git(source, 'rev-parse', '--verify', 'HEAD').decode()
     require(30 <= args.seconds <= (300 if args.max_turns == 2 else 180), 'invalid-native-time-budget')
+    initial_read = getattr(args, 'allow_initial_quota_read', False)
     if args.experimental_continuity:
         require(type(args.task_ttl_seconds) is int and args.seconds < args.task_ttl_seconds <= 8 * 86400,
                 'invalid-integrated-task-lifetime')
         require(not args.allow_canary or args.allow_quota_read, 'canary-requires-separate-quota-read-approval')
         require(not args.allow_canary or args.max_turns >= 2, 'canary-requires-a-remaining-task-turn')
     else:
-        require(args.task_ttl_seconds is None and not args.allow_quota_read and not args.allow_canary,
+        require(args.task_ttl_seconds is None and not args.allow_quota_read and not initial_read and not args.allow_canary,
                 'integrated-approval-requires-experimental-continuity')
     dirs = tuple(sorted(set(args.experimental_change_dir or ())))
     require(len(dirs) <= 4 and len(dirs) == len(args.experimental_change_dir or ()), 'invalid-native-directory-count')
@@ -163,11 +164,18 @@ def preview(args):
                             'approval_prompts': False, 'model_shell': False, 'test_profile': CHECK}}
     if dirs:
         spec['directories'] = dirs
+    if approved_directory_trial:
+        require(dirs == ('experiments/live',) and paths == ('experiments/live/experimental_runtime.py',)
+                and args.seconds == 180 and args.max_turns == 2 and args.test == 'test_experimental_runtime.py'
+                and not args.experimental_continuity, 'directory-trial-outside-approval')
+        files = git(source, 'ls-tree', '-r', '--name-only', '-z', head, '--', 'experiments/live').decode().split('\0')
+        spec['protected_paths'] = tuple(sorted(path for path in files if path and path not in paths))
     if dependencies:
         spec['read_only_context'] = dependencies
     if args.experimental_continuity:
         spec['continuity'] = {'mode': 'offline-rehearsal', 'task_ttl_seconds': args.task_ttl_seconds,
-                              'quota_reads': int(args.allow_quota_read), 'canary_turns': int(args.allow_canary)}
+                              'hint_reads': int(initial_read), 'quota_reads': int(args.allow_quota_read),
+                              'canary_turns': int(args.allow_canary)}
     task_id = 'native-' + digest(canonical(spec).encode())[:32]
     workspace = database.parent / task_id / 'checkout'
     return spec | {'workspace': str(workspace), 'project_trust': {str(workspace): 'trusted'}}
@@ -230,7 +238,7 @@ def verify_permissions(config, workspace, binary, scratch, directories=(), read_
 async def verify_native_config(server, run, binary):
     cfg = await verify_test_config(server, named_profile=EDIT)
     verify_permissions(cfg, run.workspace, binary, run.scratch, run.options.get('directories', ()),
-                       run.options.get('read_only_context', ()))
+                       (*run.options.get('read_only_context', ()), *run.options.get('protected_paths', ())))
     project = {str(run.workspace): {'trust_level': 'trusted'}}
     require(cfg.get('projects') == project, 'native-effective-project-trust-mismatch')
     require(cfg.get('model') == run.options['model'] and cfg.get('model_reasoning_effort') == run.options['effort'],
@@ -301,6 +309,7 @@ class NativeRun(Run):
             _path(name)
             require((name in self.options['paths'] or any(name.startswith(directory + '/')
                     for directory in self.options.get('directories', ()))) and kind in ('add', 'update')
+                    and name not in self.options.get('protected_paths', ())
                     and change_info['kind'].get('move_path') is None,
                     'out-of-scope-native-edit')
             paths.add(str(path))
@@ -332,6 +341,8 @@ class NativeRun(Run):
         require(all(row.status in (' M', '??') and row.worktree_mode == '100644'
                     and (row.index_mode is None or row.index_mode == row.worktree_mode)
                     for row in manifest.artifacts), 'unexpected-index-mode-or-staged-change')
+        require(not any(row.path in self.options.get('protected_paths', ()) for row in manifest.artifacts),
+                'directory-verification-support-changed')
         touched = {str(Path(change['path']).relative_to(self.workspace) if Path(change['path']).is_absolute()
                        else Path(change['path'])) for item in self.effects.values() for change in item['changes']}
         before = {row.path: row for row in previous.artifacts} if previous is not None else {}
@@ -423,7 +434,8 @@ async def execute_with_scratch(run, task_id, binary, auth):
     command, env, config = launch_config(binary, run.root, auth, model=run.options['model'],
                                          effort=run.options['effort'], instructions=instructions,
                                          permission_config=permission_config(run.workspace, binary, run.scratch, directories,
-                                                                             run.options.get('read_only_context', ())))
+                                                                             (*run.options.get('read_only_context', ()),
+                                                                              *run.options.get('protected_paths', ()))))
     project = {str(run.workspace): {'trust_level': 'trusted'}}
     require(run.options['project_trust'] == {str(run.workspace): 'trusted'}
             and tomllib.loads(config.read_text())['projects'] == project, 'native-profile-trust-not-approved')
@@ -447,7 +459,8 @@ async def execute_with_scratch(run, task_id, binary, auth):
                 'approved-model-or-effort-mismatch')
         require(binding['activePermissionProfile'] == {'id': EDIT, 'extends': None}
                 and binding['sandbox'] == {'type': 'workspaceWrite', 'networkAccess': False,
-                                           'writableRoots': [], 'excludeTmpdirEnvVar': True, 'excludeSlashTmp': True}
+                                           'writableRoots': [str(run.workspace / path) for path in directories],
+                                           'excludeTmpdirEnvVar': True, 'excludeSlashTmp': True}
                 and binding['modelProvider'] == 'openai' and binding['serviceTier'] in (None, 'default')
                 and binding['approvalPolicy'] == 'never' and binding['approvalsReviewer'] == 'user'
                 and binding['runtimeWorkspaceRoots'] == [str(run.workspace)]
@@ -515,13 +528,13 @@ async def execute_with_scratch(run, task_id, binary, auth):
     return parked if canceled else run.reserve_observation(parked)
 
 
-def run_cli(args):
-    spec = preview(args)
+def run_cli(args, *, approved_directory_trial=False):
+    spec = preview(args, approved_directory_trial=approved_directory_trial)
     commitment = digest(canonical(spec).encode())
     if args.preview:
         return {'state': 'preview', 'approval': commitment, **spec}
     require('continuity' not in spec, 'integrated-continuity-is-offline-only')
-    require(not spec.get('directories'), 'native-directory-scope-is-offline-only')
+    require(not spec.get('directories') or approved_directory_trial, 'native-directory-scope-is-offline-only')
     print(json.dumps({'approval': commitment, **spec}, indent=2), file=sys.stderr)
     answer = args.approve
     if answer is None and sys.stdin.isatty():

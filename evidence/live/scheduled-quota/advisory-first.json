@@ -1,0 +1,32 @@
+{
+  "automatic_retries": 0,
+  "callback": {
+    "failure": "required-binary-unavailable",
+    "quota_rpc_attempts": 0,
+    "result": "failed"
+  },
+  "failure": "scheduled-advisory-not-observed",
+  "identity_preflight": {
+    "independent_account_evidence": true,
+    "quota_rpc_attempts": 0,
+    "server": {
+      "account_check_seconds": 1.5743516199290752,
+      "exit_code": 0,
+      "process_at_initialize": {
+        "rss_high_water_kib": 88444,
+        "rss_kib": 88444,
+        "system_cpu_seconds": 0.06,
+        "user_cpu_seconds": 0.06
+      },
+      "shutdown_seconds": 0.01281241700053215,
+      "startup_seconds": 0.15495133586227894
+    }
+  },
+  "mode": "synthetic-wake-live-account-advisory",
+  "model_turns": 0,
+  "quota_rpc_attempts": 0,
+  "result": "failed",
+  "test_units_removed": true,
+  "test_wake_and_lease_retired": true,
+  "wall_seconds": 93.13422108255327
+}

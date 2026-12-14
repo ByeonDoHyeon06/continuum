@@ -1,6 +1,7 @@
 """Offline user-timer projection over the existing scheduler and lease."""
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -176,6 +177,36 @@ with patch.object(ClockStamp, 'read', return_value=ClockStamp('a' * 32, 100 * 10
         audit = [json.loads(line) for line in (root / 'callbacks.jsonl').read_text().splitlines()]
         self.assertEqual([(row['result'], row['quota_rpc_attempts']) for row in audit],
                          [('shadow-observed', 1), ('wake-already-claimed', 0)])
+
+    def test_scheduled_advisory_uses_sealed_binary_under_service_path_once(self):
+        from continuum.codec import canonical
+        from continuum.store import _hash
+        from experiments.live import scheduled_advisory_trial as scheduled
+
+        root = self.path.parent / 'advisory-fixture'
+        root.mkdir(mode=0o700)
+        auth = root / 'auth-fixture'
+        auth.touch()
+        binary = Path(sys.executable).resolve()
+        plan = {'account': 'fixture-account', 'credential': scheduled.authority_ref(auth), 'due': 100,
+                'binary': str(binary), 'binary_identity': scheduled.authority_ref(binary), 'auth': str(auth)}
+        (root / 'read.json').write_text(canonical(plan))
+        with patch.object(ClockStamp, 'read', return_value=stamp(90)):
+            scheduled.seed(root, 'fixture-advisory', {'live': 100}, scope_digest=_hash(canonical(plan)))
+        with closing(OfflineTaskStore(root / 'tasks.db', existing_only=True)) as store:
+            ticket, = PullScheduler(store).snapshot(90).future
+        with (patch.dict(os.environ, {'PATH': os.defpath}),
+              patch.object(ClockStamp, 'read', return_value=stamp(100)),
+              patch.object(scheduled, 'time_ns', return_value=100 * 10**9),
+              patch.object(scheduled, 'native_binary', side_effect=AssertionError('unexpected PATH discovery')),
+              patch.object(scheduled, 'observe', new_callable=AsyncMock) as read):
+            scheduled.callback(root, unit_id(ticket), stamp(90))
+            scheduled.callback(root, unit_id(ticket), stamp(90))
+            read.assert_awaited_once()
+            self.assertEqual(read.call_args.args[:2], (str(binary), auth))
+            self.assertEqual(read.call_args.kwargs['expected_account'], 'fixture-account')
+        rows = [json.loads(line) for line in (root / 'callbacks.jsonl').read_text().splitlines()]
+        self.assertEqual([row['result'] for row in rows], ['account-advisory-observed', 'wake-already-claimed'])
 
     def test_missing_systemd_start_timestamp_is_reported_as_unknown(self):
         from types import SimpleNamespace

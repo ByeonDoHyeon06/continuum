@@ -111,6 +111,14 @@ def _matched_shadow(task, record, observer, scope, now):
     return state
 
 
+def _reset_hint(state, now):
+    if (state.received_at is None or not 0 <= now - state.received_at <= RECENT_SECONDS
+            or state.permission is not False or state.ticket is not None or INVALID_WINDOWS.intersection(state.issues)):
+        return None
+    full = [w.reset_hint_at for w in state.windows if w.used_percent == 100]
+    return max(full) if full and all(hint is not None and hint > now for hint in full) else None
+
+
 class NativeObservation:
     """A narrow binding of the existing task checkpoint, observation Wake and Shadow database."""
 
@@ -142,13 +150,8 @@ class NativeObservation:
             _require(task == parked and task.wake_ref is None, 'native-observation-task-changed')
             record = _checkpoint(store, task)
             state = self._prepare(task, record, observer, now)
-            _require(state.received_at is not None and 0 <= now - state.received_at <= RECENT_SECONDS
-                     and state.permission is False and state.ticket is None
-                     and not INVALID_WINDOWS.intersection(state.issues), 'native-shadow-denial-unverified')
-            full = [w.reset_hint_at for w in state.windows if w.used_percent == 100]
-            _require(full and all(hint is not None and hint > now for hint in full),
-                     'native-reset-hint-unverified')
-            reset = max(full)
+            reset = _reset_hint(state, now)
+            _require(reset is not None, 'native-shadow-denial-unverified')
             due = reset + RESET_DELAY_SECONDS
             expires = self._deadline(task, reset)
             _require(type(expires) is int and due < expires <= reset + RESET_EXPIRY_SECONDS,
@@ -170,11 +173,59 @@ class NativeObservation:
 class IntegratedObservation(NativeObservation):
     """Diagnostic account observation under the approval sealed at foreground start."""
 
-    def __init__(self, shadow, scope, stamp):
+    def __init__(self, shadow, scope, stamp, *, hint_reply=None):
         super().__init__(shadow, scope, None, stamp)
+        self.hint_reply = hint_reply
 
     def schedule(self, store, parked):
+        if self.hint_reply is not None:
+            parked = self.refresh_hint(store, parked)
         return self._schedule(store, parked)
+
+    def refresh_hint(self, store, parked):
+        """Use the independent initial allowance, only when the matched cached hint is unusable."""
+        now = self.stamp.now
+        with store._transaction(), closing(ShadowObserver(self.shadow)) as observer:
+            task = store._load(key(parked))
+            _require(task == parked and task.wake_ref is None and now < task.contract.expires_at,
+                     'initial-advisory-authorization-stale')
+            record = _checkpoint(store, task)
+            _verify_advisory_binding(task, self.scope)
+            identity = {'account_receipt': self.scope.account_receipt, 'auth_generation': self.scope.auth_generation}
+            binding = observer.advisory_scope(**identity)
+            state = observer._load(now)
+            _require(binding is not None and (state.scope is None or (state.scope, state.session_ref) == binding)
+                     and state.ticket is None, 'initial-advisory-account-unverified')
+            if _reset_hint(state, now) is not None:
+                return task
+            _require(record.get('continuity', {}).get('hint_reads', 0) == 1, 'initial-advisory-read-not-approved')
+            events = _continuity_events(store, task)
+            _require(not any(event.get('action') == Action.OBSERVE_AT.value
+                             or event.get('evidence_ref') == 'offline-continuity:hint-read-consumed'
+                             for event in events), 'initial-advisory-already-closed')
+            consumed = _audit(store, task, now, 'hint-read-consumed')
+        with store._transaction(), closing(ShadowObserver(self.shadow)) as observer:
+            _require(store._load(key(consumed)) == consumed, 'initial-advisory-authorization-revoked')
+            _require(observer._load(now) == state, 'initial-advisory-scope-changed')
+            quota_scope, authority = binding
+            read = AccountReadGrant(quota_scope.account_ref, authority, now,
+                                    min(now + 20, task.contract.expires_at), True)
+            ticket = observer.claim_advisory(read, now, **identity)
+            if ticket is not None:
+                try:
+                    reply = _parse(_read_fixture(self.hint_reply), 5)
+                    observer.ingest_advisory(ticket, read, reply, now, **identity)
+                except (ContractError, OSError, ValueError):
+                    observer.fail(ticket, now)
+            sample = observer._load(now)
+            hint = _reset_hint(sample, now)
+            account_unverified = bool({'account-identifier-unknown', 'account-mismatch'}.intersection(sample.issues))
+            outcome = 'hint-account-unverified' if account_unverified else (
+                'hint-observed' if hint is not None else 'hint-unverified')
+            updated = _audit(store, consumed, now, outcome)
+        _require(not account_unverified, 'initial-advisory-account-unverified')
+        _require(hint is not None, 'initial-advisory-reset-hint-unverified')
+        return updated
 
     def _prepare(self, task, record, observer, now):
         approval = record.get('continuity', {})
@@ -187,10 +238,14 @@ class IntegratedObservation(NativeObservation):
         return min(task.contract.expires_at, reset + RESET_EXPIRY_SECONDS)
 
 
-def _advisory_match(task, observer, scope, now):
+def _verify_advisory_binding(task, scope):
     _require(type(scope) is AdvisoryFixtureScope and scope.credential_ref == task.binding.account_ref
              and scope.config_fingerprint == task.binding.config_fingerprint,
              'integrated-account-or-settings-changed')
+
+
+def _advisory_match(task, observer, scope, now):
+    _verify_advisory_binding(task, scope)
     state = observer._load(now)
     _require(state.account_advisory and (state.scope, state.session_ref)
              == observer.advisory_scope(scope.account_receipt, scope.auth_generation),
@@ -204,14 +259,21 @@ def _audit(store, task, now, outcome, **data):
                          canonical({'event': asdict(event), 'due_at': None, **data}))
 
 
+def _continuity_events(store, task):
+    return [json.loads(row['payload']).get('event', {}) for row in store._history(task)]
+
+
 def integrated_status(store, task, approval, foreground_expiry, now):
-    events = [json.loads(row['payload']).get('event', {}) for row in store.history(*key(task))]
+    events = _continuity_events(store, task)
     retired = any(event.get('action') == Action.RETIRE_OBSERVATION.value for event in events)
+    booked = any(event.get('action') == Action.OBSERVE_AT.value for event in events)
     outcomes = [event['evidence_ref'].removeprefix('offline-continuity:') for event in events
                 if event.get('action') == Action.AUDIT_CONTINUITY.value]
     open_task = now < task.contract.expires_at and task.state in (State.REGISTERED, State.RUNNING, State.WAITING)
     return {'continuity_mode': 'offline-rehearsal', 'foreground_expires_at': foreground_expiry,
             'task_expires_at': task.contract.expires_at,
+            'hint_reads_remaining': (approval.get('hint_reads', 0)
+                                     if open_task and not booked and 'hint-read-consumed' not in outcomes else 0),
             'quota_reads_remaining': approval['quota_reads'] if open_task and not retired else 0,
             'canary_turns_remaining': (approval['canary_turns']
                                        if open_task and not retired and task.attempt < task.contract.max_attempts else 0),

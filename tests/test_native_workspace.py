@@ -537,7 +537,7 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertIsNotNone(result['next_recheck_at'])
         self.assertIsNone(result['next_resume_at'])
 
-    def integrated_fixture(self, *, canary=True, quota=True, second=False):
+    def integrated_fixture(self, *, canary=True, quota=True, second=False, hint=None):
         from continuum.portability import fingerprint
         from continuum.quota_observer import AccountReadGrant, ShadowObserver
         from continuum.systemd_wake import ClockStamp
@@ -549,6 +549,8 @@ class NativeWorkspaceTests(unittest.TestCase):
             command.append('--allow-quota-read')
         if canary:
             command.append('--allow-canary')
+        if hint is not None:
+            command.append('--allow-initial-quota-read')
         code, spec = self.cli(command + ['--preview'])
         self.assertEqual(code, 0)
         self.assertEqual(spec['continuity']['mode'], 'offline-rehearsal')
@@ -573,14 +575,22 @@ class NativeWorkspaceTests(unittest.TestCase):
             witness = AdvisoryFixtureScope(account, 'isolated-fixture-reader', parked.binding.account_ref,
                                            parked.binding.config_fingerprint)
             shadow = root / 'shadow.db'
-            with closing(ShadowObserver(shadow)) as observer:
-                scope, authority = observer.advisory_scope(account, witness.auth_generation)
-                read = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
-                identity = {'account_receipt': account, 'auth_generation': witness.auth_generation}
-                ticket = observer.claim_advisory(read, now, **identity)
-                self.assertTrue(observer.ingest_advisory(ticket, read, quota_result(
-                    short_reset=now + 200, long_reset=now + 400), now, **identity))
+            hint_result = quota_result(short_reset=now + 200, long_reset=now + 400)
+            if hint in (None, 'cached'):
+                with closing(ShadowObserver(shadow)) as observer:
+                    scope, authority = observer.advisory_scope(account, witness.auth_generation)
+                    read = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
+                    identity = {'account_receipt': account, 'auth_generation': witness.auth_generation}
+                    ticket = observer.claim_advisory(read, now, **identity)
+                    self.assertTrue(observer.ingest_advisory(ticket, read, hint_result, now, **identity))
             (fixture / 'scope.json').write_text(json.dumps(asdict(witness)))
+            if hint == 'read':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': hint_result}))
+            if hint == 'no-reset':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': quota_result(
+                    short_reset=None, long_reset=None)}))
+            if hint == 'wrong-account':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': hint_result | {'accountId': 'foreign'}}))
             (fixture / 'reply.json').write_text(json.dumps({'id': 5, 'result': quota_result(
                 short=1, long=1, short_reset=now + 1300, long_reset=now + 3000) | {'ordinaryUsageAllowed': True}}))
             capture = run.store.capture_evidence(*native.key(parked))
@@ -595,7 +605,8 @@ class NativeWorkspaceTests(unittest.TestCase):
                 'effects': [{'path': 'note.md', 'status': 'completed'}],
                 'test': {'selector': 'test_example.py', 'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'},
             }))
-            run.observation = IntegratedObservation(shadow, witness, stamp)
+            run.observation = IntegratedObservation(shadow, witness, stamp,
+                                                    hint_reply=fixture / 'hint.json' if hint is not None else None)
             self.integrated_stamp = stamp
             return reserve(run, parked)
 
@@ -706,6 +717,52 @@ print(callback(Path(db), Path(fixture), token, projected, current))
         self.assertIsNone(result['next_recheck_at'])
         self.assertEqual(result['quota_reads_remaining'], 0)
         self.assertEqual(result['execution']['observation'], 'integrated-read-not-approved')
+
+    def test_integrated_initial_and_scheduled_reads_have_distinct_durable_allowances(self):
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        for hint, consumed in (('cached', False), ('read', True)):
+            with self.subTest(hint=hint), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / hint)}):
+                self.db = self.root / hint / 'continuum' / 'tasks.db'
+                result, fixture, stamp = self.integrated_fixture(canary=False, hint=hint)
+                self.assertEqual((result['hint_reads_remaining'], result['quota_reads_remaining']), (0, 1))
+                with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+                    journal = store.history(result['task'], 1)
+                    self.assertEqual(any('hint-read-consumed' in row['payload'] for row in journal), consumed)
+                    ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(stamp.now).future
+                current = self.observation_clock(stamp, ticket.due_at - stamp.now)
+                args = self.db, fixture, unit_id(ticket), stamp, current
+                self.assertEqual(callback(*args), 'advisory-observed')
+                self.assertEqual(callback(*args), 'wake-unavailable')
+                status = self.cli(['status', '--task', result['task']])[1]
+                self.assertEqual((status['hint_reads_remaining'], status['quota_reads_remaining']), (0, 0))
+
+    def test_integrated_unusable_initial_hint_cannot_be_retried_or_schedule(self):
+        from experiments.live.native_observation import AdvisoryFixtureScope, IntegratedObservation
+
+        result, fixture, stamp = self.integrated_fixture(canary=False, hint='no-reset')
+        self.assertEqual(result['execution']['observation'], 'initial-advisory-reset-hint-unverified')
+        self.assertIsNone(result['next_recheck_at'])
+        (fixture / 'hint.json').unlink()
+        scope = AdvisoryFixtureScope(**json.loads((fixture / 'scope.json').read_text()))
+        request = IntegratedObservation(fixture.parent / 'shadow.db', scope, stamp, hint_reply=fixture / 'hint.json')
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            task = store.get(result['task'], 1)
+            with self.assertRaisesRegex(ContractError, 'already-closed'):
+                request.refresh_hint(store, task)
+            expired = self.observation_clock(stamp, task.contract.expires_at - stamp.now)
+            with self.assertRaisesRegex(ContractError, 'authorization-stale'):
+                IntegratedObservation(request.shadow, scope, expired, hint_reply=request.hint_reply).refresh_hint(store, task)
+        code, status = self.cli(['cancel', '--task', result['task'], '--confirm'])
+        self.assertEqual((code, status['hint_reads_remaining'], status['quota_reads_remaining']), (0, 0, 0))
+
+    def test_integrated_initial_account_mismatch_spends_read_without_a_wake(self):
+        result, _, _ = self.integrated_fixture(canary=False, hint='wrong-account')
+        self.assertEqual((result['execution']['observation'], result['last_continuity_outcome']),
+                         ('initial-advisory-account-unverified', 'hint-account-unverified'))
+        self.assertEqual(result['hint_reads_remaining'], 0)
+        self.assertIsNone(result['next_recheck_at'])
 
     def test_native_read_only_projection_and_fresh_process_callback(self):
         import shlex

@@ -1,0 +1,12 @@
+diff --git a/experiments/live/experimental_runtime.py b/experiments/live/experimental_runtime.py
+index 0d9f152..30dd265 100644
+--- a/experiments/live/experimental_runtime.py
++++ b/experiments/live/experimental_runtime.py
+@@ -205 +205,6 @@ def operator_command(store, task, args, database):
+-                    'manual_recovery': 'Inspect the exact native history and settle any effects before manual continuation.',
++                    'manual_recovery': (
++                        'Before manual continuation, review the verified checkpoint, match the exact Thread '
++                        'and terminal Turn, and inspect preserved changes.'
++                        if task.checkpoint_ref is not None else
++                        'Before manual continuation, resolve any uncertain effects.'
++                    ),

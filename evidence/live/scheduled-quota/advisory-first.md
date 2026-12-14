@@ -1,0 +1,7 @@
+# First scheduled account Advisory trial
+
+**Partial result.** One user-level timer fired on a synthetic SQLite checkpoint. The independent identity-only App Server identified the ChatGPT account before registration and made no quota requests. The fresh scheduled callback consumed the exact read Lease and stopped before starting an App Server because its service environment could not resolve the interactive Codex executable.
+
+The trial made zero quota requests, zero model Turns and zero retries. Account matching during the delayed callback and writing the actual advisory sample were not reached. The synthetic Wake, Lease, timer and service were removed. This used the one authorized timer. No second timer was registered. [Measurements](advisory-first.json)
+
+The corrected callback seals the exact resolved Codex executable and authentication file provenance with the expected account and Wake before registration. It starts with a known minimal service PATH and compares the pinned identities before any quota request. The installed binary version was verified under an empty environment with a minimal PATH. The offline callback regression holds the service PATH constant, rejects ambient binary discovery, and checks that a duplicate stops before the reader. End-to-end scheduled Advisory remains unverified until a separately authorized retry. [systemd execution environment](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)
