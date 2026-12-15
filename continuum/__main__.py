@@ -95,7 +95,22 @@ def main(argv=None):
     native.add_argument('--effort')
     native.add_argument('--seconds', type=int, default=120)
     native.add_argument('--max-turns', type=int, choices=(1, 2), default=1)
+    native.add_argument('--experimental-continuity', action='store_true')
+    native.add_argument('--activate-continuity-observation', action='store_true')
+    native.add_argument('--task-ttl-seconds', type=int)
+    native.add_argument('--allow-quota-read', action='store_true')
+    native.add_argument('--allow-initial-quota-read', action='store_true')
+    native.add_argument('--allow-canary', action='store_true')
     approve = native.add_mutually_exclusive_group()
+    approve.add_argument('--preview', action='store_true')
+    approve.add_argument('--approve', metavar='PREVIEW_DIGEST')
+    canary = sub.add_parser('canary-approval', help='preview or record separate local consent before an Advisory read')
+    canary.add_argument('--db', help='private Continuum database (default: local state)')
+    canary.add_argument('--task', required=True)
+    for name in ('generation', 'revision', 'seconds'):
+        canary.add_argument('--' + name, required=True, type=int)
+    canary.add_argument('--expires-at', required=True, type=int, help='approval expiry as UTC Unix seconds')
+    approve = canary.add_mutually_exclusive_group(required=True)
     approve.add_argument('--preview', action='store_true')
     approve.add_argument('--approve', metavar='PREVIEW_DIGEST')
     cleanup = sub.add_parser('cleanup', help='retire Codex registrations and preserve the audit')
@@ -157,6 +172,12 @@ def task_command(store, args):
                                  args.expires_in, now=now, confirmed=args.confirm)
     if args.command == 'cleanup':
         return registry.cleanup(now=now, confirmed=args.confirm)
+    if args.command == 'canary-approval':
+        from experiments.live.native_canary import operator_approval
+
+        task = store.get(args.task, args.generation)
+        return operator_approval(store, task, revision=args.revision, seconds=args.seconds,
+                                 expires_at=args.expires_at, confirmation=args.approve)
     if args.command == 'status' and args.task is None and args.generation is None:
         if args.recovery:
             raise ContractError('private recovery requires an exact experimental task')

@@ -19,9 +19,13 @@ from experiments.live.execution_control_trial import TrialError, launch_config
 from experiments.live.quota_pilot import initialize, shutdown, start_server
 
 
-async def observe(binary, auth, root, observer, deadline, report):
+async def observe(binary, auth, root, observer, deadline, report, *,
+                  account_only=False, expected_account=None, expected_credential=None,
+                  observation_generation=None, expires_at=None):
     changed = False
     auth_ref = authority_ref(auth)
+    if expected_credential is not None and auth_ref != expected_credential:
+        raise ProbeError('scheduled-advisory-credential-changed')
 
     def notify(method, params):
         nonlocal changed
@@ -36,7 +40,7 @@ async def observe(binary, auth, root, observer, deadline, report):
     child, rpc, started = await start_server(command, env, cwd, deadline, notify=notify)
     try:
         account = await initialize(rpc, child, started, server, workspace_routing=True)
-        generation = secrets.token_hex(16)
+        generation = observation_generation or secrets.token_hex(16)
         receipt = {'account_receipt': account, 'auth_generation': generation}
         scope = observer.advisory_scope(**receipt)
         report['independent_account_evidence'] = scope is not None and not changed
@@ -44,25 +48,30 @@ async def observe(binary, auth, root, observer, deadline, report):
             raise ProbeError('independent-account-evidence-unavailable')
         now = int(time())
         quota_scope, authority = scope
-        grant = AccountReadGrant(quota_scope.account_ref, authority, now, now + 20, True)
-        ticket = observer.claim_advisory(grant, now, **receipt)
-        if ticket is None or monotonic() >= deadline:
-            raise ProbeError('advisory-read-not-authorized')
-        begin = monotonic()
-        report['quota_rpc_attempts'] = 1
-        try:
-            reply = await rpc.ask('account/rateLimits/read', {'excludeResetCreditDetails': True})
-            report['quota_rpc_seconds'] = monotonic() - begin
-            if changed or authority_ref(auth) != auth_ref or not observer.ingest_advisory(
-                    ticket, grant, reply, int(time()), **receipt):
-                raise ProbeError('advisory-reply-account-or-authority-unverified')
-        except (ProbeError, ContractError, OSError, TrialError):
-            observer.fail(ticket, int(time()))
-            raise
+        if expected_account is not None and quota_scope.account_ref != expected_account:
+            raise ProbeError('scheduled-advisory-account-changed')
+        if not account_only:
+            expires = now + 20 if expires_at is None else min(now + 20, expires_at)
+            grant = AccountReadGrant(quota_scope.account_ref, authority, now, expires, True)
+            ticket = observer.claim_advisory(grant, now, **receipt)
+            if ticket is None or monotonic() >= deadline:
+                raise ProbeError('advisory-read-not-authorized')
+            begin = monotonic()
+            report['quota_rpc_attempts'] = 1
+            try:
+                reply = await rpc.ask('account/rateLimits/read', {'excludeResetCreditDetails': True})
+                report['quota_rpc_seconds'] = monotonic() - begin
+                if changed or authority_ref(auth) != auth_ref or not observer.ingest_advisory(
+                        ticket, grant, reply, int(time()), **receipt):
+                    raise ProbeError('advisory-reply-account-or-authority-unverified')
+            except (ProbeError, ContractError, OSError, TrialError):
+                observer.fail(ticket, int(time()))
+                raise
     finally:
         await shutdown(child, server)
     if server['exit_code'] != 0:
         raise ProbeError('advisory-server-shutdown-failed')
+    return quota_scope.account_ref
 
 
 def main():

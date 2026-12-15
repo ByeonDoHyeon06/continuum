@@ -55,6 +55,8 @@ python3 -m continuum run-native --preview 'Add a manual recovery status hint.' \
 
 Preview sends no model Turn. For actual execution, remove `--preview`, review the displayed execution scope, and type `run` to approve. The default mode uses one owned Thread, one model Turn, explicitly approved files, and one named test command. The experimental `--max-turns 2` option in [PR #38](https://github.com/ByeonDoHyeon06/continuum/pull/38) permits a second Turn on the same Thread only when independent verification identifies an unmet condition. Model shell execution, network access, external service changes, permission escalation, automatic commits, and pushes are excluded. Results remain in the isolated workspace.
 
+The Experimental Continuity opt-in shows the foreground Turn limit and total task lifetime in the approval preview. A slot reserved for resume stays outside the foreground budget. A confirmed natural limit can prepare a checkpoint and approved read-only observation. Live Canary dispatch is disabled. [Workflow and project-default proposal](docs/design/integrated-continuity-rehearsal.md)
+
 ### Managing tasks
 
 ```bash
@@ -72,7 +74,7 @@ Native mode manages the default state location and task ID automatically. Recove
 
 ## Validation
 
-Status as of December 13, 2026. PR #36 merged the default runtime. The multi-Turn Pilot was exercised on its experimental branch. Each result applies to the authorized isolated trial in its evidence.
+Status as of December 15, 2026. PR #36 merged the default runtime. The multi-Turn Pilot was exercised on its experimental branch. Each result applies to the authorized isolated trial in its evidence.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |
@@ -88,7 +90,7 @@ Status as of December 13, 2026. PR #36 merged the default runtime. The multi-Tur
 | Pilot development acceptance | Failed · independent review confirmed a status contract error | [Failure analysis](evidence/live/native-workspace/first-pilot-follow-up.md) |
 | User timer after terminal closure | Live validated for one synthetic Wake | [Terminal closure trial](evidence/live/systemd/terminal-close.md) |
 | Account Advisory | Live validated · verified account, one read-only query | [Advisory measurements](evidence/live/quota-performance/account-advisory.md) |
-| Directory scope and Advisory–Canary integration | Offline validated · automatic resume disabled | [Policy design](docs/design/native-continuity-pilot.md) |
+| Experimental Continuity | One live development task completed in one Turn · synthetic Wake delivered a live Advisory read · natural-limit workflow unverified · Canary disabled | [First integrated use](evidence/live/native-workspace/first-integrated.md), [Scheduled measurements](evidence/live/scheduled-quota/advisory-retry.md) |
 
 ### Measured results
 

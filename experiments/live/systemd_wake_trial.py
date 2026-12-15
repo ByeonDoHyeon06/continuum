@@ -41,7 +41,7 @@ def systemctl(*args, check=True):
     return execute(['systemctl', '--user', *args], check=check)
 
 
-def seed(root, prefix, due):
+def seed(root, prefix, due, *, scope_digest=None):
     workspace = root / 'fixture'
     workspace.mkdir()
     execute(['git', 'init', '-q', '-b', 'main'], cwd=workspace)
@@ -56,7 +56,7 @@ def seed(root, prefix, due):
             identity = prefix + '-' + role
             expires = due[role] + 120
             contract = RequestContract(identity, 1, 'synthetic-request', 'synthetic-scope',
-                                       ('fixture',), expires, 2, True, 'a'*64, 'b'*64,
+                                       ('fixture',), expires, 2, True, 'a'*64, scope_digest or 'b'*64,
                                        'fixture-workspace', 'synthetic-grant-' + role, ('read',), ('code',))
             binding = ExecutionBinding(provider.name, 'synthetic-account', identity, 'fixture-workspace',
                                        'synthetic-config', 'synthetic-authority', 'binding-' + role, 1,

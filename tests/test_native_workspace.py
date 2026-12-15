@@ -8,7 +8,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 import unittest
 from unittest.mock import patch
 
@@ -17,7 +19,7 @@ from continuum.capture import capture_workspace
 from continuum.lifecycle import ContractError
 from continuum.store import OfflineTaskStore
 from experiments.live import native_workspace as native
-from experiments.live.experimental_runtime import request_record
+from experiments.live.experimental_runtime import owner, request_record
 from test_experimental_runtime import Scenario
 
 
@@ -534,6 +536,483 @@ class NativeWorkspaceTests(unittest.TestCase):
                          (0, 'waiting', 'read-wake-scheduled-offline'))
         self.assertIsNotNone(result['next_recheck_at'])
         self.assertIsNone(result['next_resume_at'])
+
+    def integrated_fixture(self, *, canary=True, quota=True, second=False, hint=None):
+        from continuum.portability import fingerprint
+        from continuum.quota_observer import AccountReadGrant, ShadowObserver
+        from continuum.systemd_wake import ClockStamp
+        from experiments.live.native_observation import AdvisoryFixtureScope, IntegratedObservation
+        from test_codex_quota_shadow import result as quota_result
+
+        command = self.command + ['--max-turns', '2', '--experimental-continuity', '--task-ttl-seconds', '1200']
+        if quota:
+            command.append('--allow-quota-read')
+        if canary:
+            command.append('--allow-canary')
+        if hint is not None:
+            command.append('--allow-initial-quota-read')
+        code, spec = self.cli(command + ['--preview'])
+        self.assertEqual(code, 0)
+        self.assertEqual(spec['continuity']['mode'], 'offline-rehearsal')
+        with patch.object(native, 'native_environment') as authenticate:
+            self.assertEqual(self.cli(command + ['--approve', spec['approval']]), (1, None))
+            authenticate.assert_not_called()
+        del spec['state'], spec['approval']
+        self.db.parent.mkdir(parents=True, mode=0o700)
+        root = Path(spec['workspace']).parent
+        root.mkdir(mode=0o700)
+        workspace = native.managed_workspace(spec, root, deadline=monotonic() + 10)
+        options = spec | {'baseline': asdict(capture_workspace(workspace, (), explicitly_authorized=True))}
+        fixture = root / 'fixture-replies'
+        fixture.mkdir(mode=0o700)
+        reserve = native.NativeRun.reserve_observation
+
+        def handoff(run, parked):
+            self.assertFalse(self.server.running)
+            now = parked.updated_at
+            stamp = ClockStamp('a' * 32, now * 10**9, 20 * 10**9)
+            account = {'account': {'type': 'chatgpt'}, 'workspaceRouting': {'chatgptAccountId': 'native-id'}}
+            witness = AdvisoryFixtureScope(account, 'isolated-fixture-reader', parked.binding.account_ref,
+                                           parked.binding.config_fingerprint)
+            shadow = root / 'shadow.db'
+            hint_result = quota_result(short_reset=now + 200, long_reset=now + 400)
+            if hint in (None, 'cached'):
+                with closing(ShadowObserver(shadow)) as observer:
+                    scope, authority = observer.advisory_scope(account, witness.auth_generation)
+                    read = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
+                    identity = {'account_receipt': account, 'auth_generation': witness.auth_generation}
+                    ticket = observer.claim_advisory(read, now, **identity)
+                    self.assertTrue(observer.ingest_advisory(ticket, read, hint_result, now, **identity))
+            (fixture / 'scope.json').write_text(json.dumps(asdict(witness)))
+            if hint == 'read':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': hint_result}))
+            if hint == 'no-reset':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': quota_result(
+                    short_reset=None, long_reset=None)}))
+            if hint == 'wrong-account':
+                (fixture / 'hint.json').write_text(json.dumps({'id': 5, 'result': hint_result | {'accountId': 'foreign'}}))
+            (fixture / 'reply.json').write_text(json.dumps({'id': 5, 'result': quota_result(
+                short=1, long=1, short_reset=now + 1300, long_reset=now + 3000) | {'ordinaryUsageAllowed': True}}))
+            capture = run.store.capture_evidence(*native.key(parked))
+            (fixture / 'canary.json').write_text(json.dumps({
+                'thread': parked.binding.session_id, 'binding': fingerprint(parked.binding),
+                'checkpoint': parked.checkpoint_digest, 'history': capture.native_history_ref,
+                'request': parked.contract.request_digest, 'deniedTurn': 'test-turn',
+                'start': {'id': 3, 'result': {'turn': {'id': 'fixture-one-shot', 'status': 'inProgress'}}},
+                'terminal': {'threadId': parked.binding.session_id, 'id': 'fixture-one-shot',
+                             'status': 'completed', 'idle': True, 'unsettled_effects': 0},
+                'files': {'example.py': 'VALUE = 2\n', 'note.md': 'Updated'},
+                'effects': [{'path': 'note.md', 'status': 'completed'}],
+                'test': {'selector': 'test_example.py', 'exitCode': 0, 'stderr': 'Ran 2 tests in 0.010s\n\nOK\n'},
+            }))
+            run.observation = IntegratedObservation(shadow, witness, stamp,
+                                                    hint_reply=fixture / 'hint.json' if hint is not None else None)
+            self.integrated_stamp = stamp
+            return reserve(run, parked)
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            self.server = NativeScenario(run, 'partial-limit' if second else 'limit', None)
+            try:
+                yield self.server
+            finally:
+                self.server.running = False
+                run.report['server_process_group_empty'] = True
+
+        with closing(OfflineTaskStore(self.db)) as store, owner(self.db):
+            run = native.NativeRun(store, options, root)
+            run.context = native.committed_context(workspace, spec['source_head'], tuple(spec['paths']))
+            with (patch.object(native, 'running_server', new=transport),
+                  patch.object(native.NativeRun, 'reserve_observation', handoff), redirect_stderr(StringIO())):
+                result = native.run_owned(run, root.name, '/usr/bin/python3', self.auth, native.execute)
+        self.assertEqual(result['state'], 'waiting', result)
+        return result, fixture, self.integrated_stamp
+
+    def live_continuity_fixture(self, *, initial_permission=None, scheduled_permission=None):
+        from continuum.quota_observer import AccountReadGrant, ShadowObserver
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live import native_live_continuity as live
+        from test_codex_quota_shadow import result as quota_result
+
+        account = {'account': {'type': 'chatgpt'}, 'workspaceRouting': {'chatgptAccountId': 'native-id'}}
+        calls = []
+        timers = []
+
+        async def observe(binary, auth, root, observer, deadline, report, **kwargs):
+            self.assertFalse(self.server.running)
+            now = live.timestamp()
+            calls.append(now)
+            routing = {'account_receipt': account, 'auth_generation': kwargs['observation_generation']}
+            scope, authority = observer.advisory_scope(**routing)
+            self.assertEqual(kwargs['expected_account'], scope.account_ref)
+            self.assertEqual(kwargs['expected_credential'], native.authority_ref(self.auth))
+            grant = AccountReadGrant(scope.account_ref, authority, now, now + 20, True)
+            ticket = observer.claim_advisory(grant, now, **routing)
+            data = quota_result(short=100 if len(calls) == 1 else 1, long=5,
+                                short_reset=now + 200, long_reset=now + 400)
+            permission = initial_permission if len(calls) == 1 else scheduled_permission
+            if permission is not None:
+                data['ordinaryUsageAllowed'] = permission
+            else:
+                data.pop('ordinaryUsageAllowed', None)
+            self.assertTrue(observer.ingest_advisory(ticket, grant, data, now, **routing))
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            self.server = NativeScenario(run, 'limit', None)
+            self.server.account_receipt = account
+            original_ask = self.server.ask
+
+            async def ask(method, params, seconds=25):
+                response = await original_ask(method, params, seconds)
+                if method == 'thread/start':
+                    self.start_receipt = deepcopy(response)
+                return response
+
+            self.server.ask = ask
+            try:
+                yield self.server
+            finally:
+                self.server.running = False
+                run.report['server_process_group_empty'] = True
+
+        command = self.command + ['--max-turns', '2', '--experimental-continuity', '--task-ttl-seconds', '1200',
+                                  '--activate-continuity-observation', '--allow-initial-quota-read',
+                                  '--allow-quota-read', '--allow-canary']
+        code, spec = self.cli(command + ['--preview'])
+        self.assertEqual((code, spec['continuity']['mode']), (0, 'experimental-observation'))
+        self.enterContext(patch.object(live, 'native_auth', return_value=self.auth))
+        self.enterContext(patch.object(live, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)))
+        self.enterContext(patch.object(live, 'observe', new=observe))
+        with (patch.object(native, 'native_environment', return_value=('/usr/bin/python3', self.auth)),
+              patch.object(native, 'running_server', new=transport),
+              patch.object(live, '_register', side_effect=lambda *args: timers.append(args[1:]))):
+            code, observed = self.cli(command + ['--approve', spec['approval']])
+        self.assertEqual((code, observed['state'], observed['hint_reads_remaining']), (0, 'waiting', 0), observed)
+        self.assertEqual((len(calls), len(timers)), (1, 1))
+        parked, stamp, _ = timers[0]
+        with closing(OfflineTaskStore(self.db)) as store:
+            ticket, _ = SystemdWake(store, observation_only=True).scheduler._entry(parked, stamp.now)
+        due = self.observation_clock(stamp, ticket.due_at - stamp.now)
+        self.enterContext(patch.dict(os.environ, {'PATH': os.defpath}))
+        self.enterContext(patch.object(live, 'timestamp', return_value=due.now))
+        return observed['task'], (self.db, unit_id(ticket), stamp, due), calls, account, ticket
+
+    def preapprove_canary(self, task_id, ticket, *, valid_after_due=120):
+        from continuum.systemd_wake import SystemdWake
+        expires_at = ticket.due_at + valid_after_due
+        command = ['canary-approval', '--task', task_id, '--generation', '1',
+                   '--revision', str(ticket.revision), '--seconds', '30',
+                   '--expires-at', str(expires_at)]
+        with patch('experiments.live.native_canary.timestamp', return_value=ticket.due_at):
+            self.assertEqual(self.cli(command + ['--preview']), (1, None))
+        with patch('experiments.live.native_canary.timestamp', return_value=ticket.due_at - 1):
+            code, preview = self.cli(command + ['--preview'])
+            self.assertEqual(code, 0)
+            self.assertEqual((preview['booked_revision'], preview['checkpoint'], preview['wake'],
+                              preview['turns'], preview['seconds'], preview['expires_at'],
+                              preview['live_execution_enabled']),
+                             (ticket.revision, ticket.checkpoint_digest, ticket.wake_id, 1, 30, expires_at, False))
+            self.assertEqual(self.cli(command + ['--approve', 'wrong']), (1, None))
+            changed = ['31' if arg == '30' else arg for arg in command]
+            self.assertEqual(self.cli(changed + ['--approve', preview['approval']]), (1, None))
+            code, confirmed = self.cli(command + ['--approve', preview['approval']])
+            self.assertEqual((code, confirmed['state']), (0, 'approved'))
+            self.assertEqual(self.cli(command + ['--approve', preview['approval']]), (1, None))
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            self.assertEqual(SystemdWake(store, observation_only=True).scheduler._entry(task, ticket.due_at)[0],
+                             ticket)
+        return preview
+
+    def test_live_callback_and_approved_canary_use_disjoint_authority(self):
+        from continuum.lifecycle import Action
+        from continuum.portability import fingerprint
+        from continuum.quota_observer import ShadowObserver
+        from continuum.store import OfflineTaskStore
+        from experiments.live import native_canary as canary, native_live_continuity as live
+
+        task_id, args, calls, account, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        self.assertIn('--property=TimeoutStartSec=29s', live._systemd_command(ticket, args[2], self.db))
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 2)
+        db = self.db
+        old_turns = deepcopy(self.server.turns)
+        self.assertEqual(len(old_turns), 1)
+        with closing(OfflineTaskStore(db)) as store:
+            task = store.get(task_id, 1)
+            record = request_record(store, task)
+            self.assertIsNone(store.pending_wake(task_id, 1))
+            with closing(ShadowObserver(Path(record['session_root']) / 'advisory.db')) as observer:
+                sample = observer.view(args[-1].now)
+                self.assertIsNone(sample['ordinary_usage_allowed'])
+                self.assertIsNone(sample['eligible_to_resume'])
+            with self.assertRaisesRegex(ContractError, 'disabled'):
+                canary.execute_approved(db, task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'separate atomic execution'):
+                store.apply(canary._event(task, Action.CANARY_TURN, args[-1].now,
+                                          evidence_ref='live-canary:' + fingerprint(task)))
+
+        replies = []
+
+        @asynccontextmanager
+        async def transport(_command, _environment, run, **_kwargs):
+            server = NativeScenario(run, 'unfinished', None)
+            server.turns = deepcopy(old_turns)
+            server.account_receipt = account
+            original_ask = server.ask
+
+            async def ask(method, params, seconds=25):
+                if method == 'thread/resume':
+                    self.assertEqual(params, {'threadId': task.binding.session_id})
+                    return deepcopy(self.start_receipt) | {
+                        'thread': dict(self.start_receipt['thread'], turns=deepcopy(server.turns))}
+                return await original_ask(method, params, seconds)
+
+            server.ask = ask
+            try:
+                yield server
+            finally:
+                replies.extend(server.methods)
+                run.report['server_process_group_empty'] = True
+
+        # Only a fixture changes the activation gate. The same dispatcher
+        # issues one fake Turn and independently checks the original workspace.
+        with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+              patch.object(canary, 'timestamp', return_value=args[-1].now),
+              patch('experiments.live.experimental_runtime.timestamp', return_value=args[-1].now),
+              patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)),
+              patch.object(native, 'running_server', new=transport)):
+            completed = canary.execute_approved(db, task_id, 1)
+            with self.assertRaises(ContractError):
+                canary.execute_approved(db, task_id, 1)
+        self.assertEqual(completed['state'], 'completed', completed)
+        self.assertEqual([method for method, _ in replies].count('turn/start'), 1)
+        self.assertEqual([method for method, _ in replies].count('command/exec'), 1)
+        with closing(OfflineTaskStore(db)) as store:
+            current = store.get(task_id, 1)
+            self.assertEqual((current.attempt, current.binding, current.checkpoint_digest),
+                             (2, task.binding, task.checkpoint_digest))
+            self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
+
+    def test_live_callback_retains_unresolved_denial_and_ceases_on_replay(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, calls, _, ticket = self.live_continuity_fixture(initial_permission=False)
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-denied')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 2)
+        with closing(OfflineTaskStore(self.db)) as store:
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, store.get(task_id, 1), args[-1].now)
+
+    def test_live_explicit_denial_blocks_a_preapproved_canary(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture(scheduled_permission=False)
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-denied')
+        with closing(OfflineTaskStore(self.db)) as store:
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, store.get(task_id, 1), args[-1].now)
+
+    def test_stale_advisory_blocks_an_unexpired_canary_approval(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            canary._eligible(store, task, args[-1].now + 60)
+            with self.assertRaisesRegex(ContractError, 'advisory-denied-stale-or-unverified'):
+                canary._reserve(store, task, args[-1].now + 61)
+            self.assertEqual(store.get(task_id, 1), task)
+
+    def test_expired_canary_approval_blocks_a_fresh_advisory(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket, valid_after_due=15)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'approval-expired-or-changed'):
+                canary._reserve(store, task, args[-1].now + 15)
+            self.assertEqual(store.get(task_id, 1), task)
+
+    def test_successful_read_cannot_supply_missing_canary_approval(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'confirmation-required'):
+                canary._reserve(store, task, args[-1].now)
+            with self.assertRaisesRegex(ContractError, 'booking-changed'):
+                canary.operator_approval(store, task, revision=ticket.revision, seconds=30,
+                                         expires_at=ticket.due_at + 120, confirmation=None)
+
+    def test_live_callback_expiry_retires_wake_without_a_read(self):
+        from experiments.live import native_live_continuity as live
+        task_id, args, calls, _, ticket = self.live_continuity_fixture()
+        expired = self.observation_clock(args[2], ticket.expires_at - args[2].now)
+        self.assertEqual(live.callback(*args[:-1], expired), 'live-advisory-read-expired')
+        self.assertEqual(live.callback(*args), 'wake-unavailable')
+        self.assertEqual(len(calls), 1)
+        with closing(OfflineTaskStore(self.db)) as store:
+            self.assertIsNone(store.pending_wake(task_id, 1))
+            self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
+
+    def test_live_callback_response_loss_consumes_permission_and_creates_no_candidate(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, calls, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        with patch.object(live, 'observe', side_effect=TimeoutError) as attempt:
+            self.assertEqual(live.callback(*args), 'advisory-read-unverified')
+            self.assertEqual(live.callback(*args), 'wake-unavailable')
+            self.assertEqual(attempt.await_count, 1)
+        self.assertEqual(len(calls), 1)
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, task, args[-1].now)
+            self.assertEqual(task.attempt, 1)
+
+    def test_integrated_fixture_reopens_after_foreground_expiry_and_consumes_one_canary(self):
+        from continuum.lease import LeaseCoordinator
+        from continuum.quota_observer import ShadowObserver
+        from continuum.systemd_wake import SystemdWake, unit_id
+
+        result, fixture, stamp = self.integrated_fixture()
+        due = result['next_recheck_at']
+        self.assertLess(result['foreground_expires_at'], due)
+        self.assertLess(due, result['task_expires_at'])
+        self.assertTrue(result['manual_recovery_required'])
+        project = Path(__file__).resolve().parents[1]
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            host = SystemdWake(store, observation_only=True)
+            ticket, = host.scheduler.snapshot(stamp.now).future
+            self.assertIn(unit_id(ticket), host.units(stamp, self.db, Path(sys.executable),
+                                                      project, fixture=fixture)[0].content)
+        code = """
+from pathlib import Path
+from continuum.systemd_wake import ClockStamp, SECOND
+from experiments.live.native_observation import callback
+import sys
+db, fixture, token, boot, wall, mono, due = sys.argv[1:]
+projected = ClockStamp(boot, int(wall), int(mono))
+current = ClockStamp(boot, int(due) * SECOND, int(mono) + int(due) * SECOND - int(wall))
+print(callback(Path(db), Path(fixture), token, projected, current))
+"""
+        args = [sys.executable, '-c', code, str(self.db), str(fixture), unit_id(ticket),
+                stamp.boot, str(stamp.wall_ns), str(stamp.boottime_ns), str(due)]
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(),
+                         'canary-fixture-completed')
+        self.assertEqual(subprocess.check_output(args, cwd=project, text=True, timeout=5).strip(), 'wake-unavailable')
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            task = store.get(result['task'], 1)
+            self.assertEqual((task.state.value, task.attempt, task.checkpoint_digest),
+                             ('waiting', 1, ticket.checkpoint_digest))
+            self.assertIsNone(LeaseCoordinator(store).current(*native.key(task)))
+        status = self.cli(['status', '--task', result['task']])[1]
+        self.assertEqual((status['quota_reads_remaining'], status['canary_turns_remaining'],
+                          status['next_recheck_at'], status['last_continuity_outcome'], status['auto_resume']),
+                         (0, 0, None, 'canary-fixture-completed', False))
+        with closing(ShadowObserver(fixture.parent / 'shadow.db')) as shadow:
+            self.assertIsNone(shadow.view(due)['eligible_to_resume'])
+
+    def test_integrated_fixture_blocks_denial_incomplete_terminal_and_account_drift(self):
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        for kind, verdict in (('denial', 'advisory-denied'), ('incomplete', 'canary-fixture-unverified'),
+                              ('drift', 'read-scope-unverified'), ('fixture-rejection', 'canary-provider-rejected'),
+                              ('invalid-artifact', 'canary-fixture-unverified'), ('expired', 'wake-unavailable'),
+                              ('canceled', 'wake-unavailable'), ('read-only', 'advisory-observed'),
+                              ('turn-cap', 'canary-turn-budget-exhausted')):
+            with self.subTest(kind=kind), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / kind)}):
+                self.db = self.root / kind / 'continuum' / 'tasks.db'
+                result, fixture, stamp = self.integrated_fixture(canary=kind != 'read-only', second=kind == 'turn-cap')
+                seconds = result['next_recheck_at'] - stamp.now
+                if kind == 'expired':
+                    seconds = result['task_expires_at'] - stamp.now
+                elif kind in ('read-only', 'turn-cap', 'canceled'):
+                    (fixture / 'canary.json').unlink()
+                else:
+                    target = fixture / {'denial': 'reply.json', 'drift': 'scope.json'}.get(kind, 'canary.json')
+                    data = json.loads(target.read_text())
+                    if kind == 'denial':
+                        data['result']['ordinaryUsageAllowed'] = False
+                    elif kind == 'drift':
+                        data['config_fingerprint'] = 'changed'
+                    elif kind == 'fixture-rejection':
+                        data['start'] = {'id': 3, 'error': {'code': -32000, 'message': 'fixture',
+                                                          'data': {'codexErrorInfo': 'usageLimitExceeded'}}}
+                    elif kind == 'invalid-artifact':
+                        data['files']['example.py'] = 'unexpected'
+                    else:
+                        del data['terminal']
+                    target.write_text(json.dumps(data))
+                with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+                    ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(stamp.now).future
+                if kind == 'canceled':
+                    code, status = self.cli(['cancel', '--task', result['task'], '--confirm'])
+                    self.assertEqual((code, status['state']), (0, 'canceled'))
+                current = self.observation_clock(stamp, seconds)
+                self.assertEqual(callback(self.db, fixture, unit_id(ticket), stamp, current), verdict)
+
+    def test_integrated_fixture_keeps_the_checkpoint_if_the_read_was_not_approved(self):
+        result, _, _ = self.integrated_fixture(canary=False, quota=False)
+        self.assertTrue(result['checkpoint_present'])
+        self.assertIsNone(result['next_recheck_at'])
+        self.assertEqual(result['quota_reads_remaining'], 0)
+        self.assertEqual(result['execution']['observation'], 'integrated-read-not-approved')
+
+    def test_integrated_initial_and_scheduled_reads_have_distinct_durable_allowances(self):
+        from continuum.systemd_wake import SystemdWake, unit_id
+        from experiments.live.native_observation import callback
+
+        for hint, consumed in (('cached', False), ('read', True)):
+            with self.subTest(hint=hint), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / hint)}):
+                self.db = self.root / hint / 'continuum' / 'tasks.db'
+                result, fixture, stamp = self.integrated_fixture(canary=False, hint=hint)
+                self.assertEqual((result['hint_reads_remaining'], result['quota_reads_remaining']), (0, 1))
+                with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+                    journal = store.history(result['task'], 1)
+                    self.assertEqual(any('hint-read-consumed' in row['payload'] for row in journal), consumed)
+                    ticket, = SystemdWake(store, observation_only=True).scheduler.snapshot(stamp.now).future
+                current = self.observation_clock(stamp, ticket.due_at - stamp.now)
+                args = self.db, fixture, unit_id(ticket), stamp, current
+                self.assertEqual(callback(*args), 'advisory-observed')
+                self.assertEqual(callback(*args), 'wake-unavailable')
+                status = self.cli(['status', '--task', result['task']])[1]
+                self.assertEqual((status['hint_reads_remaining'], status['quota_reads_remaining']), (0, 0))
+
+    def test_integrated_unusable_initial_hint_cannot_be_retried_or_schedule(self):
+        from experiments.live.native_observation import AdvisoryFixtureScope, IntegratedObservation
+
+        result, fixture, stamp = self.integrated_fixture(canary=False, hint='no-reset')
+        self.assertEqual(result['execution']['observation'], 'initial-advisory-reset-hint-unverified')
+        self.assertIsNone(result['next_recheck_at'])
+        (fixture / 'hint.json').unlink()
+        scope = AdvisoryFixtureScope(**json.loads((fixture / 'scope.json').read_text()))
+        request = IntegratedObservation(fixture.parent / 'shadow.db', scope, stamp, hint_reply=fixture / 'hint.json')
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            task = store.get(result['task'], 1)
+            with self.assertRaisesRegex(ContractError, 'already-closed'):
+                request.refresh_hint(store, task)
+            expired = self.observation_clock(stamp, task.contract.expires_at - stamp.now)
+            with self.assertRaisesRegex(ContractError, 'authorization-stale'):
+                IntegratedObservation(request.shadow, scope, expired, hint_reply=request.hint_reply).refresh_hint(store, task)
+        code, status = self.cli(['cancel', '--task', result['task'], '--confirm'])
+        self.assertEqual((code, status['hint_reads_remaining'], status['quota_reads_remaining']), (0, 0, 0))
+
+    def test_integrated_initial_account_mismatch_spends_read_without_a_wake(self):
+        result, _, _ = self.integrated_fixture(canary=False, hint='wrong-account')
+        self.assertEqual((result['execution']['observation'], result['last_continuity_outcome']),
+                         ('initial-advisory-account-unverified', 'hint-account-unverified'))
+        self.assertEqual(result['hint_reads_remaining'], 0)
+        self.assertIsNone(result['next_recheck_at'])
 
     def test_native_read_only_projection_and_fresh_process_callback(self):
         import shlex

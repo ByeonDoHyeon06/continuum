@@ -1,0 +1,68 @@
+{
+  "automatic_retries": 0,
+  "callback": {
+    "controller_initialize_and_claim_ms": 14.871095,
+    "due_to_controller_entry_ms": 1141.546545,
+    "independent_account_evidence": true,
+    "max_rss_kib": 30796,
+    "pinned_execution_environment": true,
+    "quota_rpc_attempts": 1,
+    "quota_rpc_seconds": 0.27916764467954636,
+    "registration_to_due_seconds": 89.00281047821045,
+    "result": "account-advisory-observed",
+    "server": {
+      "account_check_seconds": 0.9387686112895608,
+      "exit_code": 0,
+      "process_at_initialize": {
+        "rss_high_water_kib": 88264,
+        "rss_kib": 88264,
+        "system_cpu_seconds": 0.06,
+        "user_cpu_seconds": 0.05
+      },
+      "shutdown_seconds": 0.01414761133491993,
+      "startup_seconds": 0.15346064884215593
+    },
+    "system_cpu_seconds": 0.028218,
+    "systemd_exec_to_controller_entry_ms": 135.603677,
+    "user_cpu_seconds": 0.131014
+  },
+  "duplicate": {
+    "fresh_process": true,
+    "quota_rpc_attempts": 0,
+    "result": "wake-already-claimed"
+  },
+  "eligible_to_resume": null,
+  "identity_preflight": {
+    "independent_account_evidence": true,
+    "quota_rpc_attempts": 0,
+    "server": {
+      "account_check_seconds": 0.8277176106348634,
+      "exit_code": 0,
+      "process_at_initialize": {
+        "rss_high_water_kib": 87908,
+        "rss_kib": 87908,
+        "system_cpu_seconds": 0.06,
+        "user_cpu_seconds": 0.06
+      },
+      "shutdown_seconds": 0.015334511175751686,
+      "startup_seconds": 0.15178453736007214
+    }
+  },
+  "mode": "synthetic-wake-live-account-advisory",
+  "model_applicability": "unknown",
+  "model_turns": 0,
+  "ordinary_usage_allowed": true,
+  "pre_registration_runtime_verified": true,
+  "provider_measured_at": "unknown",
+  "quota_rpc_attempts": 1,
+  "result": "passed",
+  "same_account": true,
+  "shadow_persisted": true,
+  "test_units_removed": true,
+  "test_wake_and_lease_retired": true,
+  "wall_seconds": 92.93826595228165,
+  "window_minutes": [
+    300,
+    10080
+  ]
+}

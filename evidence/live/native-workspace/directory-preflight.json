@@ -1,0 +1,14 @@
+{
+  "authenticated": false,
+  "context_read_only": true,
+  "effective_profiles_match": true,
+  "external_file_read_denied": true,
+  "model_turns": 0,
+  "native_rg_inside_scope": true,
+  "orderly_exit": true,
+  "path_selected_rg_executes": false,
+  "quota_rpcs": 0,
+  "result": "passed",
+  "subtree_write_allowed": true,
+  "verifier_and_git_writes_denied": true
+}

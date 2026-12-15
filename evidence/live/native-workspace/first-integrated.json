@@ -1,0 +1,113 @@
+{
+  "approval_digest_and_existing_preview_fields_unchanged_in_four_modes": true,
+  "binding_and_exact_thread_turn_verified": true,
+  "budget": {
+    "foreground_seconds": 180,
+    "hint_reads": 1,
+    "read_cap_seconds": 30,
+    "scheduled_reads": 1,
+    "task_ttl_seconds": 612000,
+    "turns_foreground": 1,
+    "turns_reserved_for_canary": 1,
+    "turns_total": 2
+  },
+  "canary_turns": 0,
+  "candidate_sha256": "8ecd5d072d73353d3c7a38645d5f46b12654b04787fd72694fd024ffddc6dd5c",
+  "codex_version": "0.172.0",
+  "controller_ownership_released": true,
+  "effort": null,
+  "exact_quota_charge": "unknown",
+  "execution": {
+    "effective_settings": {
+      "model": "gpt-6.2-sol",
+      "reasoningEffort": null,
+      "serviceTier": null
+    },
+    "last_client_rpc": "mcpServerStatus/list",
+    "native_retry_signals": 0,
+    "native_token_totals": {
+      "cacheWriteInputTokens": 0,
+      "cachedInputTokens": 21454,
+      "inputTokens": 43532,
+      "outputTokens": 692,
+      "reasoningOutputTokens": 54,
+      "totalTokens": 44224
+    },
+    "native_turn_status": "completed",
+    "native_verifier": {
+      "exit_code": 0,
+      "tests": 14
+    },
+    "rpc_attempts": {
+      "account/read": 1,
+      "command/exec": 1,
+      "config/read": 3,
+      "initialize": 1,
+      "mcpServerStatus/list": 3,
+      "thread/read": 1,
+      "thread/start": 1,
+      "turn/start": 1
+    },
+    "runtime_seconds": 21.717059,
+    "server_process_group_empty": true,
+    "servers_reaped": [
+      {
+        "exit_code": 0,
+        "orderly": true,
+        "shutdown_seconds": 0.028570483438670635
+      }
+    ],
+    "staged_effects": 1,
+    "timings_seconds": {
+      "account/read-submitted": 0.543104,
+      "command/exec-submitted": 19.661068,
+      "config/read-submitted": 19.651452,
+      "initialize-submitted": 0.374706,
+      "mcpServerStatus/list-submitted": 19.657457,
+      "named-profile-and-empty-mcp-verified": 19.660119,
+      "native-profile-pinned-after-thread-start": 1.922371,
+      "sqlite-request-registered": 1.926257,
+      "thread/read-submitted": 19.350986,
+      "thread/start-submitted": 1.725489,
+      "turn-started": 2.007028,
+      "turn-terminal": 19.350966,
+      "turn/start-submitted": 1.928879
+    },
+    "unsettled_effects": 0,
+    "verified_turns": [
+      {
+        "outcome": "completed",
+        "unmet": null
+      }
+    ]
+  },
+  "independent_acceptance": {
+    "failures": {},
+    "matrix_cases": 4
+  },
+  "independent_verifier_sha256": "0a6e9ffb97dd75677575826b336aa4d770c8fcc077ababa2f30b59641ca4bc71",
+  "journal_actions": [
+    "register",
+    "start",
+    "turn_ended",
+    "complete"
+  ],
+  "model": "gpt-6.2-sol",
+  "natural_limit_observed": false,
+  "one_settled_native_file_edit_verified": true,
+  "only_approved_path_changed": "experiments/live/native_workspace.py",
+  "quota_reset_verified": false,
+  "quota_rpcs": 0,
+  "remaining_records": {
+    "checkpoints": 0,
+    "leases": 0,
+    "quota_checks": 0,
+    "transfers": 0,
+    "wakes": 0
+  },
+  "request_and_completion_conditions_verified": true,
+  "result": "completed-normal",
+  "source_head": "1332ac3db91f2a5d5c55b0d70cfcf0987f3e2a6e",
+  "systemd_timers_registered": 0,
+  "wall_seconds": 21.9
+}

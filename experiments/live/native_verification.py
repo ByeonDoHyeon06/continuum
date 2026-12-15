@@ -9,6 +9,16 @@ ERROR = re.compile(rf'^({NAME}(?:Error|Exception|Failure))(?::.*)?$')
 ATTRIBUTE = re.compile(rf"^AttributeError: '({NAME})' object has no attribute '({NAME})'$")
 
 
+def completed_unittest(result, minimum):
+    if type(result) is not dict or type(result.get('exitCode')) is not int or result['exitCode'] != 0:
+        return False
+    stderr = result.get('stderr')
+    if type(stderr) is not str or len(stderr) > 8192 or result.get('timedOut') or result.get('outputTruncated'):
+        return False
+    counts = re.findall(r'^Ran ([0-9]{1,7}) tests? in [0-9.]+s$', stderr, re.MULTILINE)
+    return len(counts) == 1 and int(counts[0]) >= minimum and re.search(r'^OK\s*\Z', stderr, re.MULTILINE) is not None
+
+
 def test_diagnostics(stderr, workspace, tracked_paths):
     """Keep identifiers and committed source locations. Drop raw messages, source and absolute paths."""
     tests = []

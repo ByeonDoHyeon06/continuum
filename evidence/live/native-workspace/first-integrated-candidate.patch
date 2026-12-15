@@ -1,0 +1,56 @@
+diff --git a/experiments/live/native_workspace.py b/experiments/live/native_workspace.py
+index a3d69e6..100586c 100644
+--- a/experiments/live/native_workspace.py
++++ b/experiments/live/native_workspace.py
+@@ -98,6 +98,12 @@ def context_digests(files):
+     return {path: digest(text.encode()) if text is not None else None for path, text in files.items()}
+ 
+ 
++def foreground_turn_limit(options):
++    approval = options.get('continuity', {})
++    reserved = approval.get('canary_turns', 0) if approval.get('mode') == 'experimental-observation' else 0
++    return options['max_turns'] - reserved
++
++
+ def preview(args, *, approved_directory_trial=False):
+     source = Path(git(Path.cwd(), 'rev-parse', '--show-toplevel').decode()).resolve(strict=True)
+     head = git(source, 'rev-parse', '--verify', 'HEAD').decode()
+@@ -183,6 +189,8 @@ def preview(args, *, approved_directory_trial=False):
+                               'canary_turns': int(args.allow_canary)}
+     task_id = 'native-' + digest(canonical(spec).encode())[:32]
+     workspace = database.parent / task_id / 'checkout'
++    if spec.get('continuity', {}).get('mode') == 'experimental-observation':
++        spec['foreground_turn_limit'] = foreground_turn_limit(spec)
+     return spec | {'workspace': str(workspace), 'project_trust': {str(workspace): 'trusted'}}
+ 
+ 
+@@ -298,9 +306,7 @@ class NativeRun(Run):
+                 + json.dumps(self.context, sort_keys=True, ensure_ascii=False))
+ 
+     def foreground_limit(self):
+-        approval = self.options.get('continuity', {})
+-        reserved = approval.get('canary_turns', 0) if approval.get('mode') == 'experimental-observation' else 0
+-        return self.options['max_turns'] - reserved
++        return foreground_turn_limit(self.options)
+ 
+     def stage(self, params):
+         raise TrialError('unexpected-native-client-tool-request')
+@@ -552,12 +558,16 @@ async def execute_with_scratch(run, task_id, binary, auth):
+ 
+ def run_cli(args, *, approved_directory_trial=False):
+     spec = preview(args, approved_directory_trial=approved_directory_trial)
++    foreground_limit = spec.pop('foreground_turn_limit', None)
+     commitment = digest(canonical(spec).encode())
++    approval_preview = {'approval': commitment, **spec}
++    if foreground_limit is not None:
++        approval_preview['foreground_turn_limit'] = foreground_limit
+     if args.preview:
+-        return {'state': 'preview', 'approval': commitment, **spec}
++        return {'state': 'preview', **approval_preview}
+     require(spec.get('continuity', {}).get('mode') != 'offline-rehearsal', 'integrated-continuity-is-offline-only')
+     require(not spec.get('directories') or approved_directory_trial, 'native-directory-scope-is-offline-only')
+-    print(json.dumps({'approval': commitment, **spec}, indent=2), file=sys.stderr)
++    print(json.dumps(approval_preview, indent=2), file=sys.stderr)
+     answer = args.approve
+     if answer is None and sys.stdin.isatty():
+         print('Type run to confirm this preview.', file=sys.stderr)
