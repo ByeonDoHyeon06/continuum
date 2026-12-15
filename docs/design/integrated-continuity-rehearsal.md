@@ -4,7 +4,7 @@
 
 The existing `run-native` preview binds the original request and completion checks to a Git commit, managed checkout, edit paths, read-only context, model, reasoning setting, and permission profile. The foreground deadline bounds the native work and its independent tests. A separate task deadline bounds delayed observation and any proposed Canary.
 
-After PR #39 is in `main`, start from a checkout of the updated branch. `python3 -m continuum setup-status --provider codex --check-local` checks local Python, the pinned Codex CLI and the user systemd manager without authenticating or querying the provider. `python3 -m continuum run-native --help` and `python3 -m continuum canary-approval --help` show the available flags. The setup report leaves authentication unknown. The explicitly approved task checks its existing ChatGPT binding at runtime.
+Start from an updated checkout of `main`. `python3 -m continuum setup-status --provider codex --check-local` checks local Python, the pinned Codex CLI and the user systemd manager without authenticating or querying the provider. `python3 -m continuum run-native --help` and `python3 -m continuum canary-approval --help` show the available flags. The setup report leaves authentication unknown. The explicitly approved task checks its existing ChatGPT binding at runtime.
 
 The authenticated observation path requires both `--experimental-continuity` and `--activate-continuity-observation`. Without the activation flag, the continuity options remain a file-only rehearsal and authenticated execution is rejected. Live observation uses the existing file allowlist, network-disabled edit profile, ChatGPT auth, and read-only named unittest verifier. Directory scope and model shell remain outside this mode.
 
@@ -87,12 +87,29 @@ The separate-process fixture used the real Worker entry point and replaced its p
 
 For a later unattended mode, validate the same separation with the user's initial one-time consent and a separately reviewed activation policy. Bind the original consent to the eventual verified checkpoint and allowed state transitions. Keep the read Lease incapable of dispatch and the execution reservation single-use. The 60-second wall-clock bound applies to admission, with completion independently checked under the task budget. This is a proposal for activation review.
 
-## First integrated use
+## Phase 1 live Canary procedure
 
-The [first live run](../../evidence/live/native-workspace/first-integrated.md) completed a real development improvement on one foreground Turn with a reserved second slot. It confirmed normal completion on the authenticated opt-in path. No natural limit or scheduled observation occurred.
+Use Experimental Continuity for necessary development work under its ordinary preview and approval. The [first live run](../../evidence/live/native-workspace/first-integrated.md) confirmed ordinary completion on one foreground Turn with the second slot reserved. It produced no natural limit. End normally completed tasks there. A first trial needs a task that naturally stops at a provider usage limit.
 
-- Choose one development task that is useful independently of the experiment. Fix the original Git revision, editable files, immutable test, approved model and reasoning, foreground duration, and total expiry. For a first candidate, propose one Thread, at most two total requested Turns, at most 180 seconds of foreground execution, at most one initial read and one scheduled read, 30 seconds per read, zero automatic retries, and no live Canary. Keep user-level scheduling and the existing auth. Normal foreground completion ends the experiment.
-- If a legitimate usage limit occurs, preserve the exact terminal Turn and checkpoint. Use the approved reads only when the account and time window can be verified. Confirm the foreground process exit, current read Wake, fresh callback, persisted result and cleanup. Leave rollover and model availability unknown unless evidence covers them.
-- To activate the real Canary lane, separately approve the exact candidate and a Canary wall-time and testing budget; validate the installed Codex build against the actual denied Thread, unchanged config and token source. Require authoritative user consent within the original deadline and remaining Turn budget, fresh post-hint Advisory, no recorded unresolved denial, and a check of the independent verifier before execution. Require the terminal receipt and original independent completion after the single request. No natural denial has yet supplied the evidence for this first actual Canary. Leave unattended activation disabled pending that trial.
+1. **Record the candidate.** Verify the durable terminal limit on the exact Thread and Turn, settled file operations, and the checkpoint manifest. Preserve the private SQLite and Shadow state. Report the task, generation, booked revision, verified checkpoint, owned Thread and terminal Turn, remaining Turn slot, original workspace and settings, independent test, proposed execution time and expiry, and scheduled read status. Keep these details in the private approval preview and redact identifiers and quota values from published evidence.
+2. **Obtain separate consent before the scheduled read.** Use the exact candidate and its execution and verification budget with `canary-approval`. The approval must cover a single remaining Turn and the actual authorization window. Initial task consent and the read Lease supply no authority to dispatch.
+3. **Check reset evidence.** Confirm that the booked Wake was retired by the authorized read and that the matching post-hint receipt is persisted. Compare the applicable observed windows within the existing read budget. Record any supported reset or rollover and leave unobserved or ambiguous quota semantics unknown. An elapsed hint alone does not establish a reset, and an account Advisory does not establish model availability. If the trial cannot confirm its reset requirement, keep Phase 1 open and stop the live attempt.
+4. **Authorize the controlled activation and dispatch once.** The shipped Worker has `LIVE_CANARY_ENABLED = False` and the read callback never launches it. Only after separate approval for the actual candidate and its live trial may a reviewed, isolated trial checkout enable the Worker for that trial. The original recovery checkpoint, installed Codex build, credential source, configuration and test must still match. During the valid Advisory window, use this internal Worker entry point with the approved booking identity.
+
+   ```sh
+   python3 -m experiments.live.native_canary --db PRIVATE_DB --task TASK \
+     --generation GENERATION --booked-revision BOOKED_REVISION
+   ```
+
+   Keep the normal checkout and automatic launch disabled. End the isolated activation after the single trial, including when dispatch is blocked.
+
+5. **Verify completion.** Match the acknowledged and terminal Turn to the original Thread. Verify idle state, settled receipts, the scoped Git manifest and the original independent test. Persist the outcome and verify Controller, App Server, and reservation cleanup before claiming success.
+
+### Stop conditions
+
+- Stop before dispatch on missing or expired consent, an exhausted Turn or time budget, a stale or changed Advisory, clock ambiguity, a mismatched revision, account, Thread, settings or workspace, a live read Lease, an unsettled operation, or a clear or unresolved provider denial.
+- If the request was sent or its outcome is uncertain, preserve the reservation and evidence for manual review. Treat provider rejection, an absent terminal receipt, a failed independent test, or incomplete cleanup as a blocked trial. Leave the attempt consumed and avoid additional quota reads or approval extensions for that attempt.
+
+The one-shot Worker and the split between read and execution authority are verified offline. Actual Canary and automatic launch remain disabled. A successful one-shot trial will supply evidence for this task only. Unattended activation has a separate approval and live gate.
 
 The [first directory development trial](../../evidence/live/native-workspace/directory-development.md) completed with one native Turn and immutable verification. Its [unsigned preflight](../../evidence/live/native-workspace/directory-preflight.md) checked the directory boundaries and one pinned native executable. Model-controlled restricted shell commands remain unverified. M6.2 remains NO-GO.
