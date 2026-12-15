@@ -23,6 +23,86 @@ from experiments.live.native_workspace import NativeRun, owned_server, verify_na
 # can open only after separate authorization for an authenticated Canary.
 LIVE_CANARY_ENABLED = False
 MAX_LOCAL_ADVISORY_AGE = 60
+GRANT_KIND = 'experimental-canary'
+
+
+def _approval_scope(store, task, record, revision, seconds, expires_at):
+    history = store._history(task)
+    _require(type(revision) is int and 0 < revision <= task.revision, 'canary-booked-revision-required')
+    row = history[revision]
+    booking = json.loads(row['payload'])
+    event, read = booking.get('event', {}), booking.get('read_grant', {})
+    wake = event.get('wake_ref')
+    continuity = record.get('continuity', {})
+    _require(event.get('action') == Action.OBSERVE_AT.value and read.get('live_advisory') is True
+             and wake == 'observe:' + _hash(canonical(read)) and read['checkpoint'] == task.checkpoint_digest
+             and read['binding'] == fingerprint(task.binding) and read['request'] == task.contract.scope_digest
+             and continuity.get('mode') == 'experimental-observation' and continuity['canary_turns'] == 1
+             and continuity['quota_reads'] == 1 and task.contract.max_attempts - task.attempt == 1,
+             'canary-booked-checkpoint-or-turn-unverified')
+    _runtime(task, record, Path(read['shadow']))
+    _require(type(seconds) is int and 15 <= seconds <= record['budget_seconds']
+             and type(expires_at) is int and booking['due_at'] < expires_at <= task.contract.expires_at,
+             'canary-approval-budget-or-expiry-invalid')
+    return {'task': key(task)[0], 'generation': key(task)[1], 'booked_revision': revision,
+            'booked_snapshot': row['state_digest'], 'checkpoint': task.checkpoint_digest,
+            'binding': read['binding'], 'request_scope': read['request'],
+            'thread': task.binding.session_id, 'denied_turn': record['denied_turn'], 'wake': wake, 'booked_at': event['at'],
+            'read_due_at': booking['due_at'], 'read_expires_at': read['expires_at'], 'reset_hint': read['reset_hint'],
+            'turns': 1, 'seconds': seconds, 'expires_at': expires_at}
+
+
+def _grants(store, task):
+    return store.db.execute('SELECT id FROM grants WHERE task_id=? AND generation=? AND kind=? LIMIT 2',
+                            (*key(task), GRANT_KIND)).fetchall()
+
+
+def operator_approval(store, task, *, revision, seconds, expires_at, confirmation):
+    """Preview or record local consent for the currently booked read Wake. No provider I/O."""
+    with store._transaction(write=confirmation is not None):
+        current = store._load(key(task))
+        _require(current == task and current.revision == revision and current.wake_ref is not None,
+                 'canary-booking-changed')
+        record = _checkpoint(store, current)
+        scope = _approval_scope(store, current, record, revision, seconds, expires_at)
+        now = timestamp()
+        _require(scope['wake'] == current.wake_ref and current.updated_at <= now < scope['read_due_at']
+                 and not _grants(store, current)
+                 and not store._row('SELECT 1 FROM leases WHERE task_id=? AND generation=?', key(current)),
+                 'canary-approval-requires-an-unclaimed-future-wake')
+        approval = _hash(canonical(scope))
+        if confirmation is not None:
+            _require(confirmation == approval, 'separate-canary-confirmation-required')
+            grant = f'live-canary:{approval}:{revision}:{seconds}:{expires_at}:{now}'
+            store.db.execute('INSERT INTO grants VALUES(?,?,?,?)', (grant, *key(current), GRANT_KIND))
+        return {'state': 'approved' if confirmation is not None else 'preview',
+                'approval': approval, 'live_execution_enabled': LIVE_CANARY_ENABLED, **scope}
+
+
+def _approved_scope(store, task, record, now):
+    grants = _grants(store, task)
+    _require(len(grants) == 1, 'separate-canary-confirmation-required')
+    parsed = re.fullmatch(r'live-canary:([a-f0-9]{64}):(\d{1,19}):(\d{1,3}):(\d{1,19}):(\d{1,19})', grants[0]['id'])
+    _require(parsed is not None, 'canary-approval-corrupt')
+    approval, revision, budget, expires_at, issued_at = parsed.groups()
+    scope = _approval_scope(store, task, record, int(revision), int(budget), int(expires_at))
+    _require(approval == _hash(canonical(scope)) and scope['booked_at'] <= int(issued_at) < scope['read_due_at']
+             and int(issued_at) <= now < scope['expires_at'], 'canary-approval-expired-or-changed')
+    return approval, scope
+
+
+def _fresh_advisory(task, root, pin, receipt, scope, now):
+    _require(now < min(scope['expires_at'], scope['read_expires_at'], task.contract.expires_at),
+             'canary-authorization-window-closed')
+    with closing(ShadowObserver(root / 'advisory.db')) as observer:
+        sample = observer._load(now)
+        _require(_matched(sample, pin) and sample.received_at is not None
+                 and scope['read_due_at'] <= sample.received_at <= receipt['event']['at'] <= now
+                 and receipt['reset_hint'] < sample.received_at
+                 and now - sample.received_at <= MAX_LOCAL_ADVISORY_AGE
+                 and fingerprint(sample) == receipt['read_fingerprint']
+                 and advisory_verdict(observer.view(now), verified=True) == 'advisory-observed',
+                 'canary-advisory-denied-stale-or-unverified')
 
 
 def _eligible(store, expected, now):
@@ -30,40 +110,34 @@ def _eligible(store, expected, now):
     _require(task == expected and task.wake_ref is None and task.attempt < task.contract.max_attempts
              and now < task.contract.expires_at, 'canary-authorization-revoked-or-exhausted')
     record = _checkpoint(store, task)
-    _require(record['continuity'].get('canary_turns') == 1, 'canary-not-approved-at-task-start')
-    row = store._row('SELECT payload,payload_digest FROM journal WHERE task_id=? AND generation=? AND revision=?',
-                     (*key(task), task.revision))
-    _require(row and _hash(row['payload']) == row['payload_digest'], 'canary-advisory-receipt-corrupt')
-    receipt = json.loads(row['payload'])
-    _require(receipt['event']['evidence_ref'] == 'live-continuity:advisory-observed'
-             and receipt.get('checkpoint') == task.checkpoint_digest
-             and receipt['reset_hint'] < now < receipt['read_expires_at']
-             and record['continuity']['quota_reads'] == 1, 'canary-live-advisory-required')
-    _require(not store._row("SELECT 1 FROM journal WHERE task_id=? AND generation=? "
-                           "AND json_extract(payload, '$.event.action')=?", (*key(task), Action.CANARY_TURN.value)),
-             'canary-already-consumed')
+    approval, scope = _approved_scope(store, task, record, now)
+    rows = store._history(task)
+    revision = scope['booked_revision']
+    _require(task.revision == revision + 2, 'canary-approved-wake-transition-required')
+    retired, receipt = (json.loads(row['payload']) for row in rows[revision + 1:])
+    _require(retired['event']['action'] == Action.RETIRE_OBSERVATION.value
+             and retired['event']['evidence_ref'] == 'live-advisory-read-consumed'
+             and receipt['event']['action'] == Action.AUDIT_CONTINUITY.value
+             and receipt['event']['evidence_ref'] == 'live-continuity:advisory-observed'
+             and receipt.get('wake') == scope['wake'] and receipt.get('checkpoint') == scope['checkpoint']
+             and receipt.get('read_expires_at') == scope['read_expires_at']
+             and receipt.get('reset_hint') == scope['reset_hint'],
+             'canary-live-advisory-required')
     _require(not store._row('SELECT 1 FROM leases WHERE task_id=? AND generation=?', key(task)),
              'canary-read-lease-still-active')
     shadow = Path(record['session_root']) / 'advisory.db'
     pin, root = _runtime(task, record, shadow)
-    with closing(ShadowObserver(shadow)) as observer:
-        sample = observer._load(now)
-        _require(_matched(sample, pin) and sample.received_at is not None
-                 and receipt['reset_hint'] < sample.received_at <= now
-                 and now - sample.received_at <= MAX_LOCAL_ADVISORY_AGE
-                 and fingerprint(sample) == receipt['read_fingerprint']
-                 and advisory_verdict(observer.view(now), verified=True) == 'advisory-observed',
-                 'canary-advisory-denied-stale-or-unverified')
-    return record, pin, root
+    _fresh_advisory(task, root, pin, receipt, scope, now)
+    return record, pin, root, approval, scope, receipt
 
 
-def _reserve(store, expected, now, confirmation):
+def _reserve(store, expected, now):
     with store._transaction():
-        _eligible(store, expected, now)
-        _require(confirmation == fingerprint(expected), 'separate-canary-confirmation-required')
-        event = _event(expected, Action.CANARY_TURN, now, evidence_ref='live-canary:' + confirmation)
-        return store._commit(expected, reduce(expected, event), 'event',
-                             canonical({'event': asdict(event), 'due_at': None}))
+        _, _, _, approval, scope, receipt = _eligible(store, expected, now)
+        event = _event(expected, Action.CANARY_TURN, now, evidence_ref='live-canary:' + approval)
+        reserved = store._commit(expected, reduce(expected, event), 'event',
+                                 canonical({'event': asdict(event), 'due_at': None}))
+        return reserved, scope, receipt
 
 
 class CanaryRun(NativeRun):
@@ -97,19 +171,19 @@ def _recover_history(run, thread, capture, denied_turn, *, resumed):
     run.verified_turns = [(turn['id'], digest(encoded(turn))) for turn in thread['turns']]
 
 
-async def _execute(run, expected, record, pin, binary, auth, confirmation):
+async def _execute(run, expected, record, pin, binary, auth):
     root, profile = run.root, pin['profile']
     _require(re.fullmatch(r'verification-[a-z0-9_]{8}', pin['scratch']) is not None,
              'canary-verifier-path-unverified')
     run.scratch = root / pin['scratch']
     run.scratch.mkdir(mode=0o700)
     try:
-        return await _resume(run, expected, record, pin, binary, auth, profile, confirmation)
+        return await _resume(run, expected, record, pin, binary, auth, profile)
     finally:
         shutil.rmtree(run.scratch)
 
 
-async def _resume(run, expected, record, pin, binary, auth, profile, confirmation):
+async def _resume(run, expected, record, pin, binary, auth, profile):
     store, root = run.store, run.root
     command, environment, config = server_command(binary, root, auth)
     capture = store.capture_evidence(*key(expected))
@@ -132,11 +206,13 @@ async def _resume(run, expected, record, pin, binary, auth, profile, confirmatio
         verify_profile_unchanged(config.parent, profile)
         _require(run.snapshot(capture.manifest) == capture.manifest, 'canary-workspace-changed-before-turn')
         run.remaining()
-        run.task = _reserve(store, expected, timestamp(), confirmation)
+        run.task, scope, receipt = _reserve(store, expected, timestamp())
+
         def recheck_runtime():
             verify_profile_unchanged(config.parent, profile)
             _require(authority_ref(auth) == expected.binding.account_ref and authority_ref(Path(binary)) ==
                      pin['binary_identity'], 'canary-runtime-changed-before-send')
+            _fresh_advisory(expected, root, pin, receipt, scope, timestamp())
 
         outcome, history = await run.run_turn(server, reserved=recheck_runtime)
         current = run.commit_terminal()
@@ -160,24 +236,23 @@ async def _resume(run, expected, record, pin, binary, auth, profile, confirmatio
                   evidence_ref='native-manifest:' + fingerprint(manifest))
 
 
-def execute_approved(database, task_id, generation, confirmation):
+def execute_approved(database, task_id, generation):
     """Internal entry point. A live Advisory callback has no access to this lane."""
     _require(LIVE_CANARY_ENABLED, 'live-experimental-canary-disabled')
     with closing(OfflineTaskStore(database, existing_only=True)) as store, owner(database) as free:
         _require(free, 'another-experimental-controller-active')
         task = store.get(task_id, generation)
-        _require(confirmation == fingerprint(task), 'separate-canary-confirmation-required')
         with store._transaction(write=False):
-            record, pin, root = _eligible(store, task, timestamp())
+            record, pin, root, _, scope, _ = _eligible(store, task, timestamp())
         now = timestamp()
-        budget = min(record['budget_seconds'], task.contract.expires_at - now)
+        budget = min(scope['seconds'], scope['expires_at'] - now, task.contract.expires_at - now)
         _require(budget > 5, 'canary-runtime-budget-exhausted')
         run = CanaryRun(store, record | {'budget_seconds': budget}, root, expiry=now + budget)
         run.task, run.thread_id = task, task.binding.session_id
 
         async def start(run, _task_id, _binary, _auth):
             binary, auth = _verify_runtime(pin, root)
-            return await _execute(run, task, record, pin, binary, auth, confirmation)
+            return await _execute(run, task, record, pin, binary, auth)
 
         result = run_owned(run, task_id, None, None, start)
         if 'failure' in result and store.get(*key(task)) == task:

@@ -628,7 +628,7 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual(result['state'], 'waiting', result)
         return result, fixture, self.integrated_stamp
 
-    def live_continuity_fixture(self, *, initial_permission=None):
+    def live_continuity_fixture(self, *, initial_permission=None, scheduled_permission=None):
         from continuum.quota_observer import AccountReadGrant, ShadowObserver
         from continuum.systemd_wake import SystemdWake, unit_id
         from experiments.live import native_live_continuity as live
@@ -650,8 +650,9 @@ class NativeWorkspaceTests(unittest.TestCase):
             ticket = observer.claim_advisory(grant, now, **routing)
             data = quota_result(short=100 if len(calls) == 1 else 1, long=5,
                                 short_reset=now + 200, long_reset=now + 400)
-            if len(calls) == 1 and initial_permission is not None:
-                data['ordinaryUsageAllowed'] = initial_permission
+            permission = initial_permission if len(calls) == 1 else scheduled_permission
+            if permission is not None:
+                data['ordinaryUsageAllowed'] = permission
             else:
                 data.pop('ordinaryUsageAllowed', None)
             self.assertTrue(observer.ingest_advisory(ticket, grant, data, now, **routing))
@@ -697,6 +698,33 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.enterContext(patch.object(live, 'timestamp', return_value=due.now))
         return observed['task'], (self.db, unit_id(ticket), stamp, due), calls, account, ticket
 
+    def preapprove_canary(self, task_id, ticket, *, valid_after_due=120):
+        from continuum.systemd_wake import SystemdWake
+        expires_at = ticket.due_at + valid_after_due
+        command = ['canary-approval', '--task', task_id, '--generation', '1',
+                   '--revision', str(ticket.revision), '--seconds', '30',
+                   '--expires-at', str(expires_at)]
+        with patch('experiments.live.native_canary.timestamp', return_value=ticket.due_at):
+            self.assertEqual(self.cli(command + ['--preview']), (1, None))
+        with patch('experiments.live.native_canary.timestamp', return_value=ticket.due_at - 1):
+            code, preview = self.cli(command + ['--preview'])
+            self.assertEqual(code, 0)
+            self.assertEqual((preview['booked_revision'], preview['checkpoint'], preview['wake'],
+                              preview['turns'], preview['seconds'], preview['expires_at'],
+                              preview['live_execution_enabled']),
+                             (ticket.revision, ticket.checkpoint_digest, ticket.wake_id, 1, 30, expires_at, False))
+            self.assertEqual(self.cli(command + ['--approve', 'wrong']), (1, None))
+            changed = ['31' if arg == '30' else arg for arg in command]
+            self.assertEqual(self.cli(changed + ['--approve', preview['approval']]), (1, None))
+            code, confirmed = self.cli(command + ['--approve', preview['approval']])
+            self.assertEqual((code, confirmed['state']), (0, 'approved'))
+            self.assertEqual(self.cli(command + ['--approve', preview['approval']]), (1, None))
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            self.assertEqual(SystemdWake(store, observation_only=True).scheduler._entry(task, ticket.due_at)[0],
+                             ticket)
+        return preview
+
     def test_live_callback_and_approved_canary_use_disjoint_authority(self):
         from continuum.lifecycle import Action
         from continuum.portability import fingerprint
@@ -705,6 +733,7 @@ class NativeWorkspaceTests(unittest.TestCase):
         from experiments.live import native_canary as canary, native_live_continuity as live
 
         task_id, args, calls, account, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
         self.assertIn('--property=TimeoutStartSec=29s', live._systemd_command(ticket, args[2], self.db))
         self.assertEqual(live.callback(*args), 'advisory-observed')
         self.assertEqual(live.callback(*args), 'wake-unavailable')
@@ -721,7 +750,7 @@ class NativeWorkspaceTests(unittest.TestCase):
                 self.assertIsNone(sample['ordinary_usage_allowed'])
                 self.assertIsNone(sample['eligible_to_resume'])
             with self.assertRaisesRegex(ContractError, 'disabled'):
-                canary.execute_approved(db, task_id, 1, fingerprint(task))
+                canary.execute_approved(db, task_id, 1)
             with self.assertRaisesRegex(ContractError, 'separate atomic execution'):
                 store.apply(canary._event(task, Action.CANARY_TURN, args[-1].now,
                                           evidence_ref='live-canary:' + fingerprint(task)))
@@ -756,11 +785,9 @@ class NativeWorkspaceTests(unittest.TestCase):
               patch('experiments.live.experimental_runtime.timestamp', return_value=args[-1].now),
               patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)),
               patch.object(native, 'running_server', new=transport)):
-            with self.assertRaisesRegex(ContractError, 'separate-canary'):
-                canary.execute_approved(db, task_id, 1, 'wrong')
-            completed = canary.execute_approved(db, task_id, 1, fingerprint(task))
+            completed = canary.execute_approved(db, task_id, 1)
             with self.assertRaises(ContractError):
-                canary.execute_approved(db, task_id, 1, fingerprint(task))
+                canary.execute_approved(db, task_id, 1)
         self.assertEqual(completed['state'], 'completed', completed)
         self.assertEqual([method for method, _ in replies].count('turn/start'), 1)
         self.assertEqual([method for method, _ in replies].count('command/exec'), 1)
@@ -771,11 +798,59 @@ class NativeWorkspaceTests(unittest.TestCase):
             self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
 
     def test_live_callback_retains_unresolved_denial_and_ceases_on_replay(self):
-        from experiments.live import native_live_continuity as live
-        _task_id, args, calls, _, _ = self.live_continuity_fixture(initial_permission=False)
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, calls, _, ticket = self.live_continuity_fixture(initial_permission=False)
+        self.preapprove_canary(task_id, ticket)
         self.assertEqual(live.callback(*args), 'advisory-denied')
         self.assertEqual(live.callback(*args), 'wake-unavailable')
         self.assertEqual(len(calls), 2)
+        with closing(OfflineTaskStore(self.db)) as store:
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, store.get(task_id, 1), args[-1].now)
+
+    def test_live_explicit_denial_blocks_a_preapproved_canary(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture(scheduled_permission=False)
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-denied')
+        with closing(OfflineTaskStore(self.db)) as store:
+            with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
+                canary._reserve(store, store.get(task_id, 1), args[-1].now)
+
+    def test_stale_advisory_blocks_an_unexpired_canary_approval(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            canary._eligible(store, task, args[-1].now + 60)
+            with self.assertRaisesRegex(ContractError, 'advisory-denied-stale-or-unverified'):
+                canary._reserve(store, task, args[-1].now + 61)
+            self.assertEqual(store.get(task_id, 1), task)
+
+    def test_expired_canary_approval_blocks_a_fresh_advisory(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket, valid_after_due=15)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'approval-expired-or-changed'):
+                canary._reserve(store, task, args[-1].now + 15)
+            self.assertEqual(store.get(task_id, 1), task)
+
+    def test_successful_read_cannot_supply_missing_canary_approval(self):
+        from experiments.live import native_canary as canary, native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        with closing(OfflineTaskStore(self.db)) as store:
+            task = store.get(task_id, 1)
+            with self.assertRaisesRegex(ContractError, 'confirmation-required'):
+                canary._reserve(store, task, args[-1].now)
+            with self.assertRaisesRegex(ContractError, 'booking-changed'):
+                canary.operator_approval(store, task, revision=ticket.revision, seconds=30,
+                                         expires_at=ticket.due_at + 120, confirmation=None)
 
     def test_live_callback_expiry_retires_wake_without_a_read(self):
         from experiments.live import native_live_continuity as live
@@ -789,9 +864,9 @@ class NativeWorkspaceTests(unittest.TestCase):
             self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
 
     def test_live_callback_response_loss_consumes_permission_and_creates_no_candidate(self):
-        from continuum.portability import fingerprint
         from experiments.live import native_canary as canary, native_live_continuity as live
-        task_id, args, calls, _, _ = self.live_continuity_fixture()
+        task_id, args, calls, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
         with patch.object(live, 'observe', side_effect=TimeoutError) as attempt:
             self.assertEqual(live.callback(*args), 'advisory-read-unverified')
             self.assertEqual(live.callback(*args), 'wake-unavailable')
@@ -800,7 +875,7 @@ class NativeWorkspaceTests(unittest.TestCase):
         with closing(OfflineTaskStore(self.db)) as store:
             task = store.get(task_id, 1)
             with self.assertRaisesRegex(ContractError, 'live-advisory-required'):
-                canary._reserve(store, task, args[-1].now, fingerprint(task))
+                canary._reserve(store, task, args[-1].now)
             self.assertEqual(task.attempt, 1)
 
     def test_integrated_fixture_reopens_after_foreground_expiry_and_consumes_one_canary(self):

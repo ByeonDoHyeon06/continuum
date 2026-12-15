@@ -278,7 +278,7 @@ def callback(database, identifier, projected, current):
                 now = timestamp()
                 verdict = advisory_verdict(observer.view(now), verified=True)
                 _audit(store, consumed, now, verdict, live=True, read_fingerprint=fingerprint(sample),
-                       checkpoint=consumed.checkpoint_digest, reset_hint=grant['reset_hint'],
+                       checkpoint=consumed.checkpoint_digest, wake=ticket.wake_id, reset_hint=grant['reset_hint'],
                        read_expires_at=grant['expires_at'])
             except ERRORS:
                 verdict = 'advisory-read-unverified'

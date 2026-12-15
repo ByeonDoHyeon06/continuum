@@ -30,6 +30,8 @@ The [Integrated Continuity rehearsal](design/integrated-continuity-rehearsal.md)
 
 The [approved directory development trial](../evidence/live/native-workspace/directory-development.md) completed the requested recovery guidance change with one native Turn and immutable verification. The [first scheduled account Advisory](../evidence/live/scheduled-quota/advisory-first.md) fired its synthetic Wake and then stopped before any quota RPC because the service could not resolve Codex. The [authorized retry](../evidence/live/scheduled-quota/advisory-retry.md) passed with one real read using a pinned executable, the same account, persisted Advisory, duplicate fencing and cleanup. Native Runtime now has an explicit authenticated foreground and read-only observation opt-in. The [native-profile no-inference preflight](../evidence/live/native-workspace/canary-native-preflight.json) confirmed exact Thread recovery with unchanged settings. A natural-limit task has yet to exercise end-to-end scheduled observation. The separate one-shot Canary execution path is fixture-verified and disabled for real execution. The release gates and M6.2 NO-GO remain in force.
 
+[First live Integrated Continuity use](../evidence/live/native-workspace/first-integrated.md) completed a real development task in one authenticated foreground Turn with an exact Thread, 14 immutable tests and four independent preview checks. The second slot was reserved and unused. No natural limit occurred, so there were no quota reads, timer or Canary. The preview improvement is preserved as an isolated candidate patch. The natural-limit path and release gates remain open.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

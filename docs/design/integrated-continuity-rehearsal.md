@@ -17,6 +17,14 @@ python3 -m continuum run-native --preview 'Improve the operator status diagnosti
 
 This is an example preview. Use the actual task request, paths and independent test. Re-run without `--preview` and confirm the exact preview once. In a noninteractive shell, pass its digest using `--approve`. `continuum status --task <task>` reports the two deadlines, remaining allowances, nearest observation, last durable result, and manual recovery. `continuum cancel --task <task> --confirm` revokes the exact SQLite task and stops its projected timer when available. `continuum status --task <task> --recovery` verifies and identifies the stored workspace and exact Thread for manual inspection.
 
+## Reuse project defaults
+
+For regular development, run from the chosen source repository, select a committed base and pass the request, an exact file list, committed read-only context and an immutable named unittest verifier. Set foreground time, total Turns and overall lifetime separately. Review the resolved permission profile and choose quota opt-ins for this task. The authenticated preview exposes `foreground_turn_limit` alongside the total Turn cap and any reserved Canary slot. Normal completion ends the run. A verified natural limit leaves a checkpoint to inspect through private recovery status and can schedule the already approved one-shot read. Edits remain in the managed checkout for review and integration.
+
+The command is long because it combines reusable project information with task-specific scope and authorization. Today a local shell array can hold a project's recurring flags for `--context`, `--test`, `--min-tests`, `--seconds` and `--max-turns`. Choose the repository with the current directory. Supply `--change`, `--require-text` and observation opt-ins for the actual task. Pass those same arguments to the existing preview and explicit approval steps.
+
+An explicitly loaded project profile would be a reasonable next convenience layer for `run-native`. A profile would nominate the source workspace, a ceiling of exact file paths, committed context, named verifier, foreground budget, total Turn cap, overall lifetime and the quota observations the project normally requests. Use a strict data-only TOML schema with a single resolved source, a named unittest and bounded numeric and path fields. Task-specific file selections must be a subset of the profile ceiling. CLI overrides can narrow the profile. Broader scope requires a separately reviewed profile change. Keep the actual request, completion checks and observation consent task-specific. An observation preference can appear in the preview, and live quota reads still require explicit consent. Keep activation flags, approval digests, credentials, model and account routing, arbitrary shell commands and Canary execution authority outside the profile. The canonical preview must show the final resolved scope, permissions and budget and remain the input to the same explicit approval. This proposal preserves the current execution and storage paths.
+
 ## From a terminal limit to scheduled observation
 
 1. App Server must report an exact final `usageLimitExceeded` on the owned Thread and Turn. Verify the durable terminal, idle state, settled file receipts and Git manifest. Store the existing recovery checkpoint and shut down the foreground App Server before starting any quota read.
@@ -36,7 +44,28 @@ The initial `--allow-canary` flag retains one slot from the task's total Turn li
 
 A signed-out, network-isolated native-profile run on Codex 0.172.0 reopened the exact persistent Thread with unchanged effective config and binding fields. It used injected history, zero model Turns and zero quota RPCs. The authenticated natural-limit checkpoint and actual completion remain live validation items. [Redacted native-profile preflight](../../evidence/live/native-workspace/canary-native-preflight.json), [Codex App Server protocol](https://developers.openai.com/codex/app-server/), [systemd timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
 
+### Keep approval separate from the 60-second evidence window
+
+The read callback timestamps the receipt and closes the read authority. Current Canary admission requires an unchanged fresh Shadow sample received no more than 60 seconds earlier, inside the original read authorization and task lifetime. The execution worker also needs time to open App Server, verify identity and configuration, recover the same Thread, and reserve the one attempt. Waiting for a human to review the new Advisory first can consume the entire window. A sample that ages out leaves the checkpoint in manual recovery. It does not grant a new observation.
+
+For the first real Canary, request separate candidate-specific approval once a verified natural-limit checkpoint exists and before the authorized scheduled read. Bind the approval to the checkpoint, booked revision, account, Thread, failed Turn, original request and settings, remaining Turn slot, execution budget, separate expiry and canonical Wake. Hold that approval in the existing SQLite grants table so the exact read Wake and its task revision stay intact. The callback publishes the observation to the journal. A separate execution worker can recover the persisted grant across exactly that Wake's retirement and successful Advisory receipt, check observation freshness at reservation and directly before sending, and submit at most one Turn. If any check, timing requirement or receipt fails, leave manual recovery without another automatic read or attempt. The first live task completed normally, so there is no candidate to approve.
+
+For a future verified checkpoint whose read is booked, the local consent interface is:
+
+```sh
+python3 -m continuum canary-approval --task TASK --generation GENERATION --revision BOOKED_REVISION \
+  --seconds EXECUTION_SECONDS --expires-at UTC_EPOCH_SECONDS --preview
+```
+
+Review the private preview and substitute `--approve PREVIEW_DIGEST` for `--preview` with the same arguments. Use `--db` if the task uses a private nondefault database. The confirmation must be recorded before the booked read becomes due. The approval expires independently of the 60-second sample window and cannot outlive the original task. The resumed execution and its verification must fit the approved execution budget and absolute deadline. The command records a local grant. Actual Canary dispatch remains disabled and the read service only records an observation.
+
+The offline Native Runtime fixture reopens SQLite after the local approval, processes the exact booked read, and admits one fake Turn from the existing grant. It also checks duplicate approval and dispatch, changed approval data, a fresh Advisory after grant expiry, an unexpired grant with an Advisory older than 60 seconds, explicit and unresolved denials, and read response loss. Reproduce with `python3 -m unittest discover -s tests -p test_native_workspace.py`.
+
+For a later unattended mode, validate the same separation with the user's initial one-time consent and a separately reviewed activation policy. Bind the original consent to the eventual verified checkpoint and allowed state transitions. Keep the read Lease incapable of dispatch and the execution reservation single-use. The 60-second wall-clock bound applies to admission, with completion independently checked under the task budget. This is a proposal for activation review.
+
 ## First integrated use
+
+The [first live run](../../evidence/live/native-workspace/first-integrated.md) completed a real development improvement on one foreground Turn with a reserved second slot. It confirmed normal completion on the authenticated opt-in path. No natural limit or scheduled observation occurred.
 
 - Choose one development task that is useful independently of the experiment. Fix the original Git revision, editable files, immutable test, approved model and reasoning, foreground duration, and total expiry. For a first candidate, propose one Thread, at most two total requested Turns, at most 180 seconds of foreground execution, at most one initial read and one scheduled read, 30 seconds per read, zero automatic retries, and no live Canary. Keep user-level scheduling and the existing auth. Normal foreground completion ends the experiment.
 - If a legitimate usage limit occurs, preserve the exact terminal Turn and checkpoint. Use the approved reads only when the account and time window can be verified. Confirm the foreground process exit, current read Wake, fresh callback, persisted result and cleanup. Leave rollover and model availability unknown unless evidence covers them.

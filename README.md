@@ -55,6 +55,8 @@ python3 -m continuum run-native --preview 'Add a manual recovery status hint.' \
 
 미리보기는 모델 Turn을 실행하지 않습니다. 실제 실행하려면 `--preview`를 제거하고 표시된 실행 범위를 검토한 뒤 `run`을 입력해 승인합니다. 기본 모드는 독립 Thread 하나, 모델 Turn 하나, 지정된 파일 범위와 테스트 명령 하나로 제한됩니다. [PR #38](https://github.com/ByeonDoHyeon06/continuum/pull/38)의 실험용 옵션 `--max-turns 2`는 같은 Thread에서 독립 검증이 미충족 조건을 확인한 경우에만 두 번째 Turn을 허용합니다. 모델의 셸 실행, 네트워크, 외부 서비스 변경, 권한 확대, 자동 커밋 및 Push는 지원하지 않습니다. 결과는 격리 작업 공간에 남으며 원본 체크아웃에 자동 반영되지 않습니다.
 
+Experimental Continuity를 명시적으로 선택하면 승인 미리보기에 전경 Turn 한도와 전체 유효기간이 표시됩니다. 재개용으로 남겨 둔 슬롯은 전경에서 사용할 수 없습니다. 자연 제한이 확인되면 승인된 범위에서 체크포인트와 읽기 전용 관측을 준비합니다. 실제 Canary는 비활성입니다. [사용 절차와 프로젝트별 설정 검토](docs/design/integrated-continuity-rehearsal.md)
+
 ### 작업 관리
 
 ```bash
@@ -72,7 +74,7 @@ python3 -m continuum status --task TASK_ID --recovery
 
 ## 검증 현황
 
-아래 상태는 2026년 12월 13일 기준입니다. 기본 실행 경로는 PR #36에서 병합됐으며, 복수 Turn Pilot은 별도의 실험 브랜치에서 검증했습니다. 실환경 검증 범위는 각 기록의 승인된 격리 실험에 한정됩니다.
+아래 상태는 2026년 12월 15일 기준입니다. 기본 실행 경로는 PR #36에서 병합됐으며, 복수 Turn Pilot은 별도의 실험 브랜치에서 검증했습니다. 실환경 검증 범위는 각 기록의 승인된 격리 실험에 한정됩니다.
 
 | 기능 | 상태 | 근거 |
 | --- | --- | --- |
@@ -88,7 +90,7 @@ python3 -m continuum status --task TASK_ID --recovery
 | Pilot 개발 과제 완료 | 실패 · 독립 검증에서 상태 계약 오류 확인 | [실패 분석](evidence/live/native-workspace/first-pilot-follow-up.md) |
 | 터미널 종료 이후 사용자 타이머 | 실환경 검증 (합성 Wake 한 건) | [터미널 종료 실험](evidence/live/systemd/terminal-close.md) |
 | 계정 단위 Advisory | 실환경 검증 · 계정 일치, 읽기 전용 조회 1회 | [Advisory 실측](evidence/live/quota-performance/account-advisory.md) |
-| 실험용 Continuity | 합성 Wake의 실제 Advisory 예약 조회 통과 · 자연 제한부터 재개까지는 미검증 · Canary 비활성 | [예약 실측](evidence/live/scheduled-quota/advisory-retry.md), [실행 범위](docs/design/integrated-continuity-rehearsal.md) |
+| 실험용 Continuity | 실제 개발 과제 1 Turn 정상 완료 · 합성 Wake로 실제 Advisory 예약 조회 통과 · 자연 제한 이후 경로 미검증 · Canary 비활성 | [첫 통합 실사용](evidence/live/native-workspace/first-integrated.md), [예약 실측](evidence/live/scheduled-quota/advisory-retry.md) |
 
 ### 실측 기록
 
