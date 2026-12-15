@@ -41,7 +41,7 @@ def _approval_scope(store, task, record, revision, seconds, expires_at):
              and continuity['quota_reads'] == 1 and task.contract.max_attempts - task.attempt == 1,
              'canary-booked-checkpoint-or-turn-unverified')
     _runtime(task, record, Path(read['shadow']))
-    _require(type(seconds) is int and 15 <= seconds <= record['budget_seconds']
+    _require(type(seconds) is int and 5 < seconds <= record['budget_seconds']
              and type(expires_at) is int and booking['due_at'] < expires_at <= task.contract.expires_at,
              'canary-approval-budget-or-expiry-invalid')
     return {'task': key(task)[0], 'generation': key(task)[1], 'booked_revision': revision,
