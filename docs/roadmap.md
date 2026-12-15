@@ -32,6 +32,8 @@ The [approved directory development trial](../evidence/live/native-workspace/dir
 
 [First live Integrated Continuity use](../evidence/live/native-workspace/first-integrated.md) completed a real development task in one authenticated foreground Turn with an exact Thread, 14 immutable tests and four independent preview checks. The second slot was reserved and unused. No natural limit occurred, so there were no quota reads, timer or Canary. The preview improvement is preserved as an isolated candidate patch. The natural-limit path and release gates remain open.
 
+The [offline Canary Worker handoff](../evidence/live/native-workspace/canary-worker-offline.md) verifies a separate process reopening the exact booked revision after the Advisory read, with one existing execution reservation and independent completion on a replaced provider. Live Canary remains disabled. Use the [operation and natural-limit guide](design/integrated-continuity-rehearsal.md) for necessary development work, and keep the natural-limit live gate and M6.2 NO-GO open.
+
 ## Milestones
 
 | ID | Target | Depends on | Status | Exit summary |

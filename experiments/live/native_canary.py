@@ -1,14 +1,16 @@
 """Single-use execution lane for an independently approved Experimental Canary."""
 
+import argparse
 from contextlib import closing
 from dataclasses import asdict
 import json
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 
 from continuum.codec import canonical
-from continuum.lifecycle import Action, State, reduce
+from continuum.lifecycle import Action, ContractError, State, reduce
 from continuum.portability import fingerprint
 from continuum.quota_observer import ShadowObserver
 from continuum.store import OfflineTaskStore, _hash
@@ -236,12 +238,14 @@ async def _resume(run, expected, record, pin, binary, auth, profile):
                   evidence_ref='native-manifest:' + fingerprint(manifest))
 
 
-def execute_approved(database, task_id, generation):
-    """Internal entry point. A live Advisory callback has no access to this lane."""
+def execute_approved(database, task_id, generation, booked_revision):
+    """Reopen the exact handoff. The identifier conveys no execution authority."""
     _require(LIVE_CANARY_ENABLED, 'live-experimental-canary-disabled')
     with closing(OfflineTaskStore(database, existing_only=True)) as store, owner(database) as free:
         _require(free, 'another-experimental-controller-active')
         task = store.get(task_id, generation)
+        _require(type(booked_revision) is int and booked_revision > 0 and task.revision == booked_revision + 2,
+                 'canary-handoff-revision-mismatch')
         with store._transaction(write=False):
             record, pin, root, _, scope, _ = _eligible(store, task, timestamp())
         now = timestamp()
@@ -260,3 +264,27 @@ def execute_approved(database, task_id, generation):
             blocked = change(store, task, Action.BLOCK, evidence_ref='live-canary-preflight-unverified')
             return result | operator_status(store, blocked)
         return result
+
+
+def main(argv=None):
+    """Private worker boundary for a previously booked Advisory."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--db', required=True, type=Path)
+    parser.add_argument('--task', required=True)
+    parser.add_argument('--generation', required=True, type=int)
+    parser.add_argument('--booked-revision', required=True, type=int)
+    args = parser.parse_args(argv)
+    if not LIVE_CANARY_ENABLED:
+        state = 'disabled'
+    else:
+        try:
+            result = execute_approved(args.db, args.task, args.generation, args.booked_revision)
+            state = result['state']
+        except (ContractError, OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            state = 'blocked'
+    print(json.dumps({'state': state}))
+    return int(state != 'completed')
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

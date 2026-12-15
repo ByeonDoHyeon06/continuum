@@ -725,6 +725,80 @@ class NativeWorkspaceTests(unittest.TestCase):
                              ticket)
         return preview
 
+    def canary_worker_args(self, task_id, booked_revision):
+        return ['--db', str(self.db), '--task', task_id, '--generation', '1',
+                '--booked-revision', str(booked_revision)]
+
+    def run_canary_worker_fixture(self, task_id, booked_revision, now, *, outcome='unfinished'):
+        inputs = self.root / 'canary-transport.json'
+        output = self.root / 'canary-rpc-methods.json'
+        inputs.write_text(json.dumps({'turns': self.server.turns, 'start_receipt': self.start_receipt,
+                                      'account_receipt': self.server.account_receipt, 'auth': str(self.auth)}))
+        output.unlink(missing_ok=True)
+        body = """
+from contextlib import asynccontextmanager
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+from experiments.live import native_canary as canary, native_workspace as native
+from test_native_workspace import NativeScenario
+
+inputs, output, now, outcome, *argv = sys.argv[1:]
+fixture = json.loads(Path(inputs).read_text())
+clock = int(now)
+original_turn = canary.CanaryRun.run_turn
+
+async def run_turn(self, server, *, reserved):
+    global clock
+    if outcome == 'expire-before-send':
+        clock += 2
+    return await original_turn(self, server, reserved=reserved)
+
+@asynccontextmanager
+async def transport(_command, _environment, run, **_kwargs):
+    server = NativeScenario(run, outcome, None)
+    server.turns = deepcopy(fixture['turns'])
+    server.account_receipt = fixture['account_receipt']
+    original_ask = server.ask
+
+    async def ask(method, params, seconds=25):
+        if method == 'thread/resume':
+            server.methods.append((method, params))
+            assert params == {'threadId': run.thread_id}
+            returned = deepcopy(fixture['start_receipt'])
+            returned['thread']['turns'] = deepcopy(server.turns)
+            return returned
+        return await original_ask(method, params, seconds)
+
+    server.ask = ask
+    try:
+        yield server
+    finally:
+        Path(output).write_text(json.dumps([method for method, _ in server.methods]))
+        run.report['server_process_group_empty'] = True
+
+# Every authenticated transport is replaced before opening the worker. Only
+# state and its durable approval come from the original process.
+with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+      patch.object(canary, 'timestamp', side_effect=lambda: clock),
+      patch('experiments.live.experimental_runtime.timestamp', side_effect=lambda: clock),
+      patch.object(canary.CanaryRun, 'run_turn', new=run_turn),
+      patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', Path(fixture['auth']))),
+      patch.object(native, 'running_server', new=transport)):
+    raise SystemExit(canary.main(argv))
+"""
+        project = Path(__file__).resolve().parents[1]
+        process = subprocess.run([sys.executable, '-B', '-c', body, str(inputs), str(output), str(now), outcome,
+                                  *self.canary_worker_args(task_id, booked_revision)],
+                                 env=dict(os.environ, PYTHONPATH=os.pathsep.join((str(project), str(project / 'tests')))),
+                                 cwd=project, capture_output=True, text=True, timeout=10)
+        self.assertIn(process.returncode, (0, 1))
+        methods = json.loads(output.read_text()) if output.exists() else []
+        return process.returncode, json.loads(process.stdout)['state'], methods
+
     def test_live_callback_and_approved_canary_use_disjoint_authority(self):
         from continuum.lifecycle import Action
         from continuum.portability import fingerprint
@@ -732,15 +806,16 @@ class NativeWorkspaceTests(unittest.TestCase):
         from continuum.store import OfflineTaskStore
         from experiments.live import native_canary as canary, native_live_continuity as live
 
-        task_id, args, calls, account, ticket = self.live_continuity_fixture()
+        task_id, args, calls, _, ticket = self.live_continuity_fixture()
         self.preapprove_canary(task_id, ticket)
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now),
+                         (1, 'blocked', []))
         self.assertIn('--property=TimeoutStartSec=29s', live._systemd_command(ticket, args[2], self.db))
         self.assertEqual(live.callback(*args), 'advisory-observed')
         self.assertEqual(live.callback(*args), 'wake-unavailable')
         self.assertEqual(len(calls), 2)
         db = self.db
-        old_turns = deepcopy(self.server.turns)
-        self.assertEqual(len(old_turns), 1)
+        self.assertEqual(len(self.server.turns), 1)
         with closing(OfflineTaskStore(db)) as store:
             task = store.get(task_id, 1)
             record = request_record(store, task)
@@ -750,52 +825,64 @@ class NativeWorkspaceTests(unittest.TestCase):
                 self.assertIsNone(sample['ordinary_usage_allowed'])
                 self.assertIsNone(sample['eligible_to_resume'])
             with self.assertRaisesRegex(ContractError, 'disabled'):
-                canary.execute_approved(db, task_id, 1)
+                canary.execute_approved(db, task_id, 1, ticket.revision)
             with self.assertRaisesRegex(ContractError, 'separate atomic execution'):
                 store.apply(canary._event(task, Action.CANARY_TURN, args[-1].now,
                                           evidence_ref='live-canary:' + fingerprint(task)))
 
-        replies = []
-
-        @asynccontextmanager
-        async def transport(_command, _environment, run, **_kwargs):
-            server = NativeScenario(run, 'unfinished', None)
-            server.turns = deepcopy(old_turns)
-            server.account_receipt = account
-            original_ask = server.ask
-
-            async def ask(method, params, seconds=25):
-                if method == 'thread/resume':
-                    self.assertEqual(params, {'threadId': task.binding.session_id})
-                    return deepcopy(self.start_receipt) | {
-                        'thread': dict(self.start_receipt['thread'], turns=deepcopy(server.turns))}
-                return await original_ask(method, params, seconds)
-
-            server.ask = ask
-            try:
-                yield server
-            finally:
-                replies.extend(server.methods)
-                run.report['server_process_group_empty'] = True
-
-        # Only a fixture changes the activation gate. The same dispatcher
-        # issues one fake Turn and independently checks the original workspace.
-        with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
-              patch.object(canary, 'timestamp', return_value=args[-1].now),
-              patch('experiments.live.experimental_runtime.timestamp', return_value=args[-1].now),
-              patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)),
-              patch.object(native, 'running_server', new=transport)):
-            completed = canary.execute_approved(db, task_id, 1)
-            with self.assertRaises(ContractError):
-                canary.execute_approved(db, task_id, 1)
-        self.assertEqual(completed['state'], 'completed', completed)
-        self.assertEqual([method for method, _ in replies].count('turn/start'), 1)
-        self.assertEqual([method for method, _ in replies].count('command/exec'), 1)
+        project = Path(__file__).resolve().parents[1]
+        disabled = subprocess.run([sys.executable, '-B', '-m', 'experiments.live.native_canary',
+                                   *self.canary_worker_args(task_id, ticket.revision)],
+                                  cwd=project, capture_output=True, text=True, timeout=10)
+        self.assertEqual((disabled.returncode, json.loads(disabled.stdout)), (1, {'state': 'disabled'}))
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision + 1, args[-1].now),
+                         (1, 'blocked', []))
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now + 61),
+                         (1, 'blocked', []))
+        code, state, methods = self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now)
+        self.assertEqual((code, state), (0, 'completed'))
+        self.assertEqual(methods.count('thread/resume'), 1)
+        self.assertEqual(methods.count('turn/start'), 1)
+        self.assertEqual(methods.count('command/exec'), 1)
+        self.assertLess(methods.index('thread/resume'), methods.index('turn/start'))
+        self.assertLess(methods.index('turn/start'), methods.index('command/exec'))
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now),
+                         (1, 'blocked', []))
         with closing(OfflineTaskStore(db)) as store:
             current = store.get(task_id, 1)
             self.assertEqual((current.attempt, current.binding, current.checkpoint_digest),
                              (2, task.binding, task.checkpoint_digest))
             self.assertFalse(store.db.execute('SELECT 1 FROM leases').fetchone())
+
+    def test_canary_worker_refuses_advisory_that_expires_before_send(self):
+        from experiments.live import native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        code, state, methods = self.run_canary_worker_fixture(
+            task_id, ticket.revision, args[-1].now + 59, outcome='expire-before-send')
+        self.assertEqual((code, state), (1, 'blocked'))
+        self.assertEqual(methods.count('thread/resume'), 1)
+        self.assertNotIn('turn/start', methods)
+        with closing(OfflineTaskStore(self.db)) as store:
+            self.assertEqual(store.get(task_id, 1).attempt, 2)
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now + 59),
+                         (1, 'blocked', []))
+
+    def test_canary_worker_keeps_failed_independent_completion_blocked(self):
+        from experiments.live import native_live_continuity as live
+        task_id, args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        self.assertEqual(live.callback(*args), 'advisory-observed')
+        code, state, methods = self.run_canary_worker_fixture(
+            task_id, ticket.revision, args[-1].now, outcome='test-fails')
+        self.assertEqual((code, state), (1, 'blocked'))
+        self.assertEqual(methods.count('turn/start'), 1)
+        self.assertEqual(methods.count('command/exec'), 1)
+        with closing(OfflineTaskStore(self.db)) as store:
+            self.assertIsNone(store.get(task_id, 1).completion_ref)
+        self.assertEqual(self.run_canary_worker_fixture(task_id, ticket.revision, args[-1].now),
+                         (1, 'blocked', []))
 
     def test_live_callback_retains_unresolved_denial_and_ceases_on_replay(self):
         from experiments.live import native_canary as canary, native_live_continuity as live

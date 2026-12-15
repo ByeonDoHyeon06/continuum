@@ -4,6 +4,8 @@
 
 The existing `run-native` preview binds the original request and completion checks to a Git commit, managed checkout, edit paths, read-only context, model, reasoning setting, and permission profile. The foreground deadline bounds the native work and its independent tests. A separate task deadline bounds delayed observation and any proposed Canary.
 
+After PR #39 is in `main`, start from a checkout of the updated branch. `python3 -m continuum setup-status --provider codex --check-local` checks local Python, the pinned Codex CLI and the user systemd manager without authenticating or querying the provider. `python3 -m continuum run-native --help` and `python3 -m continuum canary-approval --help` show the available flags. The setup report leaves authentication unknown. The explicitly approved task checks its existing ChatGPT binding at runtime.
+
 The authenticated observation path requires both `--experimental-continuity` and `--activate-continuity-observation`. Without the activation flag, the continuity options remain a file-only rehearsal and authenticated execution is rejected. Live observation uses the existing file allowlist, network-disabled edit profile, ChatGPT auth, and read-only named unittest verifier. Directory scope and model shell remain outside this mode.
 
 ```sh
@@ -23,6 +25,20 @@ For regular development, run from the chosen source repository, select a committ
 
 The command is long because it combines reusable project information with task-specific scope and authorization. Today a local shell array can hold a project's recurring flags for `--context`, `--test`, `--min-tests`, `--seconds` and `--max-turns`. Choose the repository with the current directory. Supply `--change`, `--require-text` and observation opt-ins for the actual task. Pass those same arguments to the existing preview and explicit approval steps.
 
+```bash
+cd "$project_checkout"
+defaults=(--context continuum/lifecycle.py
+          --test test_experimental_runtime.py --min-tests 14 --seconds 180 --max-turns 2)
+task=(--change "$edit_path" --require-text "$edit_path=$completion_text")
+observation=(--experimental-continuity --activate-continuity-observation
+             --task-ttl-seconds 612000 --allow-initial-quota-read --allow-quota-read)
+
+python3 -m continuum run-native "$request" "${defaults[@]}" "${task[@]}" "${observation[@]}" --preview
+# To run the reviewed task, repeat the command without --preview and type run.
+```
+
+Choose project flags and an independent test that cover the actual change. The example lifetime covers both the five-hour and seven-day quota windows. Include `--allow-canary` only when intentionally reserving a Turn for later candidacy. In the example that leaves one foreground Turn. For a task that does not need quota observation, omit the entire observation array.
+
 An explicitly loaded project profile would be a reasonable next convenience layer for `run-native`. A profile would nominate the source workspace, a ceiling of exact file paths, committed context, named verifier, foreground budget, total Turn cap, overall lifetime and the quota observations the project normally requests. Use a strict data-only TOML schema with a single resolved source, a named unittest and bounded numeric and path fields. Task-specific file selections must be a subset of the profile ceiling. CLI overrides can narrow the profile. Broader scope requires a separately reviewed profile change. Keep the actual request, completion checks and observation consent task-specific. An observation preference can appear in the preview, and live quota reads still require explicit consent. Keep activation flags, approval digests, credentials, model and account routing, arbitrary shell commands and Canary execution authority outside the profile. The canonical preview must show the final resolved scope, permissions and budget and remain the input to the same explicit approval. This proposal preserves the current execution and storage paths.
 
 ## From a terminal limit to scheduled observation
@@ -33,6 +49,8 @@ An explicitly loaded project profile would be a reasonable next convenience laye
 4. Persist the account Advisory in Shadow and its digest in the task journal. Provider measurement time, model applicability and exact remaining tokens stay unknown. A confirmed account sample leaves execution eligibility unset.
 
 The file-only rehearsal exercises the same lifecycle with fixture replies. The production-shaped callback and its failure paths are also tested with a local protocol fixture. The first live synthetic timer fired but stopped before the RPC because the service could not resolve Codex. The corrected one-shot retry verified a pinned absolute executable, a matching account and an actual Advisory, durable SQLite reload, duplicate blocking and cleanup. A natural limited task has yet to exercise this path. [Offline rehearsal](../../evidence/live/native-workspace/integrated-rehearsal.md), [first live timer](../../evidence/live/scheduled-quota/advisory-first.md), [authorized retry](../../evidence/live/scheduled-quota/advisory-retry.md).
+
+When a natural limit occurs, save the task ID and inspect `status --task TASK` for `state`, `checkpoint_present`, `revision`, `next_recheck_at`, remaining allowances and `last_continuity_outcome`. Use the same `--db` as the run if you supplied one. Use `status --task TASK --recovery` after the Controller exits to inspect the verified checkpoint, exact private Thread and terminal Turn. A missing next recheck means there is no scheduled read to approve. With a scheduled read, use the booked status revision to review and separately approve the candidate before the read is due. The reset hint schedules an observation. A completed Advisory is still an account-level observation, and model availability stays unverified. If the task completes normally, finish without another model or quota call.
 
 ## Approved policy for a separate one-shot Canary
 
@@ -60,6 +78,12 @@ python3 -m continuum canary-approval --task TASK --generation GENERATION --revis
 Review the private preview and substitute `--approve PREVIEW_DIGEST` for `--preview` with the same arguments. Use `--db` if the task uses a private nondefault database. The confirmation must be recorded before the booked read becomes due. The approval expires independently of the 60-second sample window and cannot outlive the original task. The resumed execution and its verification must fit the approved execution budget and absolute deadline. The command records a local grant. Actual Canary dispatch remains disabled and the read service only records an observation.
 
 The offline Native Runtime fixture reopens SQLite after the local approval, processes the exact booked read, and admits one fake Turn from the existing grant. It also checks duplicate approval and dispatch, changed approval data, a fresh Advisory after grant expiry, an unexpired grant with an Advisory older than 60 seconds, explicit and unresolved denials, and read response loss. Reproduce with `python3 -m unittest discover -s tests -p test_native_workspace.py`.
+
+### Separate execution Worker
+
+The durable handoff is the exact task/generation and booked revision, carried through the existing SQLite grant, read retirement and successful Advisory journal entry. The internal Worker accepts that original identity and opens the same private database under the existing Controller ownership lock. It requires exactly the two expected transitions after the booked revision and independently verifies the one-shot grant, correlated receipt and fresh sample. Cancellation, an intervening revision or a live read Lease prevents dispatch. The read service remains read-only and does not launch a Worker. The shipped Worker exits before opening the database while live activation is disabled.
+
+The separate-process fixture used the real Worker entry point and replaced its provider with a local protocol double. It verifies that freshness expiring between reservation and send spends the reservation without sending a Turn. It also verifies that a failed independent check leaves the task blocked. [Offline handoff evidence](../../evidence/live/native-workspace/canary-worker-offline.md)
 
 For a later unattended mode, validate the same separation with the user's initial one-time consent and a separately reviewed activation policy. Bind the original consent to the eventual verified checkpoint and allowed state transitions. Keep the read Lease incapable of dispatch and the execution reservation single-use. The 60-second wall-clock bound applies to admission, with completion independently checked under the task budget. This is a proposal for activation review.
 
