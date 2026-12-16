@@ -4,6 +4,8 @@
 
 The existing `run-native` preview binds the original request and completion checks to a Git commit, managed checkout, edit paths, read-only context, model, reasoning setting, and permission profile. The foreground deadline bounds the native work and its independent tests. A separate task deadline bounds delayed observation and any proposed Canary.
 
+Start from an updated checkout of `main`. `python3 -m continuum setup-status --provider codex --check-local` checks local Python, the pinned Codex CLI and the user systemd manager without authenticating or querying the provider. `python3 -m continuum run-native --help` and `python3 -m continuum canary-approval --help` show the available flags. The setup report leaves authentication unknown. The explicitly approved task checks its existing ChatGPT binding at runtime.
+
 The authenticated observation path requires both `--experimental-continuity` and `--activate-continuity-observation`. Without the activation flag, the continuity options remain a file-only rehearsal and authenticated execution is rejected. Live observation uses the existing file allowlist, network-disabled edit profile, ChatGPT auth, and read-only named unittest verifier. Directory scope and model shell remain outside this mode.
 
 ```sh
@@ -23,6 +25,20 @@ For regular development, run from the chosen source repository, select a committ
 
 The command is long because it combines reusable project information with task-specific scope and authorization. Today a local shell array can hold a project's recurring flags for `--context`, `--test`, `--min-tests`, `--seconds` and `--max-turns`. Choose the repository with the current directory. Supply `--change`, `--require-text` and observation opt-ins for the actual task. Pass those same arguments to the existing preview and explicit approval steps.
 
+```bash
+cd "$project_checkout"
+defaults=(--context continuum/lifecycle.py
+          --test test_experimental_runtime.py --min-tests 14 --seconds 180 --max-turns 2)
+task=(--change "$edit_path" --require-text "$edit_path=$completion_text")
+observation=(--experimental-continuity --activate-continuity-observation
+             --task-ttl-seconds 612000 --allow-initial-quota-read --allow-quota-read)
+
+python3 -m continuum run-native "$request" "${defaults[@]}" "${task[@]}" "${observation[@]}" --preview
+# To run the reviewed task, repeat the command without --preview and type run.
+```
+
+Choose project flags and an independent test that cover the actual change. The example lifetime covers both the five-hour and seven-day quota windows. Include `--allow-canary` only when intentionally reserving a Turn for later candidacy. In the example that leaves one foreground Turn. For a task that does not need quota observation, omit the entire observation array.
+
 An explicitly loaded project profile would be a reasonable next convenience layer for `run-native`. A profile would nominate the source workspace, a ceiling of exact file paths, committed context, named verifier, foreground budget, total Turn cap, overall lifetime and the quota observations the project normally requests. Use a strict data-only TOML schema with a single resolved source, a named unittest and bounded numeric and path fields. Task-specific file selections must be a subset of the profile ceiling. CLI overrides can narrow the profile. Broader scope requires a separately reviewed profile change. Keep the actual request, completion checks and observation consent task-specific. An observation preference can appear in the preview, and live quota reads still require explicit consent. Keep activation flags, approval digests, credentials, model and account routing, arbitrary shell commands and Canary execution authority outside the profile. The canonical preview must show the final resolved scope, permissions and budget and remain the input to the same explicit approval. This proposal preserves the current execution and storage paths.
 
 ## From a terminal limit to scheduled observation
@@ -33,6 +49,8 @@ An explicitly loaded project profile would be a reasonable next convenience laye
 4. Persist the account Advisory in Shadow and its digest in the task journal. Provider measurement time, model applicability and exact remaining tokens stay unknown. A confirmed account sample leaves execution eligibility unset.
 
 The file-only rehearsal exercises the same lifecycle with fixture replies. The production-shaped callback and its failure paths are also tested with a local protocol fixture. The first live synthetic timer fired but stopped before the RPC because the service could not resolve Codex. The corrected one-shot retry verified a pinned absolute executable, a matching account and an actual Advisory, durable SQLite reload, duplicate blocking and cleanup. A natural limited task has yet to exercise this path. [Offline rehearsal](../../evidence/live/native-workspace/integrated-rehearsal.md), [first live timer](../../evidence/live/scheduled-quota/advisory-first.md), [authorized retry](../../evidence/live/scheduled-quota/advisory-retry.md).
+
+When a natural limit occurs, save the task ID and inspect `status --task TASK` for `state`, `checkpoint_present`, `revision`, `next_recheck_at`, remaining allowances and `last_continuity_outcome`. Use the same `--db` as the run if you supplied one. Use `status --task TASK --recovery` after the Controller exits to inspect the verified checkpoint, exact private Thread and terminal Turn. A missing next recheck means there is no scheduled read to approve. With a scheduled read, use the booked status revision to review and separately approve the candidate before the read is due. The reset hint schedules an observation. A completed Advisory is still an account-level observation, and model availability stays unverified. If the task completes normally, finish without another model or quota call.
 
 ## Approved policy for a separate one-shot Canary
 
@@ -61,14 +79,37 @@ Review the private preview and substitute `--approve PREVIEW_DIGEST` for `--prev
 
 The offline Native Runtime fixture reopens SQLite after the local approval, processes the exact booked read, and admits one fake Turn from the existing grant. It also checks duplicate approval and dispatch, changed approval data, a fresh Advisory after grant expiry, an unexpired grant with an Advisory older than 60 seconds, explicit and unresolved denials, and read response loss. Reproduce with `python3 -m unittest discover -s tests -p test_native_workspace.py`.
 
+### Separate execution Worker
+
+The durable handoff is the exact task/generation and booked revision, carried through the existing SQLite grant, read retirement and successful Advisory journal entry. The internal Worker accepts that original identity and opens the same private database under the existing Controller ownership lock. It requires exactly the two expected transitions after the booked revision and independently verifies the one-shot grant, correlated receipt and fresh sample. Cancellation, an intervening revision or a live read Lease prevents dispatch. The read service remains read-only and does not launch a Worker. The shipped Worker exits before opening the database while live activation is disabled.
+
+The separate-process fixture used the real Worker entry point and replaced its provider with a local protocol double. It verifies that freshness expiring between reservation and send spends the reservation without sending a Turn. It also verifies that a failed independent check leaves the task blocked. [Offline handoff evidence](../../evidence/live/native-workspace/canary-worker-offline.md)
+
 For a later unattended mode, validate the same separation with the user's initial one-time consent and a separately reviewed activation policy. Bind the original consent to the eventual verified checkpoint and allowed state transitions. Keep the read Lease incapable of dispatch and the execution reservation single-use. The 60-second wall-clock bound applies to admission, with completion independently checked under the task budget. This is a proposal for activation review.
 
-## First integrated use
+## Phase 1 live Canary procedure
 
-The [first live run](../../evidence/live/native-workspace/first-integrated.md) completed a real development improvement on one foreground Turn with a reserved second slot. It confirmed normal completion on the authenticated opt-in path. No natural limit or scheduled observation occurred.
+Use Experimental Continuity for necessary development work under its ordinary preview and approval. The [first live run](../../evidence/live/native-workspace/first-integrated.md) confirmed ordinary completion on one foreground Turn with the second slot reserved. It produced no natural limit. End normally completed tasks there. A first trial needs a task that naturally stops at a provider usage limit.
 
-- Choose one development task that is useful independently of the experiment. Fix the original Git revision, editable files, immutable test, approved model and reasoning, foreground duration, and total expiry. For a first candidate, propose one Thread, at most two total requested Turns, at most 180 seconds of foreground execution, at most one initial read and one scheduled read, 30 seconds per read, zero automatic retries, and no live Canary. Keep user-level scheduling and the existing auth. Normal foreground completion ends the experiment.
-- If a legitimate usage limit occurs, preserve the exact terminal Turn and checkpoint. Use the approved reads only when the account and time window can be verified. Confirm the foreground process exit, current read Wake, fresh callback, persisted result and cleanup. Leave rollover and model availability unknown unless evidence covers them.
-- To activate the real Canary lane, separately approve the exact candidate and a Canary wall-time and testing budget; validate the installed Codex build against the actual denied Thread, unchanged config and token source. Require authoritative user consent within the original deadline and remaining Turn budget, fresh post-hint Advisory, no recorded unresolved denial, and a check of the independent verifier before execution. Require the terminal receipt and original independent completion after the single request. No natural denial has yet supplied the evidence for this first actual Canary. Leave unattended activation disabled pending that trial.
+1. **Record the candidate.** Verify the durable terminal limit on the exact Thread and Turn, settled file operations, and the checkpoint manifest. Preserve the private SQLite and Shadow state. Report the task, generation, booked revision, verified checkpoint, owned Thread and terminal Turn, remaining Turn slot, original workspace and settings, independent test, proposed execution time and expiry, and scheduled read status. Keep these details in the private approval preview and redact identifiers and quota values from published evidence.
+2. **Obtain separate consent before the scheduled read.** Use the exact candidate and its execution and verification budget with `canary-approval`. The approval must cover a single remaining Turn and the actual authorization window. Initial task consent and the read Lease supply no authority to dispatch.
+3. **Check reset evidence.** Confirm that the booked Wake was retired by the authorized read and that the matching post-hint receipt is persisted. Compare the applicable observed windows within the existing read budget. Record any supported reset or rollover and leave unobserved or ambiguous quota semantics unknown. An elapsed hint alone does not establish a reset, and an account Advisory does not establish model availability. If the trial cannot confirm its reset requirement, keep Phase 1 open and stop the live attempt.
+4. **Authorize the controlled activation and dispatch once.** The shipped Worker has `LIVE_CANARY_ENABLED = False` and the read callback never launches it. Only after separate approval for the actual candidate and its live trial may a reviewed, isolated trial checkout enable the Worker for that trial. The original recovery checkpoint, installed Codex build, credential source, configuration and test must still match. During the valid Advisory window, use this internal Worker entry point with the approved booking identity.
+
+   ```sh
+   python3 -m experiments.live.native_canary --db PRIVATE_DB --task TASK \
+     --generation GENERATION --booked-revision BOOKED_REVISION
+   ```
+
+   Keep the normal checkout and automatic launch disabled. End the isolated activation after the single trial, including when dispatch is blocked.
+
+5. **Verify completion.** Match the acknowledged and terminal Turn to the original Thread. Verify idle state, settled receipts, the scoped Git manifest and the original independent test. Persist the outcome and verify Controller, App Server, and reservation cleanup before claiming success.
+
+### Stop conditions
+
+- Stop before dispatch on missing or expired consent, an exhausted Turn or time budget, a stale or changed Advisory, clock ambiguity, a mismatched revision, account, Thread, settings or workspace, a live read Lease, an unsettled operation, or a clear or unresolved provider denial.
+- If the request was sent or its outcome is uncertain, preserve the reservation and evidence for manual review. Treat provider rejection, an absent terminal receipt, a failed independent test, or incomplete cleanup as a blocked trial. Leave the attempt consumed and avoid additional quota reads or approval extensions for that attempt.
+
+The one-shot Worker and the split between read and execution authority are verified offline. Actual Canary and automatic launch remain disabled. A successful one-shot trial will supply evidence for this task only. Unattended activation has a separate approval and live gate.
 
 The [first directory development trial](../../evidence/live/native-workspace/directory-development.md) completed with one native Turn and immutable verification. Its [unsigned preflight](../../evidence/live/native-workspace/directory-preflight.md) checked the directory boundaries and one pinned native executable. Model-controlled restricted shell commands remain unverified. M6.2 remains NO-GO.

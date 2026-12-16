@@ -4,18 +4,12 @@ on:
     paths:
       - 'continuum/**'
       - 'tests/**'
+      - 'experiments/live/**'
       - 'experiments/m6/**'
       - '.github/workflows/offline-verification.yml'
   push:
     branches:
-      - 'feat/m3-cooperative-drain'
-      - 'feat/m4-*'
-      - 'feat/m5-*'
-      - 'feat/m6-*'
-    paths:
-      - 'continuum/**'
-      - 'tests/**'
-      - '.github/workflows/offline-verification.yml'
+      - main
 permissions:
   contents: read
 jobs:

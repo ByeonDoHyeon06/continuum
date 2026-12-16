@@ -2,19 +2,19 @@
 
 ## Problem and hypothesis
 
-Long AI agent tasks may span several subscription or API quota windows. A reactive restart can recover session history, but may leave an incomplete tool operation, ambiguous completion state, or duplicated work. Continuum tests whether intentionally reserving capacity for a safe handoff improves completion reliability or reduces recovery cost without degrading final quality.
-
-The hypothesis is not yet proven. Native reactive resume may already be sufficient in some environments; use it when it meets the contract more efficiently.
+Long AI agent tasks may span several processes or quota windows. Native session history can survive a restart while an operation remains unsettled or the original completion criteria remain unverified. Continuum's first product hypothesis is that preserving and independently checking the task across a real interruption improves the chance of completing it within the original authority and scope. This still needs live proof on a naturally quota-limited Codex task.
 
 ## Product promise
 
-Continuum manages when and, only on explicit user request, where a task runs, not what the model reasons about. It is an opt-in, platform-neutral Agent Skill backed by deterministic control logic where needed. The same authorized request may span many execution turns and quota windows. Completion, explicit cancellation, conflicting scope changes or a required approval stop automatic execution.
+Continuum is an opt-in AI agent execution reliability layer, starting with Codex. It preserves the original task contract and owns the execution lifecycle, authorization and integrity checks, safe checkpoints and recovery, quota-limit handling, and independent completion verification. The same authorized request can span execution turns and quota windows.
+
+Delegate inference, tools, file editing and native session persistence to the agent wherever its native implementation meets the contract. Continuum adds checks for task state, authority and completion that provide independent value. Compare the full workflow with native recovery before making broader claims about reliability, quality, time, or token overhead.
 
 ## User experience
 
-Example: activate the skill with “다음 로드맵 단계 진행해 줘”. Resolve the next incomplete stage once (using repository evidence), capture the original request and resolved scope, and preserve the normal agent's model, configuration, tools, sandbox and acceptance criteria. Subsequent resumes refer to that same task identity, not the next current roadmap stage.
+For a real development task, resolve the user's request and approved scope once. Keep the same task identity, model, configuration, tools, sandbox and acceptance criteria at each resume.
 
-When capacity is sufficient, the skill stays quiet. When exhaustion is likely, choose a suitable safe boundary, prepare a compact handoff, persist and schedule, and wait. At wake time, check the actual quota and task authority. Continue the same task; finish with the requested result and cancel pending wakes. If automatic resume cannot be supported, clearly report the missing capability and provide manual recovery.
+Normal completion ends the run. After a verified natural usage-limit stop, seal a safe checkpoint and use any separately approved quota observation. Verify the reset evidence, then require distinct permission for the exact one-shot continuation of that Thread and check its result against the original criteria. Cancellation, scope or settings drift, unresolved effects, missing authority, and inconclusive evidence lead to a stopped task and manual recovery. Live Canary execution and automatic launch remain disabled during preparation. [Codex operating guide](integrated-continuity-rehearsal.md)
 
 Optional task portability: the user may explicitly choose a different supported provider for the same unfinished task. Continuum must stop and reconcile the source, preserve the task contract and approved checkpoint/workspace, obtain fresh destination authorization, and start a new destination session. No automatic provider switching on quota exhaustion. Same-session resume remains the default. See [task portability](task-portability.md).
 
@@ -28,6 +28,6 @@ Optional task portability: the user may explicitly choose a different supported 
 
 ## Scope
 
-In scope: usage observation, reserve policy, checkpoint, scheduling, session continuation, explicit same-host task transfer (after validation), completion and cancellation, capability adapters, observability, evaluation. Coding and non-coding agent tasks are both relevant when the host supports the required controls.
+The current scope is bounded Codex execution, reactive quota observation, safe checkpointing, exact-Thread continuation, and independent completion checks. [Delivery priorities and deferred product work](../roadmap.md#delivery-priorities)
 
-Out of scope initially: multi-agent orchestration, automatic provider/account switching, quota-driven rotation, unauthorized model substitution, cross-host orchestration (initially), a hosted management service, independent planning or memory product, bypass of provider limits. Extensions require evidence that they serve continuity rather than scope creep.
+Proactive quota prediction, multi-agent orchestration, cross-provider and cross-host execution await separate evidence and review. Provider limits and user-approved account, model, and permission boundaries apply throughout.
