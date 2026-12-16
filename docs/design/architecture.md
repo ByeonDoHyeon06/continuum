@@ -1,6 +1,18 @@
 # Architecture and core contracts
 
-## Responsibility separation
+## Current Codex preview
+
+| Responsibility | Implementation on main |
+| --- | --- |
+| Local commands and approval | [CLI](../../continuum/__main__.py) previews the fixed request, workspace, verifier, permissions and budget. [Native Runtime](../../experiments/live/native_workspace.py) owns the isolated checkout and App Server lifecycle for an approved task. |
+| Native execution | Codex App Server owns model Turns, edits, conversation history and exact-ID Thread reopening. Continuum verifies the effective binding and requires Git, tool and independent test evidence for completion. |
+| Durable authority | [Lifecycle](../../continuum/lifecycle.py) and [SQLite storage](../../continuum/store.py) record the original request, binding, checkpoint, revision and exclusive execution ownership. |
+| Observation | [Shadow observation](../../continuum/quota_observer.py) stores scoped read-only data. [User systemd](../../continuum/systemd_wake.py) projects durable Wake state to a timer. The [live callback](../../experiments/live/native_live_continuity.py) verifies the read lease before querying. |
+| Separate recovery execution | [The Canary Worker](../../experiments/live/native_canary.py) uses the original task, one-shot grant and fresh evidence. Its live dispatch is disabled. The read callback cannot dispatch a Turn. |
+
+The preview reuses the core lifecycle and store. Its user-facing execution entry point and protocol harnesses still share `experiments/live`. See the [project reassessment](../research/project-reassessment.md) for the internal boundaries and the [roadmap](../roadmap.md) for validation status.
+
+## Original responsibility model
 
     User / host agent
            |
@@ -49,4 +61,4 @@ Cancellation and task-generation fences apply in every nonterminal state. The ex
 
 One active managed execution per task generation across all bindings; no overlapping host turn or concurrent workspace writer. Terminal states cannot be resumed. No unapproved side effect or permission escalation. No automatic cross-provider/account transfer. Explicit transfer requires source quiescence, fresh destination authority and epoch fencing; lease expiry alone does not prove a source stopped. Unknown capability is not success. Durable state is source of truth for wake decisions, not schedule callbacks or transient stdout. A provider may not guarantee exactly-once external effects; reconcile rather than replay an ambiguous action.
 
-The M1.3 offline SQLite store implements atomic state updates, revision CAS and restart persistence (see [storage contract](storage-contract.md)). Actual host ownership, scheduler backend, packaging, cross-platform hardening and measured overhead remain open.
+The M1.3 offline SQLite store implements atomic state updates, revision CAS and restart persistence (see [storage contract](storage-contract.md)). The Codex preview adds bounded host ownership and scheduler evidence as described above. Packaging, broader host support and matched overhead measurement remain open.

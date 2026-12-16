@@ -1,8 +1,18 @@
 # Documentation
 
-Status: **approved design baseline; M1 offline gate merged; M2 offline review merged; M3 offline review merged; M4 offline review merged; M5 offline review merged; M6.1 protocol merged; M6.2 comparison verified offline; NO-GO; evidence review pending** (2026-12-05). These documents describe intended behavior, not implemented features.
+The repository provides a source-checkout Codex preview. Phase 1 is focused on proving same-Thread recovery after a natural quota limit. Use the roadmap for current status and the milestone plans for their original engineering gates.
 
-## Reading order
+## Start here
+
+| Audience | Entry point |
+| --- | --- |
+| Users | [README and quick start](../README.en.md) · [한국어 README](../README.md) · [Usage and recovery](design/integrated-continuity-rehearsal.md) |
+| Contributors | [Roadmap](roadmap.md) · [Current architecture](design/architecture.md#current-codex-preview) · [Contributor instructions](../AGENTS.md) |
+| Reviewers | [Project reassessment](research/project-reassessment.md) · [Live gates](design/live-validation-gates.md) · [M6.2 result](../evidence/m6/comparison.md) |
+
+## Design contracts
+
+These documents include implementation contracts and historical proposals. Check their evidence level and the roadmap before inferring live support.
 
 | Document | Responsibility |
 | --- | --- |
@@ -62,7 +72,7 @@ Status: **approved design baseline; M1 offline gate merged; M2 offline review me
 - [Live validation gates](design/live-validation-gates.md)
 - [Phase A live quota report and evidence](../evidence/live/phase-a/report.md)
 - [Cold and resident live quota costs](../evidence/live/quota-performance/report.md)
-- [Scheduled live Shadow read and duplicate evidence gap](../evidence/live/scheduled-quota/report.md)
+- [First scheduled live Shadow read](../evidence/live/scheduled-quota/report.md) and [later consumed-Wake callback verification](../evidence/live/scheduled-quota/consumed-wake.md)
 - [Codex 0.172.0 telemetry source review](research/codex-0.172.0-telemetry.md)
 - [Isolated execution control trial](design/execution-control-trial.md)
 - [Controller restart validation](design/controller-restart-trial.md)

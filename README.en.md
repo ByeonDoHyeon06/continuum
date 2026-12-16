@@ -4,10 +4,10 @@
 
 # Continuum
 
-**Preserve the state and approved scope of a Codex task.**
+**An AI agent execution reliability layer, starting with Codex.**
 
-Run Codex in an isolated Git workspace and retain the original request, completion criteria, and Thread.<br />
-Verify the resulting changes against the approved scope and a named test.
+Keep a development task’s request, authority, and completion criteria intact. Codex works in an isolated Git workspace.<br />
+Continuum records execution state and checks the resulting changes against the approved scope and independent verification.
 
 [한국어](README.md) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Validation](#validation)
 
@@ -26,7 +26,7 @@ Verify the resulting changes against the approved scope and a named test.
 
 ### 1. Check your local environment
 
-Run from a source checkout with Python 3.11 or newer and Git. Authenticated execution was tested on **Ubuntu 24.04 with Codex CLI 0.172.0**. Real tasks require existing ChatGPT authentication and explicit approval. Scheduled observation uses the user systemd manager.
+Run from a source checkout with Python 3.11 or newer and Git. Authenticated execution currently requires **Ubuntu 24.04 and Codex CLI 0.172.0**. Real tasks require existing ChatGPT authentication and explicit approval. Opting into scheduled observation also requires a user systemd manager.
 
 ```bash
 git clone https://github.com/ByeonDoHyeon06/continuum.git
@@ -51,9 +51,9 @@ python3 -m continuum run-native --preview \
   --model gpt-6.2-sol --effort default
 ```
 
-Review the source commit, writable files, model and reasoning settings, execution budget, and test. To run the task, repeat the command without `--preview` and type `run` to approve it. Changes stay in the isolated workspace for review.
+Review the source commit, writable files, model and reasoning settings, execution budget, and test. To run the task, repeat the command without `--preview` and type `run` to approve it. In a noninteractive shell, pass the full digest from the preview with `--approve`. Execution starts from the previewed Git commit, and changes stay in the isolated workspace for review.
 
-The default run uses one Thread, one model Turn, an approved set of files, and one named test command. The model runs with shell access, network access, permission escalation, automatic commits, and pushes disabled. See the [usage guide](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults) for multiple Turns, scheduled observation consent, and reusable project options.
+Keep the named verifier and its support files outside the approved write scope. The default run uses one Thread, one model Turn, an approved set of files, and one named test command. Model shell access, networking, privilege escalation, automatic commits, and pushes are disabled. A second foreground Turn requires remaining approval and an independently verified unmet check. Reuse recurring options with the [shell array example](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults). Project configuration files are proposed.
 
 ### 3. Manage a task
 
@@ -66,6 +66,8 @@ The default run uses one Thread, one model Turn, an approved set of files, and o
 
 Continuum assigns task IDs and a default local state path. If you specified `--db` for a run, use the same path for status and recovery. Recovery output can contain private request text and session identifiers.
 
+Authenticated scheduled observation requires `--experimental-continuity`, `--activate-continuity-observation`, an overall task lifetime, and explicit read permissions. If a limit occurs, inspect the task state and scheduled time. `canary-approval` records consent for an exact recovery candidate. Live model execution through the Worker is currently disabled. [Usage and recovery procedure](docs/design/integrated-continuity-rehearsal.md)
+
 ## How it works
 
 ```mermaid
@@ -75,24 +77,24 @@ flowchart TD
     B -->|Verified usage-limit stop| D["SQLite checkpoint"]
     D -->|Separate read approval| E["Scheduled quota observation"]
     D --> F["Inspect for manual recovery"]
-    E -.->|Offline validated| G["Approved same-Thread resume"]
+    E -.->|Separate approval and offline validation| G["Same-Thread Canary"]
 ```
 
-Codex edits files and runs model Turns. Continuum preserves the approved scope and completion criteria, and checks the exact Thread and workspace before resuming. Scheduled observation is read-only and confers no execution authority. See the [natural-limit recovery guide](docs/design/integrated-continuity-rehearsal.md#from-a-terminal-limit-to-scheduled-observation) for operator status and the `canary-approval` procedure.
+- **Codex App Server** owns file editing, model Turns, session history, and exact Thread recovery.
+- **Continuum Runtime** binds the request, authority, and workspace. It checks tool receipts, Git changes, and the named verifier before recording completion.
+- **SQLite and user systemd** persist checkpoints, bookings, and execution ownership, and deliver read callbacks, respectively. Account Advisory observations go to Shadow state. Model execution authority is checked separately. [Architecture](docs/design/architecture.md#current-codex-preview)
 
 ## Validation
 
-| Capability | Evidence |
+| Evidence level | Verified scope |
 | --- | --- |
-| Native file editing and independent completion | One live Turn completed an integrated development task, with 14 named tests and four independent preview cases passing. [First integrated use](evidence/live/native-workspace/first-integrated.md) |
-| Pausing and recovering the same Thread | Live trials covered an injected stop, Controller restart, forced exit after checkpoint, and repeated recovery. [Restart trial](evidence/live/controller-restart/first-live.md) · [Follow-ups](evidence/live/controller-restart/follow-up.md) |
-| Scheduled quota observation | A synthetic Wake delivered one live read, with account matching, SQLite reopen, and duplicate rejection. [Advisory retry](evidence/live/scheduled-quota/advisory-retry.md) |
-| Canary after a usage-limit stop | Offline coverage includes checkpoint-specific preapproval, a 60-second freshness check, one execution reservation, exact Thread recovery, and independent completion. [Canary validation scope](docs/design/integrated-continuity-rehearsal.md#keep-approval-separate-from-the-60-second-evidence-window) |
+| Live development | Real development tasks exercised native file edits and independent completion checks. The multi-Turn Pilot verified a second Turn on the same Thread. That Pilot task failed independent acceptance. [First integrated use](evidence/live/native-workspace/first-integrated.md) · [Pilot result](evidence/live/native-workspace/first-pilot.md) |
+| Live execution control | Trials used an injected stop to recover the same Thread, restart a Controller after saving a checkpoint, and recover repeatedly. A separate trial verified active cancellation before the first edit. [Restart follow-ups](evidence/live/controller-restart/follow-up.md) · [Active cancellation](evidence/live/native-workspace/active-cancellation-after-trust-fix.md) |
+| Live read | A synthetic Wake delivered one real account Advisory read with account matching, SQLite reopen, and duplicate rejection. [Scheduled Advisory trial](evidence/live/scheduled-quota/advisory-retry.md) |
+| Offline integration | Protocol fixtures reproduce the limit path. A separate Worker checks the exact checkpoint, a 60-second observation window, and one-shot execution authority, then checks independent completion on the same Thread. [Worker evidence](evidence/live/native-workspace/canary-worker-offline.md) |
 
-The first integrated development task took **21.90 seconds** at the CLI in that trial. The records also preserve the [initial configuration-integrity block](evidence/live/native-workspace/first-development.md), the [multi-Turn task that failed its completion check](evidence/live/native-workspace/first-pilot-follow-up.md), and the [first scheduled Advisory failure](evidence/live/scheduled-quota/advisory-first.md).
-
-The next live gate is to capture a natural limit during real development work, verify the checkpoint and scheduled observation, and complete the original task with one separately approved same-Thread resume. The fixed 15% proactive stop policy remains **NO-GO** after the [M6.2 synthetic comparison](evidence/m6/comparison.md).
+**Phase 1** aims to capture a natural usage limit during necessary development work, verify the checkpoint, scheduled observation, and reset evidence, and complete the original task with one separately approved same-Thread Canary. Live Canary and unattended launch are disabled. Later phases cover daily-use stability, a matched comparison with native Codex recovery and Goals, and distribution. The fixed 15% proactive stop policy remains **NO-GO** in the synthetic comparison. [Roadmap](docs/roadmap.md) · [M6.2 result](evidence/m6/comparison.md)
 
 ## More documentation
 
-[Usage and recovery](docs/design/integrated-continuity-rehearsal.md) · [Compatibility](docs/design/compatibility.md) · [Architecture](docs/design/architecture.md) · [Roadmap](docs/roadmap.md) · [Documentation index](docs/README.md)
+[Usage and recovery](docs/design/integrated-continuity-rehearsal.md) · [Compatibility](docs/design/compatibility.md) · [Project reassessment](docs/research/project-reassessment.md) · [Documentation index](docs/README.md)
