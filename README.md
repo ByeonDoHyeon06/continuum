@@ -4,10 +4,10 @@
 
 # Continuum
 
-**Codex 작업의 상태와 승인 범위를 보존합니다.**
+**AI 에이전트 실행 신뢰성 계층 · 현재 Codex 지원**
 
-격리된 Git 작업 공간에서 Codex를 실행하고, 원래 요청·완료 조건·Thread를 기록합니다.<br />
-작업 결과는 변경 범위와 지정한 테스트를 기준으로 검증합니다.
+개발 작업의 요청, 권한, 완료 조건을 보존합니다. Codex가 격리된 Git 작업 공간에서 일하면<br />
+Continuum은 실행 상태를 기록하고 승인된 변경 범위와 독립 검사로 완료를 확인합니다.
 
 [English](README.en.md) · [시작하기](#시작하기) · [동작 방식](#동작-방식) · [검증 현황](#검증-현황)
 
@@ -26,7 +26,7 @@
 
 ### 1. 로컬 환경 확인
 
-소스 체크아웃에서 실행합니다. Python 3.11 이상과 Git이 필요합니다. 인증된 실행은 **Ubuntu 24.04 · Codex CLI 0.172.0** 조합에서 검증했습니다. 실제 작업에는 기존 ChatGPT 인증과 명시적 승인이 필요하며, 예약 관측은 사용자 systemd를 사용합니다.
+소스 체크아웃에서 실행합니다. Python 3.11 이상과 Git이 필요합니다. 현재 인증 실행은 **Ubuntu 24.04 · Codex CLI 0.172.0**으로 제한됩니다. 기존 ChatGPT 인증과 명시적인 작업 승인이 필요합니다. 예약 관측을 선택한 경우 사용자 systemd가 필요합니다.
 
 ```bash
 git clone https://github.com/ByeonDoHyeon06/continuum.git
@@ -51,9 +51,9 @@ python3 -m continuum run-native --preview \
   --model gpt-6.2-sol --effort default
 ```
 
-미리보기에서 소스 커밋, 쓰기 범위, 모델·추론 설정, 실행 예산과 테스트를 확인하세요. 실제로 실행하려면 같은 명령에서 `--preview`를 빼고 `run`을 입력해 승인합니다. 결과는 원본 저장소와 분리된 작업 공간에 남습니다.
+미리보기에서 소스 커밋, 쓰기 범위, 모델·추론 설정, 실행 예산과 테스트를 확인하세요. 실제로 실행하려면 같은 명령에서 `--preview`를 빼고 `run`을 입력해 승인합니다. 비대화형 환경에서는 미리보기에서 받은 전체 승인 다이제스트를 `--approve`로 전달합니다. 실행은 미리보기의 Git 커밋을 기준으로 시작하며, 변경은 별도 작업 공간에 남습니다.
 
-기본 실행은 Thread 하나, 모델 Turn 하나, 승인된 파일 범위와 지정 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크 접근, 권한 상승, 자동 커밋·푸시는 허용되지 않습니다. 복수 Turn, 예약 관측 권한, 프로젝트별 반복 옵션은 [실사용 가이드](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults)를 참고하세요.
+독립 검증에 사용하는 테스트와 지원 파일은 승인된 쓰기 범위 밖에 두세요. 기본 실행은 Thread 하나, 모델 Turn 하나, 승인된 파일 범위와 지정 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크 접근, 권한 상승, 자동 커밋·푸시는 허용되지 않습니다. 두 번째 전경 Turn은 승인된 예산 안에서 독립 검사가 미충족 조건을 확인했을 때만 실행됩니다. 반복 옵션은 [셸 배열 예제](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults)로 재사용할 수 있습니다. 프로젝트 설정 파일은 제안 단계입니다.
 
 ### 3. 작업 관리
 
@@ -66,6 +66,8 @@ python3 -m continuum run-native --preview \
 
 기본 로컬 상태 경로와 작업 ID는 자동으로 정해집니다. `--db`를 사용했다면 상태 확인에도 같은 경로를 지정하세요. 복구 출력에는 비공개 요청과 세션 식별자가 포함될 수 있습니다.
 
+인증된 예약 관측을 사용하려면 `--experimental-continuity`, `--activate-continuity-observation`, 전체 작업 유효기간과 필요한 읽기 권한을 별도로 지정합니다. 제한이 발생하면 작업 상태와 예약 시각을 확인하세요. `canary-approval`은 정확한 복구 후보에 대한 동의를 기록합니다. 현재 Worker의 실제 모델 실행은 비활성 상태입니다. [실사용 및 복구 절차](docs/design/integrated-continuity-rehearsal.md)
+
 ## 동작 방식
 
 ```mermaid
@@ -75,24 +77,24 @@ flowchart TD
     B -->|사용량 제한으로 종료 확인| D["SQLite 체크포인트"]
     D -->|별도로 승인된 읽기만 실행| E["예약 쿼터 관측"]
     D --> F["수동 복구 상태 확인"]
-    E -.->|오프라인 검증| G["사전 승인된 동일 Thread 재개"]
+    E -.->|별도 승인·오프라인 검증| G["동일 Thread Canary"]
 ```
 
-Codex는 편집과 모델 실행을 담당합니다. Continuum은 작업의 승인 범위와 완료 조건을 보존하고, 재개가 필요한 경우 정확한 Thread와 변경사항을 검증합니다. 예약 관측은 읽기 전용이며 별도의 실행 권한을 부여하지 않습니다. 자연 제한 시 확인할 상태와 `canary-approval` 절차는 [자연 제한 복구 가이드](docs/design/integrated-continuity-rehearsal.md#from-a-terminal-limit-to-scheduled-observation)에 있습니다.
+- **Codex App Server**가 파일 편집, 모델 Turn, 세션 이력 및 정확한 Thread 복구를 담당합니다.
+- **Continuum Runtime**은 요청·권한·작업 공간을 고정하고, 도구 영수증·Git 변경·지정한 검증으로 완료 여부를 확인합니다.
+- **SQLite와 사용자 systemd**는 각각 체크포인트·예약·실행권을 저장하고 읽기 예약을 전달합니다. 계정 수준 Advisory는 섀도 상태로 저장되며, 모델 실행권은 별도로 검증합니다. [아키텍처](docs/design/architecture.md#current-codex-preview)
 
 ## 검증 현황
 
-| 기능 | 확인한 범위 |
+| 근거 | 확인한 범위 |
 | --- | --- |
-| 네이티브 파일 편집과 독립 완료 검증 | 실환경에서 통합 개발 과제 1 Turn, 지정 테스트 14개, 독립 미리보기 검사 4개 통과. [첫 통합 실사용](evidence/live/native-workspace/first-integrated.md) |
-| 중단과 동일 Thread 복구 | 주입된 중단 신호로 Controller 재시작, 체크포인트 저장 이후 강제 종료, 반복 복구를 실환경에서 확인. [재시작](evidence/live/controller-restart/first-live.md) · [후속 실험](evidence/live/controller-restart/follow-up.md) |
-| 예약 기반 쿼터 관측 | 합성 Wake로 실제 읽기 1회, 같은 계정 확인, SQLite 재열기 및 중복 차단. [예약 Advisory 재실험](evidence/live/scheduled-quota/advisory-retry.md) |
-| 사용량 제한 이후 Canary 실행 | 체크포인트별 사전 승인, 60초 신선도 검사, 단일 실행 예약, 동일 Thread 및 독립 완료 검증을 오프라인에서 확인. [Canary 검증 범위](docs/design/integrated-continuity-rehearsal.md#keep-approval-separate-from-the-60-second-evidence-window) |
+| 실환경 개발 | 네이티브 파일 편집과 독립 완료 검증을 실제 작업에서 확인했습니다. 복수 Turn Pilot에서는 동일 Thread의 두 번째 Turn을 확인했고, 해당 과제는 완료 검증에 실패했습니다. [첫 통합 실사용](evidence/live/native-workspace/first-integrated.md) · [Pilot 결과](evidence/live/native-workspace/first-pilot.md) |
+| 실환경 제어 | 주입된 신호를 사용한 중단과 동일 Thread 복구, 체크포인트 저장 후 Controller 종료 및 반복 복구, 첫 편집 전 활성 취소를 확인했습니다. [재시작 실험](evidence/live/controller-restart/follow-up.md) · [활성 취소](evidence/live/native-workspace/active-cancellation-after-trust-fix.md) |
+| 실환경 읽기 | 합성 Wake에서 실제 계정 Advisory 1회, 동일 계정 확인, SQLite 재열기와 중복 차단을 확인했습니다. [예약 Advisory 실험](evidence/live/scheduled-quota/advisory-retry.md) |
+| 오프라인 통합 | 프로토콜 fixture로 자연 제한 경로를 재현하고, 별도 Worker가 정확한 체크포인트·60초 이내 관측·일회성 실행권을 검증한 뒤 동일 Thread의 독립 완료 검사까지 처리하는 흐름을 검증했습니다. [Worker 증거](evidence/live/native-workspace/canary-worker-offline.md) |
 
-첫 통합 개발 과제의 전체 CLI 실행 시간은 **21.90초**였습니다. 이는 해당 실험 한 건의 관측값입니다. 초기 [설정 무결성 차단](evidence/live/native-workspace/first-development.md), [복수 Turn 과제의 완료 검증 실패](evidence/live/native-workspace/first-pilot-follow-up.md), [예약 Advisory 최초 실패](evidence/live/scheduled-quota/advisory-first.md)도 기록에 남아 있습니다.
-
-다음 관문은 실제 개발 작업에서 자연 한도가 발생했을 때 체크포인트와 예약 관측을 검증하고, 별도 승인으로 동일 Thread에서 한 번 재개해 원래 완료 조건을 확인하는 것입니다. [M6.2 합성 비교](evidence/m6/comparison.md)의 고정 15% 선제 중단 정책은 **NO-GO**입니다.
+**현재 Phase 1**의 목표는 실제 개발 중 자연 사용량 제한을 만나면 체크포인트·예약 관측·초기화 증거를 확인하고, 별도로 승인된 동일 Thread Canary로 원래 작업을 완료하는 것입니다. 실제 Canary와 무인 자동 기동은 비활성입니다. 이후에는 일상 사용 안정성, Codex 네이티브 복구·Goals 대비 실용성, 배포 준비를 차례로 검증합니다. 고정 15% 선제 중단 정책의 합성 비교 결과는 **NO-GO**입니다. [로드맵](docs/roadmap.md) · [M6.2 결과](evidence/m6/comparison.md)
 
 ## 자세히 보기
 
-[실사용·복구 가이드](docs/design/integrated-continuity-rehearsal.md) · [호환성](docs/design/compatibility.md) · [아키텍처](docs/design/architecture.md) · [로드맵](docs/roadmap.md) · [전체 문서](docs/README.md)
+[실사용·복구 가이드](docs/design/integrated-continuity-rehearsal.md) · [호환성](docs/design/compatibility.md) · [현재 상태 평가](docs/research/project-reassessment.md) · [전체 문서](docs/README.md)
