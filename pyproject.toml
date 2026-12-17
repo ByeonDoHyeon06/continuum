@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "continuum-codex"
+dynamic = ["version"]
+description = "Local execution reliability controls for Codex tasks"
+readme = "README.en.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+continuum = "continuum.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["continuum", "continuum.runtime"]
+namespaces = false
+
+[tool.setuptools.dynamic]
+version = {attr = "continuum.__version__"}

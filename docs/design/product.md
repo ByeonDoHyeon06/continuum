@@ -28,6 +28,6 @@ Optional task portability: the user may explicitly choose a different supported 
 
 ## Scope
 
-The current scope is bounded Codex execution, reactive quota observation, safe checkpointing, exact-Thread continuation, and independent completion checks. [Delivery priorities and deferred product work](../roadmap.md#delivery-priorities)
+The current scope is bounded Codex execution, reactive quota observation, safe checkpointing, exact-Thread continuation, and independent completion checks. [Delivery priorities](../roadmap.md#delivery-priorities)
 
 Proactive quota prediction, multi-agent orchestration, cross-provider and cross-host execution await separate evidence and review. Provider limits and user-approved account, model, and permission boundaries apply throughout.

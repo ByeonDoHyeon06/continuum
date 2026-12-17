@@ -87,6 +87,18 @@ class SystemdWake:
         self.leases = LeaseCoordinator(store, observation_only=observation_only)
         self.store = store
 
+    def observation_ticket(self, task, now):
+        """Project one already loaded task in the read-only scheduling lane."""
+        if not self.observation_only:
+            raise ContractError('observation ticket requires read-only scheduling lane')
+        return self.scheduler._entry(task, now)[0]
+
+    def holds_observation_lease(self, task, ticket, lease, now):
+        """Check the exact lease under the caller's task-store transaction."""
+        return (self.observation_ticket(task, now) == ticket
+                and lease is not None and lease.ticket == ticket and lease.acquired_at <= now < lease.expires_at
+                and self.leases._get((ticket.task_id, ticket.generation)) == lease)
+
     def units(self, stamp, database, executable, directory, *, fixture=None):
         """Return a complete disposable projection. This does not install units."""
         database, executable, directory = (path.absolute() for path in (database, executable, directory))

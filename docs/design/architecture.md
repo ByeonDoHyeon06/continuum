@@ -4,13 +4,13 @@
 
 | Responsibility | Implementation on main |
 | --- | --- |
-| Local commands and approval | [CLI](../../continuum/__main__.py) previews the fixed request, workspace, verifier, permissions and budget. [Native Runtime](../../experiments/live/native_workspace.py) owns the isolated checkout and App Server lifecycle for an approved task. |
+| Local commands and approval | [CLI](../../continuum/__main__.py) previews the fixed request, workspace, verifier, permissions and budget. [Native Runtime](../../continuum/runtime/native_workspace.py) owns the isolated checkout and App Server lifecycle for an approved task. |
 | Native execution | Codex App Server owns model Turns, edits, conversation history and exact-ID Thread reopening. Continuum verifies the effective binding and requires Git, tool and independent test evidence for completion. |
 | Durable authority | [Lifecycle](../../continuum/lifecycle.py) and [SQLite storage](../../continuum/store.py) record the original request, binding, checkpoint, revision and exclusive execution ownership. |
-| Observation | [Shadow observation](../../continuum/quota_observer.py) stores scoped read-only data. [User systemd](../../continuum/systemd_wake.py) projects durable Wake state to a timer. The [live callback](../../experiments/live/native_live_continuity.py) verifies the read lease before querying. |
-| Separate recovery execution | [The Canary Worker](../../experiments/live/native_canary.py) uses the original task, one-shot grant and fresh evidence. Its live dispatch is disabled. The read callback cannot dispatch a Turn. |
+| Observation | [Shadow observation](../../continuum/quota_observer.py) stores scoped read-only data. [User systemd](../../continuum/systemd_wake.py) projects durable Wake state to a timer. The [live callback](../../continuum/runtime/native_live_continuity.py) verifies the read lease before querying. |
+| Separate recovery execution | [The Canary Worker](../../continuum/runtime/native_canary.py) uses the original task, one-shot grant and fresh evidence. Live dispatch is disabled. The read callback only has a read lease. A separately gated handoff can queue a worker by exact booking after the read store closes. |
 
-The preview reuses the core lifecycle and store. Its user-facing execution entry point and protocol harnesses still share `experiments/live`. See the [project reassessment](../research/project-reassessment.md) for the internal boundaries and the [roadmap](../roadmap.md) for validation status.
+The installable preview reuses the core lifecycle and store. Product execution and transport live in `continuum/runtime`. Source-checkout experiments use the shared transport and retain their historical entry points. See the [project reassessment](../research/project-reassessment.md) for the internal boundaries and the [roadmap](../roadmap.md) for validation status.
 
 ## Original responsibility model
 

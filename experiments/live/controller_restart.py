@@ -26,6 +26,7 @@ from continuum.scheduler import PullScheduler
 from continuum.simulation import FakeProvider, SimulationController
 from continuum.store import OfflineTaskStore
 from continuum.systemd_wake import SystemdWake, unit_id
+from continuum.runtime.protocol import canary_rejected
 from experiments.live.execution_control_trial import (
     TrialError, digest, durable_new, encoded, settings, test_profile_hashes,
     verify_initial_scope, workspace_identity,
@@ -366,20 +367,6 @@ def resume_fixture(store, task, ticket, now, workspace, profile, server, *, reac
                        launch=turn_receipt(issued.task, turn_id))
     receipt = LaunchReceipt(active_lease.command_digest, launched)
     return coordinator.resolve(active_lease, now, receipt=receipt, root=workspace, explicitly_authorized=True)
-
-
-def canary_rejected(reply):
-    if reply is None or len(reply) > MAX_REPLY_BYTES:
-        return False
-    try:
-        message = json.loads(reply, object_pairs_hook=_unique, parse_constant=_constant)
-    except (ValueError, RecursionError):
-        return False
-    error = message.get('error') if type(message) is dict else None
-    data = error.get('data') if type(error) is dict else None
-    return (type(data) is dict and data.get('codexErrorInfo') == 'usageLimitExceeded'
-            and type(error.get('code')) is int and type(error.get('message')) is str
-            and set(message) == {'id', 'error'} and type(message['id']) is int and message['id'] == 3)
 
 
 def recover_once(database, task_id, generation, now, workspace, profile, server, *,
