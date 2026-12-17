@@ -53,20 +53,20 @@ python3 -m continuum run-native --preview \
 
 Review the source commit, writable files, model and reasoning settings, execution budget, and test. To run the task, repeat the command without `--preview` and type `run` to approve it. In a noninteractive shell, pass the full digest from the preview with `--approve`. Execution starts from the previewed Git commit, and changes stay in the isolated workspace for review.
 
-Choose the independent completion test from committed `tests/`. Declare verifier support elsewhere with `--verification-support FILE`. Both scopes stay read-only during the task. New development tests can be task artifacts outside those scopes. The default run uses one Thread, one model Turn, an approved set of files, and one named test command. Model shell access, networking, privilege escalation, automatic commits, and pushes are disabled. A second foreground Turn requires remaining approval and an independently verified unmet check. Reuse project settings with [project TOML](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults) and `--profile continuum.toml`. The preview shows the resolved files and budget.
+Choose the independent completion test from committed `tests/`. Declare verifier support elsewhere with `--verification-support FILE`. Both scopes stay read-only during the task. New development tests can be task artifacts outside those scopes. The default run uses one Thread, one model Turn, an approved set of files, and one named test command. Model shell access, networking, privilege escalation, automatic commits, and pushes are disabled. A second foreground Turn requires remaining approval and an independently verified unmet check. Reuse project settings with [project TOML](docs/usage.md#run-a-project-task) and `--profile continuum.toml`. The preview shows the resolved files and budget.
 
 ### 3. Manage a task
 
 | Command | What it shows or does |
 | --- | --- |
 | `python3 -m continuum status` | List managed tasks |
-| `python3 -m continuum status --task TASK_ID` | Inspect state, remaining budget, and next observation |
+| `python3 -m continuum status --task TASK_ID` | Inspect state, remaining budget, the completed workspace, or the next observation |
 | `python3 -m continuum status --task TASK_ID --recovery` | Inspect the checkpoint, workspace, and exact Thread for manual recovery |
 | `python3 -m continuum cancel --task TASK_ID --confirm` | Revoke the task approval and remove its booking when present |
 
 Continuum assigns task IDs and a default local state path. If you specified `--db` for a run, use the same path for status and recovery. Recovery output can contain private request text and session identifiers.
 
-Authenticated scheduled observation requires `--experimental-continuity`, `--activate-continuity-observation`, an overall task lifetime, and explicit read permissions. If a limit occurs, inspect the task state and scheduled time. `canary-approval` records consent for an exact recovery candidate. Live model execution through the Worker is currently disabled. [Usage and recovery procedure](docs/design/integrated-continuity-rehearsal.md)
+Use `--observe-on-limit` with an overall task lifetime to preview and explicitly approve scheduled account observation after a natural limit. If a limit occurs, inspect the task state and scheduled time. `canary-approval` records consent for an exact recovery candidate. Live model execution through the Worker is currently disabled. [Usage and recovery procedure](docs/usage.md#wait-for-an-observation)
 
 ## How it works
 
@@ -93,8 +93,8 @@ flowchart TD
 | Live read | A synthetic Wake delivered one real account Advisory read with account matching, SQLite reopen, and duplicate rejection. [Scheduled Advisory trial](evidence/live/scheduled-quota/advisory-retry.md) |
 | Offline integration | Protocol fixtures reproduce the limit path. A separate Worker checks the exact checkpoint, a 60-second observation window, and one-shot execution authority, then checks independent completion on the same Thread. [Worker evidence](evidence/live/native-workspace/canary-worker-offline.md) |
 
-**Current development** focuses on the installable Codex-first MVP. Integrated validation will cover a natural usage limit, checkpoint, reset observation, and one separately approved same-Thread Canary that meets the original completion criteria. Live Canary and unattended launch are disabled. The fixed 15% proactive stop policy remains **NO-GO** in the synthetic comparison. [Roadmap](docs/roadmap.md) · [M6.2 result](evidence/m6/comparison.md)
+**The Codex-first MVP candidate** installs in a virtual environment. Live integrated validation will cover a natural usage limit, checkpoint, reset observation, and one separately approved same-Thread Canary that meets the original completion criteria. Live Canary and unattended launch are disabled. The fixed 15% proactive stop policy remains **NO-GO** in the synthetic comparison. [Roadmap](docs/roadmap.md) · [M6.2 result](evidence/m6/comparison.md)
 
 ## More documentation
 
-[Usage and recovery](docs/design/integrated-continuity-rehearsal.md) · [Compatibility](docs/design/compatibility.md) · [Project reassessment](docs/research/project-reassessment.md) · [Documentation index](docs/README.md)
+[Install, usage and recovery](docs/usage.md) · [Compatibility](docs/design/compatibility.md) · [Project reassessment](docs/research/project-reassessment.md) · [Documentation index](docs/README.md)

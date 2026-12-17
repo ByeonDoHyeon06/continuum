@@ -26,7 +26,7 @@ from .protocol import TrialError, verify_profile_unchanged
 from .experimental_runtime import key, timestamp
 from .native_observation import (
     INVALID_WINDOWS, RECENT_SECONDS, RESET_EXPIRY_SECONDS, TIMER_REGISTRATION_FAILED,
-    ObservationWake, _audit, _checkpoint, _continuity_events, _require, _retire, advisory_verdict,
+    ObservationWake, record_observation, verified_limit_checkpoint, continuity_events, require_contract, retire_read, advisory_verdict,
 )
 
 MODULE = 'continuum.runtime.native_live_continuity'
@@ -40,7 +40,7 @@ def seal_live_runtime(run, account, binary, credential, profile):
     binary, auth = Path(binary).resolve(strict=True), native_auth()
     pin = {'binary': str(binary), 'binary_identity': authority_ref(binary), 'auth': str(auth),
            'credential': credential, 'profile': profile, 'scratch': run.scratch.name}
-    _verify_runtime(pin, run.root)
+    verify_runtime(pin, run.root)
     with closing(ShadowObserver(run.root / 'advisory.db')) as observer:
         scope = observer.advisory_scope(account, credential)
         if scope is not None:
@@ -50,24 +50,24 @@ def seal_live_runtime(run, account, binary, credential, profile):
     run.options['live_runtime'] = pin
 
 
-def _verify_runtime(pin, root):
+def verify_runtime(pin, root):
     binary, auth = Path(pin['binary']), Path(pin['auth'])
-    _require(os.getuid() != 0 and binary.is_absolute() and binary.resolve() == binary
+    require_contract(os.getuid() != 0 and binary.is_absolute() and binary.resolve() == binary
              and os.access(binary, os.X_OK) and auth.is_absolute() and auth.is_file()
              and auth.resolve() == auth and authority_ref(binary) == pin['binary_identity']
              and authority_ref(auth) == pin['credential']
              and all(shutil.which(tool, path=os.defpath) for tool in ('unshare', 'sh', 'mount')),
              'live-continuity-runtime-changed')
-    _require(subprocess.check_output([str(binary), '--version'], env=SERVICE_ENV, cwd=SOURCE,
+    require_contract(subprocess.check_output([str(binary), '--version'], env=SERVICE_ENV, cwd=SOURCE,
                                      text=True, timeout=4).strip() == CODEX_VERSION, 'live-continuity-version-changed')
     verify_profile_unchanged(root / 'codex-home', pin['profile'])
     return str(binary), auth
 
 
-def _runtime(task, record, shadow):
+def sealed_runtime(task, record, shadow):
     root = Path(record['session_root'])
     pin = record.get('live_runtime', {})
-    _require(record.get('continuity', {}).get('mode') == 'experimental-observation'
+    require_contract(record.get('continuity', {}).get('mode') == 'experimental-observation'
              and pin.get('credential') == task.binding.account_ref and pin.get('account')
              and pin.get('authority') and shadow == root / 'advisory.db' and shadow.is_file()
              and not shadow.is_symlink() and root.resolve() == root
@@ -76,7 +76,7 @@ def _runtime(task, record, shadow):
     return pin, root
 
 
-def _matched(state, pin):
+def matches_account(state, pin):
     return (state.account_advisory and state.scope.account_ref == pin['account']
             and state.session_ref == pin['authority'] and state.ticket is None)
 
@@ -93,15 +93,15 @@ def _live_hint(state, now):
 
 async def _read_once(observer, state, pin, binary, auth, root, expires_at):
     now = timestamp()
-    _require(now + 5 < expires_at and observer._load(now) == state, 'live-advisory-read-revoked')
+    require_contract(now + 5 < expires_at and observer.snapshot(now) == state, 'live-advisory-read-revoked')
     with TemporaryDirectory(prefix='advisory-', dir=root) as scratch:
         await observe(binary, auth, Path(scratch), observer,
                       monotonic() + min(23, expires_at - now - 4), {},
                       expected_account=pin['account'], expected_credential=pin['credential'],
                       observation_generation=pin['credential'], expires_at=expires_at)
     now = timestamp()
-    sample = observer._load(now)
-    _require(now < expires_at and _matched(sample, pin) and sample.received_at is not None
+    sample = observer.snapshot(now)
+    require_contract(now < expires_at and matches_account(sample, pin) and sample.received_at is not None
              and sample.received_at != state.received_at, 'live-advisory-receipt-unverified')
     return sample
 
@@ -112,10 +112,10 @@ class LiveObservation(ObservationWake):
         self.store = run.store
 
     def _prepare(self, task, record, observer, now):
-        _require(record['continuity']['quota_reads'] == 1, 'live-scheduled-read-not-approved')
-        pin, _ = _runtime(task, record, self.shadow)
-        state = observer._load(now)
-        _require(_matched(state, pin), 'live-advisory-account-unverified')
+        require_contract(record['continuity']['quota_reads'] == 1, 'live-scheduled-read-not-approved')
+        pin, _ = sealed_runtime(task, record, self.shadow)
+        state = observer.snapshot(now)
+        require_contract(matches_account(state, pin), 'live-advisory-account-unverified')
         return state
 
     def _hint(self, state, now):
@@ -129,52 +129,52 @@ class LiveObservation(ObservationWake):
 
     async def schedule(self, parked):
         store, now = self.store, self.stamp.now
-        with store._transaction(), closing(ShadowObserver(self.shadow)) as observer:
-            task = store._load(key(parked))
-            _require(task == parked and now < task.contract.expires_at and not task.wake_ref,
+        with store.transaction(), closing(ShadowObserver(self.shadow)) as observer:
+            task = store.task_in_transaction(*key(parked))
+            require_contract(task == parked and now < task.contract.expires_at and not task.wake_ref,
                      'live-advisory-authorization-stale')
-            record = _checkpoint(store, task)
-            pin, root = _runtime(task, record, self.shadow)
-            state = observer._load(now)
-            _require(state.scope is None or _matched(state, pin), 'live-advisory-scope-changed')
+            record = verified_limit_checkpoint(store, task)
+            pin, root = sealed_runtime(task, record, self.shadow)
+            state = observer.snapshot(now)
+            require_contract(state.scope is None or matches_account(state, pin), 'live-advisory-scope-changed')
             needs_hint = _live_hint(state, now) is None
             allow_hint = record['continuity'].get('hint_reads') == 1
             if needs_hint and allow_hint:
-                _require(all(event.get('action') != Action.OBSERVE_AT.value
+                require_contract(all(event.get('action') != Action.OBSERVE_AT.value
                              and event.get('evidence_ref') != 'live-continuity:hint-read-consumed'
-                             for event in _continuity_events(store, task)), 'live-hint-read-already-closed')
-                binary, auth = _verify_runtime(pin, root)
-                task = _audit(store, task, now, 'hint-read-consumed', live=True)
+                             for event in continuity_events(store, task)), 'live-hint-read-already-closed')
+                binary, auth = verify_runtime(pin, root)
+                task = record_observation(store, task, now, 'hint-read-consumed', live=True)
         if needs_hint and allow_hint:
             return await self._finish_hint(task, state, pin, binary, auth, root)
         return self._finish_schedule(task, pin, root, record)
 
     async def _finish_hint(self, task, state, pin, binary, auth, root):
-        with self.store._transaction(), closing(ShadowObserver(self.shadow)) as observer:
-            _require(self.store._load(key(task)) == task, 'live-hint-read-revoked')
+        with self.store.transaction(), closing(ShadowObserver(self.shadow)) as observer:
+            require_contract(self.store.task_in_transaction(*key(task)) == task, 'live-hint-read-revoked')
             try:
                 sample = await _read_once(observer, state, pin, binary, auth, root, task.contract.expires_at)
             except ERRORS:
-                return _audit(self.store, task, timestamp(), 'hint-read-unverified', live=True)
+                return record_observation(self.store, task, timestamp(), 'hint-read-unverified', live=True)
             now = timestamp()
-            task = _audit(self.store, task, now, 'hint-observed' if _live_hint(sample, now) else 'hint-unverified',
+            task = record_observation(self.store, task, now, 'hint-observed' if _live_hint(sample, now) else 'hint-unverified',
                           live=True)
         if _live_hint(sample, now) is None:
             return task
-        return self._finish_schedule(task, pin, root, _checkpoint(self.store, task))
+        return self._finish_schedule(task, pin, root, verified_limit_checkpoint(self.store, task))
 
     def _finish_schedule(self, task, pin, root, record):
         if record['continuity']['quota_reads'] != 1:
             return task
-        _verify_runtime(pin, root)
+        verify_runtime(pin, root)
         self.stamp = ClockStamp.read()
         booked = self._schedule(self.store, task)
         try:
             _register(self.store, booked, self.stamp, Path(record['database']))
         except ERRORS:
-            with self.store._transaction():
-                if self.store._load(key(booked)) == booked:
-                    _retire(self.store, booked, timestamp(), TIMER_REGISTRATION_FAILED)
+            with self.store.transaction():
+                if self.store.task_in_transaction(*key(booked)) == booked:
+                    retire_read(self.store, booked, timestamp(), TIMER_REGISTRATION_FAILED)
             raise
         return booked
 
@@ -196,10 +196,10 @@ def _systemd_command(ticket, stamp, database):
 
 
 def _register(store, booked, stamp, database):
-    with store._transaction():
-        _require(store._load(key(booked)) == booked, 'live-advisory-timer-registration-revoked')
-        ticket, _ = SystemdWake(store, observation_only=True).scheduler._entry(booked, timestamp())
-        _require(ticket is not None and timestamp() + 8 < ticket.due_at, 'live-advisory-timer-outside-window')
+    with store.transaction():
+        require_contract(store.task_in_transaction(*key(booked)) == booked, 'live-advisory-timer-registration-revoked')
+        ticket = SystemdWake(store, observation_only=True).observation_ticket(booked, timestamp())
+        require_contract(ticket is not None and timestamp() + 8 < ticket.due_at, 'live-advisory-timer-outside-window')
         try:
             subprocess.run(_systemd_command(ticket, stamp, database), check=True, timeout=6,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -225,15 +225,15 @@ def _retire_expired(store, host, identifier, projected, current):
                    if unit_id(item) == identifier and current.now >= item.expires_at), None)
     if ticket is None:
         return None
-    with store._transaction():
-        task = store._load((ticket.task_id, ticket.generation))
-        if host.scheduler._entry(task, projected.now)[0] != ticket:
+    with store.transaction():
+        task = store.task_in_transaction(ticket.task_id, ticket.generation)
+        if host.observation_ticket(task, projected.now) != ticket:
             return None
-        grant = store._read_grant(task)
+        grant = store.observation_grant(task)
         if grant.get('live_advisory') is not True or ClockStamp(**grant['clock']) != projected:
             return None
-        retired = _retire(store, task, current.now, 'live-advisory-read-expired')
-        _audit(store, retired, current.now, 'advisory-read-expired', live=True)
+        retired = retire_read(store, task, current.now, 'live-advisory-read-expired')
+        record_observation(store, retired, current.now, 'advisory-read-expired', live=True)
         return 'live-advisory-read-expired'
 
 
@@ -253,45 +253,45 @@ def callback(database, identifier, projected, current):
         if ticket is None:
             return _retire_expired(store, host, identifier, projected, current) or reason
         task = store.get(ticket.task_id, ticket.generation)
-        if task.revision != ticket.revision or store._read_grant(task).get('live_advisory') is not True:
+        if task.revision != ticket.revision or store.observation_grant(task).get('live_advisory') is not True:
             return 'live-advisory-wake-unverified'
         lease, reason = host.claim_lease(identifier, projected, current)
         if lease is None:
             return reason
-        with store._transaction():
-            task = store._load(key(task))
-            if host.scheduler._entry(task, timestamp())[0] != ticket or host.leases._get(key(task)) != lease:
+        with store.transaction():
+            task = store.task_in_transaction(*key(task))
+            if not host.holds_observation_lease(task, ticket, lease, timestamp()):
                 return 'live-advisory-read-revoked'
-            grant = store._read_grant(task)
+            grant = store.observation_grant(task)
             try:
-                record = _checkpoint(store, task)
+                record = verified_limit_checkpoint(store, task)
                 shadow = Path(grant['shadow'])
-                pin, root = _runtime(task, record, shadow)
-                _require(grant['request'] == task.contract.scope_digest and record['continuity']['quota_reads'] == 1
+                pin, root = sealed_runtime(task, record, shadow)
+                require_contract(grant['request'] == task.contract.scope_digest and record['continuity']['quota_reads'] == 1
                          and database == Path(record['database']) and os.environ.get('PATH') == os.defpath,
                          'live-advisory-wake-unverified')
-                binary, auth = _verify_runtime(pin, root)
+                binary, auth = verify_runtime(pin, root)
             except ERRORS:
-                _retire(store, task, timestamp(), 'live-advisory-read-preflight-failed')
+                retire_read(store, task, timestamp(), 'live-advisory-read-preflight-failed')
                 return 'live-advisory-read-preflight-failed'
-            consumed = _retire(store, task, timestamp(), 'live-advisory-read-consumed')
-        with store._transaction(), closing(ShadowObserver(shadow)) as observer:
-            if store._load(key(consumed)) != consumed:
+            consumed = retire_read(store, task, timestamp(), 'live-advisory-read-consumed')
+        with store.transaction(), closing(ShadowObserver(shadow)) as observer:
+            if store.task_in_transaction(*key(consumed)) != consumed:
                 return 'live-advisory-read-revoked'
             now = timestamp()
-            state = observer._load(now)
+            state = observer.snapshot(now)
             try:
-                _require(_matched(state, pin) and fingerprint(state) == grant['sample']
+                require_contract(matches_account(state, pin) and fingerprint(state) == grant['sample']
                          and grant['reset_hint'] < now, 'live-advisory-pre-reset-or-sample-changed')
                 sample = asyncio.run(_read_once(observer, state, pin, binary, auth, root, grant['expires_at']))
                 now = timestamp()
                 verdict = advisory_verdict(observer.view(now), verified=True)
-                _audit(store, consumed, now, verdict, live=True, read_fingerprint=fingerprint(sample),
+                record_observation(store, consumed, now, verdict, live=True, read_fingerprint=fingerprint(sample),
                        checkpoint=consumed.checkpoint_digest, wake=ticket.wake_id, reset_hint=grant['reset_hint'],
                        read_expires_at=grant['expires_at'], reset_observed=reset_observed(state, sample))
             except ERRORS:
                 verdict = 'advisory-read-unverified'
-                _audit(store, consumed, timestamp(), verdict, live=True)
+                record_observation(store, consumed, timestamp(), verdict, live=True)
     if verdict == 'advisory-observed':
         # Only the committed receipt and exact booking cross process boundaries.
         # No read lease, connection or provider object is shared with the worker.

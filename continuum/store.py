@@ -1,4 +1,4 @@
-"""Offline SQLite state store. Trusted synthetic ingress only; never launches an agent."""
+"""SQLite state and authority store for offline and bounded Codex execution."""
 from contextlib import contextmanager
 from dataclasses import asdict
 from hashlib import sha256
@@ -114,7 +114,8 @@ class OfflineTaskStore:
         self.db.close()
 
     @contextmanager
-    def _transaction(self, write=True):
+    def transaction(self, write=True):
+        """Protect a consistent read or fence a state change with SQLite."""
         self.db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
             yield
@@ -123,6 +124,16 @@ class OfflineTaskStore:
             if self.db.in_transaction:
                 self.db.execute('ROLLBACK')
             raise
+
+    _transaction = transaction  # Internal and historical callers share the same transaction boundary.
+
+    def task_in_transaction(self, task_id, generation):
+        if not self.db.in_transaction:
+            raise ContractError('task lookup needs a transaction')
+        return self._load((task_id, generation))
+
+    def task_id_exists(self, task_id):
+        return self._row('SELECT 1 FROM tasks WHERE task_id=?', (task_id,)) is not None
 
     def _row(self, sql, args):
         return self.db.execute(sql, args).fetchone()
@@ -157,10 +168,13 @@ class OfflineTaskStore:
 
     def capture_evidence(self,task_id,generation):
         with self._transaction(False):
-            task=self._load((task_id,generation)); cp=self._checkpoint(task)
-            if not cp.artifact_manifest_ref.startswith('capture:v1:'):
-                raise ContractError('checkpoint has no capture evidence')
-            return self._capture(task,cp)
+            return self.capture_for(self._load((task_id,generation)))
+
+    def capture_for(self, task):
+        checkpoint = self._checkpoint(task)
+        if not checkpoint.artifact_manifest_ref.startswith('capture:v1:'):
+            raise ContractError('checkpoint has no capture evidence')
+        return self._capture(task, checkpoint)
 
     def _intent(self, task):
         row = self._row('SELECT * FROM transfers WHERE id=?', (task.last_transfer_ref,))
@@ -190,12 +204,16 @@ class OfflineTaskStore:
             raise ContractError('invalid read-only wake grant')
         return grant['expires_at']
 
-    def _read_grant(self, task):
-        row = self._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
-                        (*_key(task), task.revision))
+    def observation_grant(self, task):
+        """Read the verified grant at the task's exact booked revision."""
+        if not is_experimental(task) or task.wake_ref is None:
+            raise ContractError('task has no observation grant')
+        row = self.journal_record(task, task.revision)
         payload = json.loads(row['payload'])
         self._wake_expiry(task, payload)
         return payload['read_grant']
+
+    _read_grant = observation_grant
 
     def _load(self, key):
         if type(key[0]) is not str or not key[0].strip() or type(key[1]) is not int or not 1 <= key[1] <= (1 << 63)-1:
@@ -521,11 +539,14 @@ class OfflineTaskStore:
             row = self._row('SELECT * FROM wakes WHERE id=? AND retired_revision IS NULL',(task.wake_ref,))
             return dict(row) if row is not None else None
 
-    def _history(self, task):
+    def journal_entries(self, task):
+        """Verify the journal through the supplied snapshot revision."""
         rows = list(self.db.execute('SELECT * FROM journal WHERE task_id=? AND generation=? ORDER BY revision',_key(task)))
         if len(rows) != task.revision + 1 or any(row['revision'] != i or _hash(row['payload']) != row['payload_digest'] for i,row in enumerate(rows)):
             raise ContractError('corrupt journal history')
         return tuple(dict(row) for row in rows)
+
+    _history = journal_entries
 
     def history(self, task_id, generation):
         with self._transaction(False):

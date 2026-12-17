@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current focus** — Implement the Codex-first MVP as a coherent product. Concentrate full regression and live validation at integration milestones. The original live gates and the [M6.2 NO-GO](../evidence/m6/comparison.md) remain in force.
+**Current focus** — The Codex-first MVP candidate has passed offline integration. The remaining integration gate is a separately authorized live natural-limit recovery trial. The original live gates and the [M6.2 NO-GO](../evidence/m6/comparison.md) remain in force.
 
 ## Operating model
 
@@ -14,8 +14,8 @@
 
 | Stage | Outcome |
 | --- | --- |
-| **1 · Development (current)** | Complete the Codex Runtime, independent completion, natural-limit recovery, operator commands, project profiles and installable distribution. Use targeted tests for each meaningful work group. |
-| 2 · Integrated validation | Freeze a candidate, run full offline regression and validate the complete path on an authorized naturally limited task. The first same-Thread Canary and unattended activation have separate gates. |
+| 1 · Development | Complete the Codex Runtime, independent completion, natural-limit recovery, operator commands, project profiles and installable distribution. Use targeted tests for each meaningful work group. |
+| **2 · Integrated validation (current)** | Freeze a candidate, run full offline regression and validate the complete path on an authorized naturally limited task. The first same-Thread Canary and unattended activation have separate gates. |
 | 3 · Daily-use stabilization | Validate operator recovery, lifecycle failures and supported host events. Compare with native Codex on matched work and publish the tested support and release scope. |
 
 The [Codex-first MVP plan](design/codex-first-mvp.md) tracks implementation exits and validation separately. Retain the established M0–M7 evidence and release gates below. M6.2 and earlier successful experiments are reused as evidence while their inputs and policy stay unchanged. Forecasting, other agents, transfer and broader orchestration follow the Codex-first MVP.

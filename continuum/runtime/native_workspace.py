@@ -468,8 +468,8 @@ class NativeRun(Run):
             self.feedback = {'criterion': 'required-content', 'missing_paths': sorted(set(missing))}
             return 'required-native-content-missing'
         verify_verification(self.workspace, self.options, deadline=self.deadline)
-        with self.store._transaction():
-            if self.store._load(key(self.task)).state == State.DRAINING:
+        with self.store.transaction():
+            if self.store.task_in_transaction(*key(self.task)).state == State.DRAINING:
                 return None
             left = self.remaining()
             timeout = min(TEST_TIMEOUT_MS, int(1000 * (left - 2)))

@@ -119,7 +119,8 @@ class ShadowObserver:
         else:
             self.db.commit()
 
-    def _load(self, now=None):
+    def snapshot(self, now=None):
+        """Return the integrity-checked account observation at the requested clock."""
         row = self.db.execute('SELECT payload,digest FROM snapshot WHERE id=1').fetchone()
         if row is None or _hash(row[0]) != row[1]:
             raise ContractError('corrupt shadow state')
@@ -129,6 +130,8 @@ class ShadowObserver:
             if now < state.at:
                 raise ContractError('regressed shadow clock')
         return state
+
+    _load = snapshot
 
     def _save(self, state):
         value = encode(state)

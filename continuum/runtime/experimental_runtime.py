@@ -162,9 +162,13 @@ def operator_status(store, task, *, database=None):
             foreground_turns_remaining = max(0, task.contract.max_attempts - task.attempt - reserved)
     wake = store.pending_wake(*key(task), at=now) if task.wake_ref else None
     due = wake['due_at'] if wake and wake['id'] == task.wake_ref else None
+    if task.state == State.WAITING and due is not None:
+        reason = 'waiting-for-scheduled-observation'
     status = _summary(task, due) | {'mode': 'codex-experimental', 'task': key(task)[0], 'wait_reason': reason,
                                  'foreground_turns_remaining': foreground_turns_remaining,
                                  'next_recheck_at': due, 'next_resume_at': None, 'auto_resume': False}
+    if record.get('mode') == 'native-workspace' and task.state == State.COMPLETED:
+        status['workspace'] = record['workspace']
     if approval := record.get('continuity'):
         from .native_observation import integrated_status
         status.update(integrated_status(store, task, approval, foreground_expiry, now))
@@ -230,9 +234,9 @@ def operator_command(store, task, args, database):
     if task.state == State.BLOCKED:
         return operator_status(store, task)
     ticket = None
-    if task.wake_ref and store._read_grant(task).get('live_advisory') is True:
+    if task.wake_ref and store.observation_grant(task).get('live_advisory') is True:
         from continuum.systemd_wake import SystemdWake
-        ticket, _ = SystemdWake(store, observation_only=True).scheduler._entry(task, task.updated_at)
+        ticket = SystemdWake(store, observation_only=True).observation_ticket(task, task.updated_at)
     canceled = change(store, task, Action.CANCEL)
     if ticket is not None:
         from .native_live_continuity import stop_timer
@@ -441,15 +445,14 @@ class Run:
                 raise
         # A cancellation committed first prevents this send. A cancellation
         # committed afterwards is handled as an exact-Turn interrupt.
-        with self.store._transaction():
-            current = self.store._load(key(self.task))
+        with self.store.transaction():
+            current = self.store.task_in_transaction(*key(self.task))
             if followup is not None and current.state == State.DRAINING:
                 return None
             require(current == self.task and current.state == State.RUNNING, 'experimental-start-revoked')
             self.remaining()
             if reserved is not None:
-                row = self.store._row('SELECT payload FROM journal WHERE task_id=? AND generation=? AND revision=?',
-                                      (*key(current), current.revision))
+                row = self.store.journal_record(current, current.revision)
                 require(json.loads(row['payload'])['event']['action'] == Action.CANARY_TURN.value,
                         'canary-reservation-required')
                 reserved()
@@ -640,7 +643,7 @@ async def execute_run(run, task_id, binary, auth):
 def run_cli(store, args, database):
     options = approved_request(args, database)
     with owner(database) as free:
-        require(free and store._row('SELECT 1 FROM tasks WHERE task_id=?', (args.task,)) is None,
+        require(free and not store.task_id_exists(args.task),
                 'experimental-controller-or-task-already-exists')
         try:
             binary, auth = native_environment()

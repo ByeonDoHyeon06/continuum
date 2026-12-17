@@ -24,7 +24,8 @@ from continuum.runtime.native_verification import completed_unittest
 
 from continuum.runtime.native_observation import (
     INVALID_WINDOWS, RECENT_SECONDS, RESET_EXPIRY_SECONDS, ObservationWake,
-    _audit, _checkpoint, _continuity_events, _require, _retire, advisory_verdict, retire_observation,
+    record_observation as _audit, verified_limit_checkpoint as _checkpoint, continuity_events as _continuity_events,
+    require_contract as _require, retire_read as _retire, advisory_verdict, retire_observation,
 )
 
 

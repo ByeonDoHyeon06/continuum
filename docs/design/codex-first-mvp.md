@@ -15,9 +15,28 @@ Advisory observations provide no execution authority. The unattended handoff and
 
 Update a meaningful group of changes together. Run tests and integrity checks directly affected by that group during development. Preserve the prior acceptance runs and M6.2 decision.
 
+### Candidate closeout
+
+Keep SQLite transitions, Wake projection, lease matching and Shadow snapshots behind bounded interfaces used by the packaged Runtime. Retain the on-disk schema. Let the operator inspect the resolved profile without starting a task, derive a Canary approval preview from the exact current booking, and see redacted explanations of rejected inputs. A relative Canary approval duration is anchored to the persisted read due time and is still bound by the exact confirmation digest.
+
+Build the wheel with the existing Python packaging metadata. Run the installed command from a separate Git project and reopen task state created by the previous source checkout. Keep ordinary source builds and historical skill bundles separate from the install and upgrade smoke check.
+
 ## Integrated validation
 
-Freeze a candidate and run the full offline suite once on the integrated build. Validate packaging, forced exits, revocation, idempotent callbacks and completion. An authorized natural-limit trial must record the exact checkpoint, reset evidence, account scope, fresh observation, one same-Thread Turn and original independent completion. Existing release and unattended activation gates remain separate. Keep authenticated dispatch disabled until explicitly approved for that stage. [Live gates](live-validation-gates.md)
+On a frozen candidate, run the full offline suite and the install/upgrade check together. For a local checkout with setuptools and wheel available:
+
+```sh
+python3 -m unittest discover -s tests -q
+python3 tests/verify_install.py --previous-ref origin/main
+```
+
+The install check builds locally, installs from the wheel, reopens an earlier source checkout's task database, and checks preview, cancellation, history and the disabled Worker. GitHub CI replays the frozen M6 comparison when its inputs change. Existing M6.2 evidence remains the reference for unchanged inputs.
+
+Validate packaging, forced exits, revocation, idempotent callbacks and completion. An authorized natural-limit trial must record the exact checkpoint, reset evidence, account scope, fresh observation, one same-Thread Turn and original independent completion. Existing release and unattended activation gates remain separate. Keep authenticated dispatch disabled until explicitly approved for that stage. [Live gates](live-validation-gates.md)
+
+### Offline candidate result
+
+The candidate passed all 513 offline regressions in a network namespace. The installed-wheel check used state from the prior checkout and verified status, cancellation and audit history from the wheel, the project preview, and a disabled Worker that left an absent database untouched. The candidate has no changes to the frozen M6.2 inputs or prior evidence. No authenticated task, quota read or systemd timer was started for this check. Natural-limit recovery and unattended activation retain their live gates.
 
 ## Daily-use stabilization
 

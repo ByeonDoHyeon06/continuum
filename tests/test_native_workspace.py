@@ -264,6 +264,8 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertFalse((self.source / 'note.md').exists())
         code, listed = self.cli(['status', '--task', result['task']])
         self.assertEqual((code, listed['state']), (0, 'completed'))
+        self.assertEqual(Path(listed['workspace']), self.server.trial.workspace)
+        self.assertNotIn('thread_id', listed)
 
     def test_active_cancel_interrupts_exact_turn_and_preserves_verified_changes(self):
         status, result = self.run_case('cancel')
@@ -327,6 +329,16 @@ class NativeWorkspaceTests(unittest.TestCase):
                     self.assertEqual(self.cli(missing + ['--preview']), (1, None))
             auth.assert_not_called()
 
+    def test_profile_refusal_explains_the_reason_without_echoing_input(self):
+        path = self.source / 'continuum.toml'
+        path.write_text('[native\nprivate_task_data')
+        output = StringIO()
+        with (redirect_stderr(output), patch.object(native, 'native_environment') as auth):
+            code = main(self.command + ['--profile', str(path), '--preview'])
+        self.assertEqual(code, 1)
+        self.assertEqual(output.getvalue().strip(), 'Continuum: invalid-project-profile-toml')
+        auth.assert_not_called()
+
     def test_project_profile_resolves_task_scope_without_granting_observation(self):
         profile = self.source / 'continuum.toml'
         profile.write_text('[native]\nworkspace = "."\nchanges = ["example.py", "note.md"]\n'
@@ -345,6 +357,10 @@ class NativeWorkspaceTests(unittest.TestCase):
                 self.assertEqual(self.cli(command + flags + ['--preview']), (1, None))
             self.assertEqual(self.cli(command + ['--experimental-continuity', '--preview'])[1]
                              ['continuity']['task_ttl_seconds'], 1200)
+            code, observation = self.cli(command + ['--observe-on-limit', '--preview'])
+            self.assertEqual((code, observation['continuity']),
+                             (0, {'mode': 'experimental-observation', 'task_ttl_seconds': 1200,
+                                  'hint_reads': 1, 'quota_reads': 1, 'canary_turns': 0}))
             profile.write_text(profile.read_text() + '# changed after preview\n')
             self.assertEqual(self.cli(command + ['--seconds', '120', '--approve', preview['approval']]), (1, None))
             profile.write_text(profile.read_text() + 'allow_canary = true\n')
@@ -801,7 +817,7 @@ class NativeWorkspaceTests(unittest.TestCase):
         code, spec = self.cli(command + ['--preview'])
         self.assertEqual((code, spec['continuity']['mode']), (0, 'experimental-observation'))
         self.enterContext(patch.object(live, 'native_auth', return_value=self.auth))
-        self.enterContext(patch.object(live, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)))
+        self.enterContext(patch.object(live, 'verify_runtime', return_value=('/usr/bin/python3', self.auth)))
         self.enterContext(patch.object(live, 'observe', new=observe))
 
         def register(_store, *args):
@@ -899,7 +915,10 @@ class NativeWorkspaceTests(unittest.TestCase):
             self.assertEqual(self.cli(command + ['--approve', 'wrong']), (1, None))
             changed = ['31' if arg == '30' else arg for arg in command]
             self.assertEqual(self.cli(changed + ['--approve', preview['approval']]), (1, None))
-            code, confirmed = self.cli(command + ['--approve', preview['approval']])
+            simpler = ['canary-approval', '--task', task_id, '--seconds', '30',
+                       '--valid-after-read', str(valid_after_due)]
+            self.assertEqual(self.cli(simpler + ['--preview']), (0, preview))
+            code, confirmed = self.cli(simpler + ['--approve', preview['approval']])
             self.assertEqual((code, confirmed['state']), (0, 'approved'))
             self.assertEqual(self.cli(command + ['--approve', preview['approval']]), (1, None))
         with closing(OfflineTaskStore(self.db)) as store:
@@ -969,7 +988,7 @@ with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
       patch.object(canary, 'timestamp', side_effect=lambda: clock),
       patch('experiments.live.experimental_runtime.timestamp', side_effect=lambda: clock),
       patch.object(canary.CanaryRun, 'run_turn', new=run_turn),
-      patch.object(canary, '_verify_runtime', return_value=('/usr/bin/python3', Path(fixture['auth']))),
+      patch.object(canary, 'verify_runtime', return_value=('/usr/bin/python3', Path(fixture['auth']))),
       patch.object(native, 'running_server', new=transport)):
     raise SystemExit(canary.main(argv))
 """
@@ -1010,7 +1029,7 @@ with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
             with self.assertRaisesRegex(ContractError, 'disabled'):
                 canary.execute_approved(db, task_id, 1, ticket.revision)
             with self.assertRaisesRegex(ContractError, 'separate atomic execution'):
-                store.apply(canary._event(task, Action.CANARY_TURN, args[-1].now,
+                store.apply(canary.bound_event(task, Action.CANARY_TURN, args[-1].now,
                                           evidence_ref='live-canary:' + fingerprint(task)))
 
         project = Path(__file__).resolve().parents[1]
@@ -1094,7 +1113,8 @@ with (patch.object(canary, 'LIVE_CANARY_ENABLED', True),
         self.assertEqual(live.callback(*args), 'advisory-observed')
         with closing(OfflineTaskStore(self.db)) as store:
             task = store.get(task_id, 1)
-            canary._eligible(store, task, args[-1].now + 60)
+            with store.transaction(write=False):
+                canary._eligible(store, task, args[-1].now + 60)
             with self.assertRaisesRegex(ContractError, 'advisory-denied-stale-or-unverified'):
                 canary._reserve(store, task, args[-1].now + 61)
             self.assertEqual(store.get(task_id, 1), task)

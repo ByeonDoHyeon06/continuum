@@ -6,6 +6,8 @@ on:
       - 'tests/**'
       - 'experiments/**'
       - 'SKILL.md'
+      - 'pyproject.toml'
+      - 'README.en.md'
       - 'docs/**'
       - 'evidence/**'
       - '.github/workflows/offline-verification.yml'
@@ -22,6 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Runtime versions
         run: |
           python3 --version
@@ -29,5 +32,30 @@ jobs:
       - name: Offline regression and fault injection
         run: python3 -m unittest discover -s tests -v
 
-      - name: M6 frozen synthetic comparison
-        run: python3 -m experiments.m6.compare
+      - name: Installed Codex runtime and upgrade
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -m venv --without-pip "$RUNNER_TEMP/continuum-build"
+          python3 -m pip --python "$RUNNER_TEMP/continuum-build/bin/python" install pip 'setuptools>=68' wheel
+          previous="${BASE_SHA:-HEAD}"
+          if ! git cat-file -e "$previous^{commit}"; then previous=HEAD; fi
+          "$RUNNER_TEMP/continuum-build/bin/python" tests/verify_install.py --previous-ref "$previous"
+
+      - name: M6 frozen synthetic comparison when inputs change
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # These are the frozen benchmark's sources and their transitive policy inputs.
+          base="${BASE_SHA:-HEAD}"
+          if ! git cat-file -e "$base^{commit}"; then
+            python3 -m experiments.m6.compare
+          elif git diff --quiet "$base" HEAD -- experiments/m6 evidence/m6 \
+            continuum/baseline.py continuum/calibration.py continuum/context_eta.py \
+            continuum/context_experiment.py continuum/eligibility.py continuum/eta.py \
+            continuum/eta_experiment.py continuum/lifecycle.py continuum/multicycle.py \
+            continuum/replay.py continuum/reserve.py continuum/usage.py; then
+            echo 'M6.2 inputs unchanged; preserving the existing evidence.'
+          else
+            python3 -m experiments.m6.compare
+          fi

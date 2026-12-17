@@ -6,7 +6,7 @@ import tomllib
 
 from continuum.capture import _path
 
-from .protocol import digest, require
+from .protocol import TrialError, digest, require
 
 PATH_LISTS = ('changes', 'context', 'verification_support')
 LIMITS = {'seconds': (30, 300), 'max_turns': (1, 2),
@@ -17,6 +17,11 @@ DEFAULTS = {'seconds': 120, 'max_turns': 1, 'min_tests': 1}
 def resolve_profile(args):
     """Return resolved options and optional approval provenance without starting a task."""
     options = copy(args)
+    if getattr(args, 'observe_on_limit', False):
+        options.experimental_continuity = True
+        options.activate_continuity_observation = True
+        options.allow_initial_quota_read = True
+        options.allow_quota_read = True
     profile = getattr(args, 'profile', None)
     if profile is None:
         for key, default in DEFAULTS.items():
@@ -29,7 +34,10 @@ def resolve_profile(args):
     with path.open('rb') as stream:
         raw = stream.read(16385)
     require(len(raw) <= 16384, 'project-profile-too-large')
-    parsed = tomllib.loads(raw.decode('utf-8'))
+    try:
+        parsed = tomllib.loads(raw.decode('utf-8'))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        raise TrialError('invalid-project-profile-toml') from None
     data = parsed.get('native')
     require(parsed.keys() == {'native'} and type(data) is dict
             and data.keys() <= {*PATH_LISTS, *LIMITS, 'workspace', 'test'},
@@ -67,7 +75,7 @@ def resolve_profile(args):
             require(type(value) is int and low <= value <= high, 'invalid-project-profile-budget')
             require(override is None or (override >= value if name == 'min_tests' else override <= value),
                     'project-task-exceeds-profile-budget')
-        if name != 'task_ttl_seconds' or args.experimental_continuity:
+        if name != 'task_ttl_seconds' or options.experimental_continuity:
             resolved = override if override is not None else value
             setattr(options, name, DEFAULTS.get(name) if resolved is None else resolved)
     return options, source, {'path': str(path), 'digest': digest(raw)}
