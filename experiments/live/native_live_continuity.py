@@ -25,8 +25,8 @@ from experiments.live.controller_restart_live import CODEX_VERSION, authority_re
 from experiments.live.execution_control_trial import TrialError, verify_profile_unchanged
 from experiments.live.experimental_runtime import key, timestamp
 from experiments.live.native_observation import (
-    INVALID_WINDOWS, RECENT_SECONDS, RESET_EXPIRY_SECONDS, NativeObservation, _audit,
-    _checkpoint, _continuity_events, _require, _retire, advisory_verdict,
+    INVALID_WINDOWS, RECENT_SECONDS, RESET_EXPIRY_SECONDS, TIMER_REGISTRATION_FAILED,
+    NativeObservation, _audit, _checkpoint, _continuity_events, _require, _retire, advisory_verdict,
 )
 
 MODULE = 'experiments.live.native_live_continuity'
@@ -174,7 +174,7 @@ class LiveObservation(NativeObservation):
         except ERRORS:
             with self.store._transaction():
                 if self.store._load(key(booked)) == booked:
-                    _retire(self.store, booked, timestamp(), 'live-advisory-timer-registration-failed')
+                    _retire(self.store, booked, timestamp(), TIMER_REGISTRATION_FAILED)
             raise
         return booked
 

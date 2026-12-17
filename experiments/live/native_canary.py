@@ -19,7 +19,7 @@ from experiments.live.execution_control_trial import digest, encoded, server_com
 from experiments.live.experimental_runtime import change, key, owner, run_owned, timestamp
 from experiments.live.native_live_continuity import _matched, _runtime, _verify_runtime
 from experiments.live.native_observation import _checkpoint, _event, _require, advisory_verdict
-from experiments.live.native_workspace import NativeRun, owned_server, verify_native_config
+from experiments.live.native_workspace import NativeRun, owned_server, verify_native_config, verify_verification
 
 # No CLI, systemd service or settings file enables this lane. The release gate
 # can open only after separate authorization for an authenticated Canary.
@@ -174,6 +174,7 @@ def _recover_history(run, thread, capture, denied_turn, *, resumed):
 
 
 async def _execute(run, expected, record, pin, binary, auth):
+    verify_verification(run.workspace, run.options, deadline=run.deadline)
     root, profile = run.root, pin['profile']
     _require(re.fullmatch(r'verification-[a-z0-9_]{8}', pin['scratch']) is not None,
              'canary-verifier-path-unverified')
@@ -212,6 +213,7 @@ async def _resume(run, expected, record, pin, binary, auth, profile):
 
         def recheck_runtime():
             verify_profile_unchanged(config.parent, profile)
+            verify_verification(run.workspace, run.options, deadline=run.deadline)
             _require(authority_ref(auth) == expected.binding.account_ref and authority_ref(Path(binary)) ==
                      pin['binary_identity'], 'canary-runtime-changed-before-send')
             _fresh_advisory(expected, root, pin, receipt, scope, timestamp())

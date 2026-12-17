@@ -8,6 +8,14 @@ Use the same SQLite journal, attempt fence, capture and manual recovery as befor
 
 The native-mode preview derives the committed source and model/effort, shows the full grant, then asks once. It creates a private default registry, isolated checkout and generated task ID only after approval. Import only the native model and reasoning settings from the user configuration, never permission, MCP, executable, hook, provider or entitlement settings. Keep source checkout changes and untracked files out of the managed copy. Include up to 64 KiB of committed text from the approved paths in the Turn, alongside the exact recorded request. Bind file hashes to the preview. The read context lets the model use native file editing with shell tools disabled. Retain the copy for manual inspection. Existing explicit CLI forms remain supported.
 
+## Independent completion verification
+
+Apply the same gate to one or two foreground Turns and to a later Canary. The preview pins the fixed Python unittest command and local interpreter identity, the committed `tests/` tree and any additional committed files named by repeatable `--verification-support FILE` options. Review the verifier and identify supporting code and fixtures outside `tests/` before granting approval. Keep the code under test in the task's edit scope as needed. Select a different verifier if its supporting files cannot be identified or must be changed by the task.
+
+The model's edit profile keeps the verification tree and declared support read-only. Scope overlap is rejected at preview. The controller verifies the exact committed files, modes and content before native work, around the read-only check and at finalization. A missing or changed verification contract cannot support completion or an approved resume. Python starts in isolated mode with the standard-library unittest runner before adding the checkout to its import path. Tests can exercise the changed implementation.
+
+Developers can ask Codex to write normal tests in approved paths outside the protected verifier tree. Those changes are task artifacts. Choose pre-existing, separately protected tests as the independent completion check. The historical development trial below predates the common gate.
+
 ## References and evidence boundary
 
 [App Server lifecycle and command execution](https://learn.chatgpt.com/docs/app-server) · [Codex permission profiles](https://learn.chatgpt.com/docs/permissions) · [Codex approval and sandbox controls](https://learn.chatgpt.com/docs/agent-approvals-security)

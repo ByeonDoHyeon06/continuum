@@ -52,6 +52,8 @@ class NativeScenario(Scenario):
                 raise native.TrialError('rpc-or-event-timeout')
             return {'turn': {'id': self.ack, 'status': 'inProgress'}}
         if request_id == 20:
+            if self.outcome == 'verifier-changed-during-check':
+                (self.trial.workspace / 'tests' / 'support.py').write_text('# unexpected replacement\n')
             if self.outcome == 'test-fails':
                 return {'exitCode': 1, 'stderr': 'Ran 2 tests in 0.010s'}
             if self.outcome == 'assertion-failure-first' and len(self.turns) == 1:
@@ -111,6 +113,8 @@ class NativeScenario(Scenario):
                 path.write_text(files[path.name])
             if self.outcome == 'out-of-scope':
                 (self.trial.workspace / 'hidden.txt').write_text('unexpected')
+            if self.outcome == 'verifier-changed-during-turn':
+                (self.trial.workspace / 'tests' / 'support.py').unlink()
             if self.outcome in ('cancel', 'late-edit', 'unsettled-cancel'):
                 self.request_cancel(self.trial.task.contract.task_id)
 
@@ -134,7 +138,9 @@ class NativeScenario(Scenario):
             response['config']['sandbox_mode'] = None
             response['config']['permissions'] = {
                 name: {'filesystem': paths, 'network': {'enabled': False}}
-                for name, paths in native.profile_filesystems(self.trial.workspace, '/usr/bin/python3', self.trial.scratch).items()
+                for name, paths in native.profile_filesystems(
+                    self.trial.workspace, '/usr/bin/python3', self.trial.scratch,
+                    self.trial.options.get('directories', ()), self.trial.read_only_paths()).items()
             }
             if self.outcome == 'permission-definition-drift' or (after and self.outcome == 'filesystem-drift'):
                 response['config']['permissions'][native.CHECK]['filesystem'][':root'] = 'read'
@@ -182,6 +188,8 @@ class NativeWorkspaceTests(unittest.TestCase):
         tests = self.source / 'tests'
         tests.mkdir()
         (tests / 'test_example.py').write_text('# fixture test\n')
+        (tests / 'support.py').write_text('# fixture verifier dependency\n')
+        (self.source / 'verifier_helper.py').write_text('EXPECTED = 2\n')
         self.git('init', '-qb', 'main')
         self.git('add', '.')
         self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'base')
@@ -250,8 +258,8 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual(calls[0]['permissionProfile'], native.CHECK)
         self.assertEqual(calls[0]['env']['TMPDIR'], str(self.server.trial.scratch))
         self.assertFalse(self.server.trial.scratch.exists())
-        self.assertEqual(calls[0]['command'], ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover',
-                                               '-s', 'tests', '-p', 'test_example.py'])
+        self.assertEqual(calls[0]['command'], native.verification_command('test_example.py'))
+        self.assertEqual(calls[0]['command'][:5], ['/usr/bin/python3', '-I', '-S', '-B', '-c'])
         self.assertEqual((self.source / 'example.py').read_text(), 'VALUE = 999\n')
         self.assertFalse((self.source / 'note.md').exists())
         code, listed = self.cli(['status', '--task', result['task']])
@@ -299,6 +307,89 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.cli(self.command + ['--change', 'tests/test_example.py', '--require-text',
                                                  'tests/test_example.py=fixture', '--max-turns', '2',
                                                  '--preview']), (1, None))
+
+    def test_approval_protects_verifier_tree_and_support_for_each_turn_budget(self):
+        with patch.object(native, 'native_environment') as auth:
+            for turns in ('1', '2'):
+                command = self.command + ['--max-turns', turns, '--verification-support', 'verifier_helper.py']
+                with self.subTest(turns=turns):
+                    code, preview = self.cli(command + ['--preview'])
+                    self.assertEqual((code, preview['verification']['support']), (0, ['verifier_helper.py']))
+                    self.assertEqual(self.cli(self.command + ['--max-turns', turns, '--approve',
+                                                           preview['approval']]), (1, None))
+                    for path in ('tests/test_example.py', 'tests/support.py', 'tests/test_new.py', 'verifier_helper.py'):
+                        overlapping = command + ['--change', path, '--require-text', path + '=text', '--preview']
+                        self.assertEqual(self.cli(overlapping), (1, None))
+                    development = command + ['--change', 'dev_tests/test_new.py', '--require-text',
+                                             'dev_tests/test_new.py=test_feature', '--preview']
+                    self.assertEqual(self.cli(development)[0], 0)
+                    missing = [arg if arg != 'test_example.py' else 'test_uncommitted.py' for arg in command]
+                    self.assertEqual(self.cli(missing + ['--preview']), (1, None))
+            auth.assert_not_called()
+
+    def test_verification_contract_fences_approved_command_and_worktree_bytes(self):
+        self.git('restore', '--', 'example.py')
+        code, plan = self.cli(self.command + ['--verification-support', 'verifier_helper.py', '--preview'])
+        self.assertEqual(code, 0)
+        deadline = monotonic() + 20
+        native.verify_verification(self.source, plan, deadline=deadline)
+        with self.assertRaisesRegex(native.TrialError, 'verification-contract-unverified'):
+            native.verify_verification(self.source, plan | {'verification': None}, deadline=deadline)
+        altered = plan['verification'] | {'command': ['/usr/bin/python3', '--version']}
+        with self.assertRaisesRegex(native.TrialError, 'verification-contract-unverified'):
+            native.verify_verification(self.source, plan | {'verification': altered}, deadline=deadline)
+        altered = plan['verification'] | {'executable': 'invalid'}
+        with self.assertRaisesRegex(native.TrialError, 'verification-contract-unverified'):
+            native.verify_verification(self.source, plan | {'verification': altered}, deadline=deadline)
+        support = self.source / 'verifier_helper.py'
+        support.write_text('EXPECTED = 1\n')
+        with self.assertRaisesRegex(native.TrialError, 'verification-files-changed'):
+            native.verify_verification(self.source, plan, deadline=deadline)
+        self.git('restore', '--', 'verifier_helper.py')
+        (self.source / 'tests' / 'added.py').touch()
+        with self.assertRaisesRegex(native.TrialError, 'verification-files-changed'):
+            native.verify_verification(self.source, plan, deadline=deadline)
+
+    def test_verifier_change_after_checkout_blocks_before_server_start(self):
+        code, preview = self.cli(self.command + ['--preview'])
+        self.assertEqual(code, 0)
+        execute = native.execute_with_scratch
+
+        async def modified(run, task_id, binary, auth):
+            (run.workspace / 'tests' / 'test_example.py').write_text('# unexpected replacement\n')
+            return await execute(run, task_id, binary, auth)
+
+        with (patch.object(native, 'execute_with_scratch', new=modified),
+              patch.object(native, 'native_environment', return_value=('/usr/bin/python3', self.auth)),
+              patch.object(native, 'running_server') as transport):
+            result, task = self.cli(self.command + ['--approve', preview['approval']])
+        self.assertEqual((result, task['state'], task['failure']),
+                         (1, 'rejected', 'native-verification-files-changed'))
+        transport.assert_not_called()
+
+    def test_fixed_runner_imports_candidate_without_loading_project_unittest(self):
+        check = self.source / 'tests' / 'test_example.py'
+        check.write_text('import unittest, example, verifier_helper\n'
+                         'class Approved(unittest.TestCase):\n'
+                         '    def test_result(self):\n'
+                         '        self.assertEqual(example.VALUE, verifier_helper.EXPECTED)\n')
+        (self.source / 'unittest.py').write_text('raise RuntimeError("unexpected project module")\n')
+        (self.source / 'example.py').write_text('VALUE = 2\n')
+        finished = subprocess.run(native.verification_command('test_example.py'), cwd=self.source,
+                                  capture_output=True, text=True, timeout=10)
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        self.assertIn('Ran 1 test', finished.stderr)
+
+    def test_verifier_drift_blocks_before_or_after_readonly_check(self):
+        for outcome, expected_checks, turns in (('verifier-changed-during-turn', 0, 1),
+                                                  ('verifier-changed-during-check', 1, 2)):
+            with self.subTest(outcome=outcome), patch.dict(os.environ, {'XDG_STATE_HOME': str(self.root / outcome)}):
+                code, task = self.run_case(outcome, max_turns=turns)
+                self.assertEqual((code, task['state'], task['failure']),
+                                 (1, 'blocked', 'native-verification-files-changed'))
+                methods = [method for method, _ in self.server.methods]
+                self.assertEqual(methods.count('turn/start'), 1)
+                self.assertEqual(methods.count('command/exec'), expected_checks)
 
     def test_pilot_stops_after_first_independently_verified_completion(self):
         code, result = self.run_case('completed', max_turns=2)
@@ -364,13 +455,16 @@ class NativeWorkspaceTests(unittest.TestCase):
             auth.assert_not_called()
         self.assertEqual(self.cli(command + ['--experimental-change-dir', 'package/nested', '--preview']), (1, None))
         self.assertEqual(self.cli(command + ['--experimental-change-dir', 'tests', '--preview']), (1, None))
+        self.assertEqual(self.cli(command + ['--verification-support', 'package/nested/helper.py',
+                                              '--preview']), (1, None))
         self.assertEqual(self.cli(command + ['--require-text', 'package-extra/main.py=2', '--preview']), (1, None))
 
     def test_directory_scope_fences_native_receipts_changes_and_sandbox(self):
         self.directory_repository()
         baseline = capture_workspace(self.source, (), explicitly_authorized=True)
-        options = {'workspace': str(self.source), 'budget_seconds': 60, 'paths': ('package/main.py',),
-                   'directories': ('package',), 'baseline': asdict(baseline)}
+        _, spec = self.cli(['run-native', 'Update package.', '--change', 'package/main.py',
+                            '--require-text', 'package/main.py=2', '--test', 'test_example.py', '--preview'])
+        options = spec | {'workspace': str(self.source), 'directories': ('package',), 'baseline': asdict(baseline)}
         run = native.NativeRun(None, options, self.root)
         inner = self.source / 'package/nested/helper.py'
         inner.write_text('VALUE = 2\n')
@@ -628,7 +722,8 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.assertEqual(result['state'], 'waiting', result)
         return result, fixture, self.integrated_stamp
 
-    def live_continuity_fixture(self, *, initial_permission=None, scheduled_permission=None):
+    def live_continuity_fixture(self, *, initial_permission=None, scheduled_permission=None,
+                                registration_failure=False):
         from continuum.quota_observer import AccountReadGrant, ShadowObserver
         from continuum.systemd_wake import SystemdWake, unit_id
         from experiments.live import native_live_continuity as live
@@ -684,11 +779,20 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.enterContext(patch.object(live, 'native_auth', return_value=self.auth))
         self.enterContext(patch.object(live, '_verify_runtime', return_value=('/usr/bin/python3', self.auth)))
         self.enterContext(patch.object(live, 'observe', new=observe))
+
+        def register(_store, *args):
+            if registration_failure:
+                raise subprocess.CalledProcessError(1, 'systemd-run')
+            timers.append(args)
+
         with (patch.object(native, 'native_environment', return_value=('/usr/bin/python3', self.auth)),
               patch.object(native, 'running_server', new=transport),
-              patch.object(live, '_register', side_effect=lambda *args: timers.append(args[1:]))):
+              patch.object(live, '_register', side_effect=register)):
             code, observed = self.cli(command + ['--approve', spec['approval']])
         self.assertEqual((code, observed['state'], observed['hint_reads_remaining']), (0, 'waiting', 0), observed)
+        if registration_failure:
+            self.assertEqual((len(calls), len(timers)), (1, 0))
+            return observed
         self.assertEqual((len(calls), len(timers)), (1, 1))
         parked, stamp, _ = timers[0]
         with closing(OfflineTaskStore(self.db)) as store:
@@ -697,6 +801,16 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {'PATH': os.defpath}))
         self.enterContext(patch.object(live, 'timestamp', return_value=due.now))
         return observed['task'], (self.db, unit_id(ticket), stamp, due), calls, account, ticket
+
+    def test_timer_registration_failure_supersedes_successful_hint(self):
+        failed = self.live_continuity_fixture(registration_failure=True)
+        self.assertTrue(failed['checkpoint_present'])
+        self.assertTrue(failed['manual_recovery_required'])
+        self.assertIsNone(failed['next_recheck_at'])
+        self.assertEqual((failed['quota_reads_remaining'], failed['canary_turns_remaining']), (0, 0))
+        code, status = self.cli(['status', '--task', failed['task']])
+        self.assertEqual((code, status['state'], status['last_continuity_outcome']),
+                         (0, 'waiting', 'advisory-timer-registration-failed'))
 
     def preapprove_canary(self, task_id, ticket, *, valid_after_due=120):
         from continuum.systemd_wake import SystemdWake

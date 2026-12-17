@@ -90,6 +90,8 @@ def main(argv=None):
     native.add_argument('--context', action='append', default=[], metavar='COMMITTED_FILE')
     native.add_argument('--require-text', action='append', required=True, metavar='FILE=TEXT')
     native.add_argument('--test', required=True, metavar='TEST_FILE')
+    native.add_argument('--verification-support', action='append', default=[], metavar='COMMITTED_FILE',
+                        help='protect a verifier dependency outside tests/ (repeatable)')
     native.add_argument('--min-tests', type=int, default=1)
     native.add_argument('--model')
     native.add_argument('--effort')

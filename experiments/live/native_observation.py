@@ -26,6 +26,7 @@ from experiments.live.native_verification import completed_unittest
 RECENT_SECONDS = 300
 RESET_DELAY_SECONDS = 60
 RESET_EXPIRY_SECONDS = 360
+TIMER_REGISTRATION_FAILED = 'live-advisory-timer-registration-failed'
 INVALID_WINDOWS = {'bucket-id-mismatch', 'legacy-alias-unresolved', 'invalid-window', 'invalid-bucket'}
 
 
@@ -282,16 +283,25 @@ def integrated_status(store, task, approval, foreground_expiry, now):
                 if event.get('action') == Action.AUDIT_CONTINUITY.value]
     open_task = now < task.contract.expires_at and task.state in (State.REGISTERED, State.RUNNING, State.WAITING)
     live = approval['mode'] == 'experimental-observation'
+    last_outcome = outcomes[-1] if outcomes else None
+    if live:
+        for event in reversed(events):
+            if event.get('action') == Action.AUDIT_CONTINUITY.value:
+                break
+            if (event.get('action') == Action.RETIRE_OBSERVATION.value
+                    and event.get('evidence_ref') == TIMER_REGISTRATION_FAILED):
+                last_outcome = 'advisory-timer-registration-failed'
+                break
     return {'continuity_mode': approval['mode'], 'foreground_expires_at': foreground_expiry,
             'task_expires_at': task.contract.expires_at,
             'hint_reads_remaining': (approval.get('hint_reads', 0)
                                      if open_task and not booked and 'hint-read-consumed' not in outcomes else 0),
             'quota_reads_remaining': approval['quota_reads'] if open_task and not retired else 0,
             'canary_turns_remaining': (approval['canary_turns']
-                                       if open_task and (not retired or live and outcomes[-1:] == ['advisory-observed'])
+                                       if open_task and (not retired or live and last_outcome == 'advisory-observed')
                                        and task.attempt < task.contract.max_attempts else 0),
             'manual_recovery_required': task.state in (State.WAITING, State.BLOCKED),
-            'last_continuity_outcome': outcomes[-1] if outcomes else None}
+            'last_continuity_outcome': last_outcome}
 
 
 def _retire(store, task, now, reason):
