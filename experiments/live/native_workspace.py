@@ -8,6 +8,7 @@ import json
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -33,6 +34,7 @@ from experiments.live.native_verification import completed_unittest, test_diagno
 EDIT = 'continuum-edit'
 CHECK = 'continuum-check'
 TEST_TIMEOUT_MS = 15000
+VERIFIER_PYTHON = '/usr/bin/python3'
 MAX_CONTEXT_BYTES = 64 * 1024
 INSTRUCTIONS = (
     'Use only the built-in file editing capability in the dedicated checkout. '
@@ -98,6 +100,71 @@ def context_digests(files):
     return {path: digest(text.encode()) if text is not None else None for path, text in files.items()}
 
 
+def verification_command(selector):
+    # Initialize the standard-library runner before permitting imports from the candidate.
+    runner = ("import sys, unittest; sys.path.append('.'); "
+              "unittest.main(module=None, argv=['unittest', 'discover', '-s', 'tests', '-p', sys.argv[1]])")
+    return [VERIFIER_PYTHON, '-I', '-S', '-B', '-c', runner, selector]
+
+
+def verification_tree(workspace, head, selector, support, *, deadline=None):
+    require(type(selector) is str and re.fullmatch(r'test_[a-zA-Z0-9_]+\.py', selector),
+            'invalid-native-test-selector')
+    require(type(support) is list and len(support) <= 16 and support == sorted(set(support)),
+            'native-verifier-support-unverified')
+    for path in support:
+        _path(path)
+        require(path != 'tests' and not path.startswith('tests/'), 'native-verifier-support-covered-by-tests')
+    rows = {}
+    listed = git(workspace, 'ls-tree', '-r', '-z', head, '--', 'tests', *support, deadline=deadline)
+    for entry in listed.split(b'\0')[:-1]:
+        metadata, name = entry.decode('ascii').split('\t', 1)
+        mode, kind, oid = metadata.split()
+        _path(name)
+        require(kind == 'blob' and mode in ('100644', '100755')
+                and (name.startswith('tests/') or name in support), 'native-verifier-requires-committed-regular-files')
+        rows[name] = (mode, oid)
+    require(len(rows) <= 512 and {'tests/' + selector, *support} <= rows.keys(), 'native-verifier-files-missing')
+    return rows
+
+
+def covers_path(path, root):
+    return path == root or path.startswith(root + '/')
+
+
+def verify_verification(workspace, options, *, deadline):
+    contract = options.get('verification')
+    require(type(contract) is dict and contract.keys() == {'command', 'executable', 'support', 'tree'}
+            and contract['command'] == verification_command(options['test'])
+            and contract['executable'] == authority_ref(Path(VERIFIER_PYTHON)),
+            'native-verification-contract-unverified')
+    rows = verification_tree(workspace, options['source_head'], options['test'], contract['support'], deadline=deadline)
+    require(contract['tree'] == digest(canonical(rows).encode()), 'native-verification-contract-unverified')
+
+    # Use raw working bytes, so Git filters and index flags cannot hide verifier changes.
+    children = {}
+    total = 0
+    for path, (mode, _) in rows.items():
+        file = workspace / path
+        try:
+            info = file.lstat()
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and file.resolve(strict=True) == file
+                    and bool(info.st_mode & stat.S_IXUSR) == (mode == '100755'), 'native-verification-files-changed')
+        except (OSError, RuntimeError):
+            raise TrialError('native-verification-files-changed') from None
+        total += info.st_size
+        require(total <= 32 * 1024 * 1024, 'native-verification-files-too-large')
+        if path.startswith('tests/'):
+            relative = Path(path)
+            while relative.parent != Path('.'):
+                children.setdefault(relative.parent, set()).add(relative.name)
+                relative = relative.parent
+    for directory, names in children.items():
+        require({file.name for file in (workspace / directory).iterdir()} == names, 'native-verification-files-changed')
+    actual = git(workspace, 'hash-object', '--no-filters', '--', *rows, deadline=deadline)
+    require(actual.decode('ascii').splitlines() == [oid for _, oid in rows.values()], 'native-verification-files-changed')
+
+
 def foreground_turn_limit(options):
     approval = options.get('continuity', {})
     reserved = approval.get('canary_turns', 0) if approval.get('mode') == 'experimental-observation' else 0
@@ -145,11 +212,12 @@ def preview(args, *, approved_directory_trial=False):
         require(delim and path in paths and needle.strip() and len(needle) <= 200, 'invalid-native-content-check')
         checks.append([path, needle])
     require(len(checks) <= 12 and len({path for path, _ in checks}) == len(paths), 'missing-native-file-check')
-    require(re.fullmatch(r'test_[a-zA-Z0-9_]+\.py', args.test) and 1 <= args.min_tests <= 1000,
-            'invalid-native-test-selector')
-    require(args.max_turns == 1 or 'tests/' + args.test not in paths, 'pilot-verifier-must-be-outside-edit-scope')
-    require(bool(git(source, 'ls-tree', head, 'tests/' + args.test)) or 'tests/' + args.test in paths,
-            'selected-native-test-missing')
+    support = sorted(getattr(args, 'verification_support', ()))
+    require(1 <= args.min_tests <= 1000, 'invalid-native-minimum-tests')
+    verifier = verification_tree(source, head, args.test, support)
+    require(not any(covers_path(path, protected) or covers_path(protected, path)
+                    for path in (*paths, *dirs) for protected in ('tests', *support)),
+            'native-verification-overlaps-edit-scope')
     raw = args.request.encode()
     require(0 < len(raw) <= MAX_TEXT and raw.strip(), 'invalid-native-request')
     model, effort = settings_from_config(args.model, args.effort)
@@ -168,6 +236,9 @@ def preview(args, *, approved_directory_trial=False):
             'model': model, 'effort': effort, 'budget_seconds': args.seconds, 'paths': paths,
             'required_text': checks, 'source_file_digests': context_digests(context), 'test': args.test,
             'minimum_tests': args.min_tests, 'max_turns': args.max_turns,
+            'verification': {'command': verification_command(args.test),
+                             'executable': authority_ref(Path(VERIFIER_PYTHON)), 'support': support,
+                             'tree': digest(canonical(verifier).encode())},
             'permissions': {'workspace_writes': True, 'git_metadata_writes': False, 'network': False,
                             'approval_prompts': False, 'model_shell': False, 'test_profile': CHECK}}
     if dirs:
@@ -251,7 +322,7 @@ def verify_permissions(config, workspace, binary, scratch, directories=(), read_
 async def verify_native_config(server, run, binary):
     cfg = await verify_test_config(server, named_profile=EDIT)
     verify_permissions(cfg, run.workspace, binary, run.scratch, run.options.get('directories', ()),
-                       (*run.options.get('read_only_context', ()), *run.options.get('protected_paths', ())))
+                       run.read_only_paths())
     project = {str(run.workspace): {'trust_level': 'trusted'}}
     require(cfg.get('projects') == project, 'native-effective-project-trust-mismatch')
     require(cfg.get('model') == run.options['model'] and cfg.get('model_reasoning_effort') == run.options['effort'],
@@ -268,6 +339,10 @@ class NativeRun(Run):
     observation = None  # Optional file-only rehearsal adapter.
     unmet = None
     feedback = None
+
+    def read_only_paths(self):
+        return ('tests', *self.options['verification']['support'], *self.options.get('read_only_context', ()),
+                *self.options.get('protected_paths', ()))
 
     async def reserve_observation(self, parked):
         if self.options.get('continuity', {}).get('mode') == 'experimental-observation':
@@ -356,10 +431,12 @@ class NativeRun(Run):
     def snapshot(self, previous=None, *, after_exit=False):
         if not after_exit:
             self.remaining()
+        deadline = self.cleanup_deadline if after_exit else self.deadline
+        verify_verification(self.workspace, self.options, deadline=deadline)
         manifest = capture_workspace(self.workspace, tuple(self.options['paths']), explicitly_authorized=True,
                                      allow_subset=True, reject_ignored=True,
                                      allowed_directories=self.options.get('directories', ()),
-                                     deadline=self.cleanup_deadline if after_exit else self.deadline)
+                                     deadline=deadline)
         baseline = self.options['baseline']
         require((manifest.root_digest, manifest.head, manifest.branch) ==
                 (baseline['root_digest'], baseline['head'], baseline['branch']), 'native-baseline-drift')
@@ -386,16 +463,15 @@ class NativeRun(Run):
         if missing:
             self.feedback = {'criterion': 'required-content', 'missing_paths': sorted(set(missing))}
             return 'required-native-content-missing'
-        left = self.remaining()
-        timeout = min(TEST_TIMEOUT_MS, int(1000 * (left - 2)))
-        require(timeout > 0, 'native-test-budget-exhausted')
+        verify_verification(self.workspace, self.options, deadline=self.deadline)
         with self.store._transaction():
             if self.store._load(key(self.task)).state == State.DRAINING:
                 return None
-            self.remaining()
+            left = self.remaining()
+            timeout = min(TEST_TIMEOUT_MS, int(1000 * (left - 2)))
+            require(timeout > 0, 'native-test-budget-exhausted')
             request = await rpc.submit('command/exec', {
-                'command': ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests',
-                            '-p', self.options['test']],
+                'command': self.options['verification']['command'],
                 'cwd': str(self.workspace), 'permissionProfile': CHECK, 'timeoutMs': timeout,
                 'outputBytesCap': 8192, 'disableTimeout': False, 'disableOutputCap': False, 'tty': False,
                 'env': {'PYTHONNOUSERSITE': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'TMPDIR': str(self.scratch)},
@@ -452,6 +528,7 @@ async def execute(run, task_id, binary, auth):
 
 async def execute_with_scratch(run, task_id, binary, auth):
     run.remaining()
+    verify_verification(run.workspace, run.options, deadline=run.deadline)
     directories = run.options.get('directories', ())
     limits = ' Approved directories: ' + ', '.join(directories) if directories else (
         ' Approved paths: ' + ', '.join(run.options['paths']))
@@ -459,8 +536,7 @@ async def execute_with_scratch(run, task_id, binary, auth):
     command, env, config = launch_config(binary, run.root, auth, model=run.options['model'],
                                          effort=run.options['effort'], instructions=instructions,
                                          permission_config=permission_config(run.workspace, binary, run.scratch, directories,
-                                                                             (*run.options.get('read_only_context', ()),
-                                                                              *run.options.get('protected_paths', ()))))
+                                                                             run.read_only_paths()))
     project = {str(run.workspace): {'trust_level': 'trusted'}}
     require(run.options['project_trust'] == {str(run.workspace): 'trusted'}
             and tomllib.loads(config.read_text())['projects'] == project, 'native-profile-trust-not-approved')

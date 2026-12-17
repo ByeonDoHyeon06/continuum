@@ -53,7 +53,7 @@ python3 -m continuum run-native --preview \
 
 Review the source commit, writable files, model and reasoning settings, execution budget, and test. To run the task, repeat the command without `--preview` and type `run` to approve it. In a noninteractive shell, pass the full digest from the preview with `--approve`. Execution starts from the previewed Git commit, and changes stay in the isolated workspace for review.
 
-Keep the named verifier and its support files outside the approved write scope. The default run uses one Thread, one model Turn, an approved set of files, and one named test command. Model shell access, networking, privilege escalation, automatic commits, and pushes are disabled. A second foreground Turn requires remaining approval and an independently verified unmet check. Reuse recurring options with the [shell array example](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults). Project configuration files are proposed.
+Choose the independent completion test from committed `tests/`. Declare verifier support elsewhere with `--verification-support FILE`. Both scopes stay read-only during the task. New development tests can be task artifacts outside those scopes. The default run uses one Thread, one model Turn, an approved set of files, and one named test command. Model shell access, networking, privilege escalation, automatic commits, and pushes are disabled. A second foreground Turn requires remaining approval and an independently verified unmet check. Reuse recurring options with the [shell array example](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults). Project configuration files are proposed.
 
 ### 3. Manage a task
 

@@ -17,7 +17,17 @@
 | Codex 네이티브 중복과 제품 차별성 | 부분 해결 | 파일 편집, 모델 실행, 대화 이력과 정확한 Thread 재열기는 Codex에 위임한다. Continuum은 요청과 승인 범위 보존, 체크포인트·영수증 검증, 독점 실행권, 독립 완료 검사를 추가한다. Codex Goals도 목적과 완료 조건을 Thread에 유지한다. 목표 지속·복구와 예약 중 어떤 부분을 더 위임할 수 있는지는 같은 작업의 네이티브 비교를 통해 판단해야 한다. 품질·비용·신뢰성 우위는 미측정이다. [Codex App Server](https://learn.chatgpt.com/docs/app-server#threads-and-turns) · [Codex Goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex) · [버전 고정 비교 계획](../design/codex-integrated-validation-plan.md#version-pinned-native-comparison) |
 | AI Agent Execution Reliability Layer 방향과 구현 일관성 | 부분 해결 | 요청과 실행 바인딩을 분리한 lifecycle, 체크포인트·Wake·Lease, 검증 기반 완료 처리가 방향을 뒷받침한다. 통합 경로는 현재 Codex 한 환경의 제한된 소스 체크아웃 프리뷰다. 범용 에이전트 지원과 자연 한도 이후 무인 실행에 대한 제품 주장은 검증되지 않았다. [제품 정의](../design/product.md#product-promise) · [lifecycle](../../continuum/lifecycle.py) · [현재 구조](../design/architecture.md#current-codex-preview) |
 
-## 새로 확인한 경계
+## Phase 1 결함 수정
+
+| 기준점의 결함 | 수정 후 상태와 근거 |
+| --- | --- |
+| 독립 검증 파일이 쓰기 범위에 들어갈 수 있음 | **오프라인 해결.** 단일·복수 Turn에 같은 계약을 적용한다. 커밋된 `tests/` 전체, 작업자가 선언한 외부 지원 파일, 고정 명령을 승인에 묶는다. 관리 사본에서 파일 인벤토리와 모드·바이트를 검증하고 읽기 전용 범위를 구성한다. 변경, 누락 또는 계약 부재로 검증을 입증할 수 없으면 완료를 차단한다. 외부 지원 파일 식별은 미리보기 검토 책임이며 모델이 작성한 일반 테스트는 별도 작업 결과다. [검증 계약](../design/codex-native-workspace.md#independent-completion-verification) · [회귀 테스트](../../tests/test_native_workspace.py) |
+| 성공한 앞선 관측이 예약 실패를 가림 | **오프라인 해결.** Phase 1 후보의 변경을 검토하고 마지막 예약 실패를 `advisory-timer-registration-failed`로 표시한다. 회귀 테스트는 먼저 힌트를 저장하고 예약 등록을 실패시킨 뒤, SQLite를 다시 열어 체크포인트 보존·다음 관측 없음·할당 소진·수동 복구 상태를 확인한다. [상태 집계](../../experiments/live/native_observation.py) · [회귀 테스트](../../tests/test_native_workspace.py) |
+| `experiments/m0` 단독 변경의 PR 검사 누락 | **실행 경로 해결.** `experiments/**` 전체와 Core·테스트를 포함한다. 오프라인 패키징 검사가 실제로 읽는 `SKILL.md`, `docs/**`, `evidence/**`도 추가했다. 공급자 실환경 검증, 설치·Release 점검, 지원 환경 매트릭스는 별도 검증 범위다. [워크플로](../../.github/workflows/offline-verification.yml) · [패키징 입력](../../continuum/packaging.py) |
+
+Codex 0.172.0을 인증 없이 네트워크 격리해 확인했다. 모델 편집 프로필에서 검증 파일과 외부 지원 파일 쓰기가 차단됐고, 별도 경로의 개발용 테스트 파일은 쓸 수 있었다. 읽기 전용 검증 프로필에서 고정 명령이 합성 후보 코드를 가져와 테스트를 통과했다. 별도 로컬 Thread 초기화에서도 기존 샌드박스 요약과 보호 프로필을 확인했다. 모델 Turn과 쿼터 조회는 각각 0회였다. Phase 1의 자연 제한과 실제 Canary 검증은 여전히 열려 있다.
+
+## 재평가 기준점에서 새로 확인한 경계
 
 - **예약 실패의 상태 표시.** `_finish_schedule`은 예약 등록 오류에서 Wake를 폐기하며 사유를 저장한다. `integrated_status`의 마지막 결과는 일반 감사 항목만 읽어서 앞선 힌트 관측이 마지막 결과처럼 보일 수 있다. 이 경우에도 폐기된 Wake는 모델 실행권을 만들지 않는다. 운영자가 예약 여부를 판단할 때는 다음 조회 시각과 작업 이력을 함께 확인해야 한다. [예약 처리](../../experiments/live/native_live_continuity.py) · [상태 집계](../../experiments/live/native_observation.py)
 - **검증 명령의 읽기 전용 실행과 검증 코드의 독립성.** 단일 Turn에서는 선택한 테스트 파일을 작업의 쓰기 범위에 포함할 수 있고, 복수 Turn의 제외 규칙은 지정 테스트 파일 경로를 검사한다. 테스트 헬퍼까지 자동으로 고정한다는 보장은 없다. Phase 1 증거에는 편집 범위 밖의 검증 코드와 의존성, 필요할 때 별도의 고정된 검사를 사용해야 한다. [미리보기와 완료 검증](../../experiments/live/native_workspace.py) · [고정된 독립 검사 사례](../../evidence/live/native-workspace/first-integrated.md)

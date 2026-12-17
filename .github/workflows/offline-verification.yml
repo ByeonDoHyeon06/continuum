@@ -4,8 +4,10 @@ on:
     paths:
       - 'continuum/**'
       - 'tests/**'
-      - 'experiments/live/**'
-      - 'experiments/m6/**'
+      - 'experiments/**'
+      - 'SKILL.md'
+      - 'docs/**'
+      - 'evidence/**'
       - '.github/workflows/offline-verification.yml'
   push:
     branches:
