@@ -26,7 +26,7 @@ Continuum은 실행 상태를 기록하고 승인된 변경 범위와 독립 검
 
 ### 1. 로컬 환경 확인
 
-소스 체크아웃에서 실행합니다. Python 3.11 이상과 Git이 필요합니다. 현재 인증 실행은 **Ubuntu 24.04 · Codex CLI 0.172.0**으로 제한됩니다. 기존 ChatGPT 인증과 명시적인 작업 승인이 필요합니다. 예약 관측을 선택한 경우 사용자 systemd가 필요합니다.
+Python 3.11 이상과 Git이 필요합니다. 개발 체크아웃에서는 아래 명령을 사용하거나, 가상 환경에서 `python -m pip install .`로 설치한 뒤 `continuum` 명령을 실행하세요. 현재 인증 실행은 **Ubuntu 24.04 · Codex CLI 0.172.0**으로 제한됩니다. 기존 ChatGPT 인증과 명시적인 작업 승인이 필요합니다. 예약 관측을 선택한 경우 사용자 systemd가 필요합니다.
 
 ```bash
 git clone https://github.com/ByeonDoHyeon06/continuum.git
@@ -45,15 +45,15 @@ python3 -m continuum demo
 ```bash
 python3 -m continuum run-native --preview \
   'Add a next-step hint when the task Controller is unavailable.' \
-  --change experiments/live/experimental_runtime.py \
-  --require-text 'experiments/live/experimental_runtime.py=Inspect the saved task state before continuing.' \
+  --change continuum/runtime/experimental_runtime.py \
+  --require-text 'continuum/runtime/experimental_runtime.py=Inspect the saved task state before continuing.' \
   --test test_experimental_runtime.py --min-tests 14 \
   --model gpt-6.2-sol --effort default
 ```
 
 미리보기에서 소스 커밋, 쓰기 범위, 모델·추론 설정, 실행 예산과 테스트를 확인하세요. 실제로 실행하려면 같은 명령에서 `--preview`를 빼고 `run`을 입력해 승인합니다. 비대화형 환경에서는 미리보기에서 받은 전체 승인 다이제스트를 `--approve`로 전달합니다. 실행은 미리보기의 Git 커밋을 기준으로 시작하며, 변경은 별도 작업 공간에 남습니다.
 
-독립 완료 검증은 커밋된 `tests/`에서 선택합니다. 그 밖의 검증 지원 파일은 `--verification-support FILE`로 지정하세요. 실행 중 두 범위가 읽기 전용으로 유지됩니다. 새로 작성하는 개발용 테스트는 보호 범위 밖에서 작업 결과로 다룰 수 있습니다. 기본 실행은 Thread 하나, 모델 Turn 하나, 승인된 파일 범위와 지정 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크 접근, 권한 상승, 자동 커밋·푸시는 허용되지 않습니다. 두 번째 전경 Turn은 승인된 예산 안에서 독립 검사가 미충족 조건을 확인했을 때만 실행됩니다. 반복 옵션은 [셸 배열 예제](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults)로 재사용할 수 있습니다. 프로젝트 설정 파일은 제안 단계입니다.
+독립 완료 검증은 커밋된 `tests/`에서 선택합니다. 그 밖의 검증 지원 파일은 `--verification-support FILE`로 지정하세요. 실행 중 두 범위가 읽기 전용으로 유지됩니다. 새로 작성하는 개발용 테스트는 보호 범위 밖에서 작업 결과로 다룰 수 있습니다. 기본 실행은 Thread 하나, 모델 Turn 하나, 승인된 파일 범위와 지정 테스트 명령 하나로 제한됩니다. 모델의 셸 실행, 네트워크 접근, 권한 상승, 자동 커밋·푸시는 허용되지 않습니다. 두 번째 전경 Turn은 승인된 예산 안에서 독립 검사가 미충족 조건을 확인했을 때만 실행됩니다. 반복 옵션은 [프로젝트 TOML](docs/design/integrated-continuity-rehearsal.md#reuse-project-defaults)을 만들고 `--profile continuum.toml`로 불러올 수 있습니다. 설정의 파일 범위와 예산은 미리보기에서 확인합니다.
 
 ### 3. 작업 관리
 
@@ -93,7 +93,7 @@ flowchart TD
 | 실환경 읽기 | 합성 Wake에서 실제 계정 Advisory 1회, 동일 계정 확인, SQLite 재열기와 중복 차단을 확인했습니다. [예약 Advisory 실험](evidence/live/scheduled-quota/advisory-retry.md) |
 | 오프라인 통합 | 프로토콜 fixture로 자연 제한 경로를 재현하고, 별도 Worker가 정확한 체크포인트·60초 이내 관측·일회성 실행권을 검증한 뒤 동일 Thread의 독립 완료 검사까지 처리하는 흐름을 검증했습니다. [Worker 증거](evidence/live/native-workspace/canary-worker-offline.md) |
 
-**현재 Phase 1**의 목표는 실제 개발 중 자연 사용량 제한을 만나면 체크포인트·예약 관측·초기화 증거를 확인하고, 별도로 승인된 동일 Thread Canary로 원래 작업을 완료하는 것입니다. 실제 Canary와 무인 자동 기동은 비활성입니다. 이후에는 일상 사용 안정성, Codex 네이티브 복구·Goals 대비 실용성, 배포 준비를 차례로 검증합니다. 고정 15% 선제 중단 정책의 합성 비교 결과는 **NO-GO**입니다. [로드맵](docs/roadmap.md) · [M6.2 결과](evidence/m6/comparison.md)
+**현재 개발 단계**에서는 설치 가능한 Codex-first MVP를 만들고 있습니다. 이후 통합 검증에서 실제 작업의 자연 제한, 체크포인트, 초기화 관측, 별도 승인된 동일 Thread Canary와 원래 완료 조건을 확인합니다. 실제 Canary와 무인 자동 기동은 비활성입니다. 고정 15% 선제 중단 정책의 합성 비교 결과는 **NO-GO**입니다. [로드맵](docs/roadmap.md) · [M6.2 결과](evidence/m6/comparison.md)
 
 ## 자세히 보기
 

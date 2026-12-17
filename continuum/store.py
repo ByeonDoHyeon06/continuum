@@ -9,7 +9,7 @@ import sqlite3
 import stat
 
 from .codec import canonical, decode, encode
-from .lifecycle import (Action, ContractError, Event, ExecutionBinding, NATIVE_WORKSPACE_SCOPE,
+from .lifecycle import (Action, ContractError, Event, ExecutionBinding, EXPERIMENTAL_PROVIDER, NATIVE_WORKSPACE_SCOPE,
                         RequestContract, State, Task, TERMINAL, is_experimental, reduce, register)
 from .portability import PortableCheckpoint, TransferIntent, bind_destination, fingerprint, prepare_transfer
 
@@ -245,6 +245,56 @@ class OfflineTaskStore:
     def get(self, task_id, generation):
         with self._transaction(False):
             return self._load((task_id, generation))
+
+    def experimental_inventory(self):
+        """Task keys for the local native operator, without exposing the binding tables."""
+        rows = self.db.execute(
+            "SELECT task_id,generation FROM bindings WHERE epoch=1 "
+            "AND json_extract(payload,'$.provider')=? ORDER BY task_id,generation LIMIT 4097",
+            (EXPERIMENTAL_PROVIDER,),
+        ).fetchall()
+        if len(rows) > 4096:
+            raise ContractError('experimental inventory bound exceeded')
+        return tuple((row['task_id'], row['generation']) for row in rows)
+
+    def journal_record(self, task, revision):
+        if type(revision) is not int or not 0 <= revision <= task.revision:
+            raise ContractError('invalid task journal revision')
+        row = self._row('SELECT * FROM journal WHERE task_id=? AND generation=? AND revision=?',
+                        (*_key(task), revision))
+        if row is None or _hash(row['payload']) != row['payload_digest']:
+            raise ContractError('corrupt task journal record')
+        return dict(row)
+
+    def experimental_grants(self, task, kind):
+        return tuple(row['id'] for row in self.db.execute(
+            'SELECT id FROM grants WHERE task_id=? AND generation=? AND kind=? LIMIT 2',
+            (*_key(task), kind),
+        ))
+
+    def record_experimental_grant(self, task, kind, grant):
+        if not self.db.in_transaction or not is_experimental(task) or self._load(_key(task)) != task:
+            raise ContractError('experimental grant needs current transactional state')
+        self.db.execute('INSERT INTO grants VALUES(?,?,?,?)', (grant, *_key(task), kind))
+
+    def has_task_lease(self, task):
+        return self._row('SELECT 1 FROM leases WHERE task_id=? AND generation=?', _key(task)) is not None
+
+    def apply_experimental_event(self, task, event, *, due_at=None, read_grant=None, metadata=None):
+        """Commit a runtime event with its evidence in the caller's fenced transaction."""
+        if (not self.db.in_transaction or not is_experimental(task)
+                or event.action not in (Action.OBSERVE_AT, Action.RETIRE_OBSERVATION,
+                                        Action.AUDIT_CONTINUITY, Action.CANARY_TURN)
+                or (read_grant is None) != (event.action != Action.OBSERVE_AT)
+                or (due_at is None) != (event.action != Action.OBSERVE_AT)):
+            raise ContractError('invalid transactional experimental event')
+        payload = dict(metadata or {})
+        if {'event', 'due_at', 'read_grant'} & payload.keys():
+            raise ContractError('experimental evidence overlaps transition fields')
+        payload.update(event=asdict(event), due_at=due_at)
+        if read_grant is not None:
+            payload['read_grant'] = read_grant
+        return self._commit(task, reduce(task, event), 'event', canonical(payload), due_at)
 
     def _journal(self, task, kind, payload, digest):
         self.db.execute('INSERT INTO journal VALUES(?,?,?,?,?,?,?)', (*_key(task),task.revision,kind,payload,_hash(payload),digest))

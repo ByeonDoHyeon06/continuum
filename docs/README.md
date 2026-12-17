@@ -1,13 +1,13 @@
 # Documentation
 
-The repository provides a source-checkout Codex preview. Phase 1 is focused on proving same-Thread recovery after a natural quota limit. Use the roadmap for current status and the milestone plans for their original engineering gates.
+The repository provides a source-checkout Codex preview. Current work focuses on implementing the Codex-first MVP, followed by integrated validation and daily-use stabilization. Use the roadmap for current status and the milestone plans for their original engineering gates.
 
 ## Start here
 
 | Audience | Entry point |
 | --- | --- |
 | Users | [README and quick start](../README.en.md) · [한국어 README](../README.md) · [Usage and recovery](design/integrated-continuity-rehearsal.md) |
-| Contributors | [Roadmap](roadmap.md) · [Current architecture](design/architecture.md#current-codex-preview) · [Contributor instructions](../AGENTS.md) |
+| Contributors | [Roadmap](roadmap.md) · [MVP plan](design/codex-first-mvp.md) · [Current architecture](design/architecture.md#current-codex-preview) · [Contributor instructions](../AGENTS.md) |
 | Reviewers | [Project reassessment](research/project-reassessment.md) · [Live gates](design/live-validation-gates.md) · [M6.2 result](../evidence/m6/comparison.md) |
 
 ## Design contracts

@@ -27,6 +27,7 @@ from continuum.portability import CriterionEvidence, fingerprint
 from continuum.reconciliation import HostObservation, HostState, history_digest
 from continuum.scheduler import PullScheduler
 from continuum.store import OfflineTaskStore
+from continuum.runtime.protocol import CODEX_VERSION, authority_ref, native_auth, native_binary
 from experiments.live.controller_restart import CRITERIA, workspace_fingerprint
 from experiments.live.execution_control_trial import (
     CONTINUE, ORIGINAL, TOOL, Trial, TrialError, digest, durable_new, encoded, launch_config,
@@ -47,7 +48,6 @@ REPEATED = (
 )
 TRIALS = {'graceful': SINGLE, 'crash': SINGLE, 'repeat': REPEATED}
 STEPS = ('A', 'B', 'C')
-CODEX_VERSION = 'codex-cli 0.172.0'
 MODULE = 'experiments.live.controller_restart_live'
 
 
@@ -104,11 +104,6 @@ def verified_pause(store, task, workspace, *, at, stopped_at, history_ref, opera
 def native_history_ref(thread):
     turns = [{key: turn[key] for key in ('id', 'status', 'items')} for turn in thread['turns']]
     return 'codex-history:' + digest(encoded([thread['id'], turns]))
-
-
-def authority_ref(auth):
-    info = auth.stat()
-    return digest(encoded([info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]))
 
 
 class RestartTrial(Trial):
@@ -361,18 +356,6 @@ def durable_status(store, *, failure):
         'state': task.state.value, 'pending_wake': active_wake is not None,
         'pending_lease': leases.current(*KEY) is not None, 'attempts': task.attempt,
     }
-
-
-def native_binary():
-    binary = shutil.which('codex')
-    require(binary and shutil.which('unshare'), 'required-binary-unavailable')
-    return binary
-
-
-def native_auth():
-    auth = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex') / 'auth.json'
-    require(auth.is_file() and not auth.is_symlink(), 'existing-native-file-auth-unavailable')
-    return auth.resolve()
 
 
 def worker(root, phase):

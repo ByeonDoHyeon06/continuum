@@ -2,19 +2,18 @@
 
 import argparse
 import asyncio
-from collections import Counter
 import json
 import os
 from pathlib import Path
 import platform
 import resource
-import signal
 from statistics import median
 import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic, process_time, time
 
-from continuum.codex_telemetry import MAX_BYTES, ProbeError, _constant, _unique, inspect
+from continuum.codex_telemetry import ProbeError, inspect
+from continuum.runtime.advisory import ReadOnlyRPC, initialize, resources, shutdown, start_server
 from experiments.live.controller_restart_live import CODEX_VERSION, native_auth, native_binary
 from experiments.live.execution_control_trial import TrialError, launch_config
 from experiments.m0.live_quota_evidence import redact_observation
@@ -23,145 +22,10 @@ COLD = 5
 WARM = 10
 SPACING = 10
 BUDGET = 600
-METHODS = frozenset(('initialize', 'initialized', 'account/read', 'account/rateLimits/read'))
-EVENTS = frozenset(('account/rateLimits/updated', 'account/updated'))
-
-
-class ReadOnlyRPC:
-    def __init__(self, reader, writer, deadline, *, notify=None):
-        self.reader, self.writer, self.deadline = reader, writer, deadline
-        self.events = Counter()
-        self.id = 0
-        self.notify = notify
-
-    async def send(self, method, params, request_id, deadline):
-        if method not in METHODS:
-            raise ProbeError('method-not-allowed')
-        # No provider opt-in, forced refresh, or credit operations on this wire.
-        if (method == 'account/read' and params != {'refreshToken': False}
-                or method == 'account/rateLimits/read'
-                and params not in ({}, {'excludeResetCreditDetails': True})):
-            raise ProbeError('params-not-allowed')
-        message = {'method': method}
-        if request_id is not None:
-            message.update(id=request_id, params=params)
-        try:
-            self.writer.write(json.dumps(message).encode() + b'\n')
-            async with asyncio.timeout(max(0, deadline - monotonic())):
-                await self.writer.drain()
-        except TimeoutError as exc:
-            raise ProbeError('timeout') from exc
-        except OSError as exc:
-            raise ProbeError('transport-error') from exc
-
-    async def read(self, deadline, expected):
-        try:
-            async with asyncio.timeout(max(0, deadline - monotonic())):
-                line = await self.reader.readline()
-        except TimeoutError:
-            if expected is None:
-                return
-            raise ProbeError('timeout') from None
-        except (ValueError, OSError) as exc:
-            raise ProbeError('transport-or-message-limit') from exc
-        if not line or not line.endswith(b'\n'):
-            raise ProbeError('server-exited')
-        try:
-            message = json.loads(line, object_pairs_hook=_unique, parse_constant=_constant)
-        except (ValueError, UnicodeError, RecursionError) as exc:
-            raise ProbeError('invalid-json') from exc
-        if type(message) is not dict:
-            raise ProbeError('invalid-message')
-        if 'method' in message:
-            method = message['method']
-            if type(method) is not str or 'id' in message:
-                raise ProbeError('unexpected-server-request')
-            if method.startswith(('turn/', 'thread/', 'item/')):
-                raise ProbeError('unexpected-execution-event')
-            if method in EVENTS:
-                self.events[method] += 1
-                if self.notify is not None:
-                    self.notify(method, message.get('params'))
-            return
-        if expected is None or type(message.get('id')) is not int or message['id'] != expected:
-            raise ProbeError('unexpected-response-id')
-        if 'error' in message:
-            raise ProbeError('rpc-error')
-        if type(message.get('result')) is not dict:
-            raise ProbeError('invalid-result')
-        return message['result']
-
-    async def ask(self, method, params, *, timeout=12):
-        deadline = min(self.deadline, monotonic() + timeout)
-        self.id += 1
-        await self.send(method, params, self.id, deadline)
-        while monotonic() < deadline:
-            response = await self.read(deadline, self.id)
-            if response is not None:
-                return response
-        raise ProbeError('timeout')
-
-    async def idle(self, seconds):
-        deadline = monotonic() + seconds
-        if deadline >= self.deadline:
-            raise ProbeError('wall-budget')
-        while monotonic() < deadline:
-            await self.read(deadline, None)
-
-
-def resources(pid):
-    proc = Path('/proc') / str(pid)
-    times = (proc / 'stat').read_text().rsplit(') ', 1)[1].split()
-    status = {key: value.strip() for key, _, value in (line.partition(':')
-              for line in (proc / 'status').read_text().splitlines())}
-    ticks = os.sysconf('SC_CLK_TCK')
-    return {'user_cpu_seconds': int(times[11]) / ticks, 'system_cpu_seconds': int(times[12]) / ticks,
-            'rss_kib': int(status.get('VmRSS', '0 kB').split()[0]),
-            'rss_high_water_kib': int(status.get('VmHWM', '0 kB').split()[0])}
 
 
 def changes(before, after):
     return {key: after[key] - before[key] for key in ('user_cpu_seconds', 'system_cpu_seconds')}
-
-
-async def start_server(command, env, cwd, deadline, *, notify=None):
-    start = monotonic()
-    child = await asyncio.create_subprocess_exec(
-        *command, cwd=cwd, env=env, stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        start_new_session=True, limit=MAX_BYTES,
-    )
-    return child, ReadOnlyRPC(child.stdout, child.stdin, deadline, notify=notify), start
-
-
-async def initialize(rpc, child, started, row, *, workspace_routing=False):
-    params = {'clientInfo': {'name': 'continuum_quota_read', 'version': '0.0.0'}}
-    if workspace_routing:
-        params['capabilities'] = {'experimentalApi': True}
-    await rpc.ask('initialize', params)
-    await rpc.send('initialized', {}, None, rpc.deadline)
-    row['startup_seconds'] = monotonic() - started
-    row['process_at_initialize'] = resources(child.pid)
-    auth_start = monotonic()
-    account = await rpc.ask('account/read', {'refreshToken': False})
-    if (account.get('account') or {}).get('type') != 'chatgpt':
-        raise ProbeError('isolated-chatgpt-auth-unavailable')
-    row['account_check_seconds'] = monotonic() - auth_start
-    return account
-
-
-async def shutdown(child, row):
-    before = monotonic()
-    child.stdin.close()
-    try:
-        await asyncio.wait_for(child.wait(), 2)
-    except TimeoutError:
-        try:
-            os.killpg(child.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        await asyncio.wait_for(child.wait(), 2)
-    row.update(exit_code=child.returncode, shutdown_seconds=monotonic() - before)
 
 
 async def read_sample(rpc, child, params, row):

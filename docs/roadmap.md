@@ -1,6 +1,6 @@
 # Development roadmap
 
-**Current focus** — Phase 1, prove the core reliability value with a naturally quota-limited Codex task. The source-checkout preview, separate offline Canary Worker and Runtime CI coverage are in `main` through PR #41. Live Canary execution and automatic launch remain disabled. The [M6.2 synthetic comparison](../evidence/m6/comparison.md) remains NO-GO and the original live gates remain open.
+**Current focus** — Implement the Codex-first MVP as a coherent product. Concentrate full regression and live validation at integration milestones. The original live gates and the [M6.2 NO-GO](../evidence/m6/comparison.md) remain in force.
 
 ## Operating model
 
@@ -12,23 +12,13 @@
 
 ## Delivery priorities
 
-| Phase | Outcome |
+| Stage | Outcome |
 | --- | --- |
-| **1 · Prove core value (current)** | On necessary development work, capture a natural usage-limit stop, safe checkpoint, scheduled observation and reset evidence. Complete the original request with one separately approved same-Thread Canary and independently verify the result. |
-| 2 · Stabilize daily use | Validate cancellation with an in-flight effect, lost receipts, and reservation recovery across supported host events. Make waiting, booking failure, expiry, and manual recovery diagnosable. Keep a versioned host and Codex support matrix. |
-| 3 · Compare with native recovery | Compare exact-ID resume, Goals and supported native recovery on matched tasks. Measure quality, duplicates, elapsed time, token overhead and operator effort. Decide what to delegate before hardening internal boundaries in Phase 4. |
-| 4 · Productize and distribute | Define the supported Runtime boundary and interfaces. Verify a clean install and upgrade, confirm release and support scope, and resolve project profiles, documentation, packaging and licensing. |
-| 5 · Extend to multiple agents | Validate other native integrations and explicitly authorized portability after the Codex release path. |
-| 6 · Optimize execution | Revisit evidence-based execution optimizations after reliability and comparative value are established. |
+| **1 · Development (current)** | Complete the Codex Runtime, independent completion, natural-limit recovery, operator commands, project profiles and installable distribution. Use targeted tests for each meaningful work group. |
+| 2 · Integrated validation | Freeze a candidate, run full offline regression and validate the complete path on an authorized naturally limited task. The first same-Thread Canary and unattended activation have separate gates. |
+| 3 · Daily-use stabilization | Validate operator recovery, lifecycle failures and supported host events. Compare with native Codex on matched work and publish the tested support and release scope. |
 
-Phase 1 uses necessary development tasks and the existing Codex Runtime. It adds no repeat inference to manufacture a limit. Preserve the checkpoint, booking and reset evidence when a natural limit occurs. Report the exact candidate for separate approval under the [live trial procedure](design/integrated-continuity-rehearsal.md#phase-1-live-canary-procedure). Further foundation work, new forecasting, platforms, stores, schedulers and major refactors are deferred.
-
-### Deferred product work
-
-- Move production-facing Runtime code out of `experiments/live` and define supported interfaces for current cross-module private dependencies.
-- Improve project configuration and CLI onboarding, and separate user, developer, and research documentation.
-- Prepare packaging and releases. Evaluate licensing separately before selecting a license.
-- Use the Phase 3 native comparison to decide what remains Continuum's responsibility. Delegate supported agent behavior according to the [product specification](design/product.md#product-promise).
+The [Codex-first MVP plan](design/codex-first-mvp.md) tracks implementation exits and validation separately. Retain the established M0–M7 evidence and release gates below. M6.2 and earlier successful experiments are reused as evidence while their inputs and policy stay unchanged. Forecasting, other agents, transfer and broader orchestration follow the Codex-first MVP.
 
 ## Live validation
 
@@ -58,9 +48,9 @@ Milestone plans: [index](README.md#milestone-plans).
 
 ## Codex-only MVP and release sequence
 
-The [registration CLI](design/operator-contract.md#use-the-current-registration-cli) records a local task. The source-checkout preview uses [`run-native`](design/integrated-continuity-rehearsal.md) for bounded authenticated development and opt-in read-only observation. The [reactive MVP proposal](design/codex-reactive-mvp.md) and [live validation gates](design/live-validation-gates.md) define the evidence still required for broader admission. A successful one-shot Canary would establish evidence for one task. Unattended execution keeps its separate gate.
+The [registration CLI](design/operator-contract.md#use-the-current-registration-cli) records a local task. The Codex preview uses [`run-native`](design/integrated-continuity-rehearsal.md) for bounded authenticated development and opt-in read-only observation. The [reactive MVP proposal](design/codex-reactive-mvp.md) and [live validation gates](design/live-validation-gates.md) define the evidence still required for broader admission. A successful one-shot Canary would establish evidence for one task. Unattended execution keeps its separate gate.
 
-The delivery phases above set current product priorities. M0–M7 preserve the original engineering gates, and the [M7 plan](milestones/m7-release.md) preserves the release work packages. A Codex-only release can be scoped in Phase 4. Multi-agent preview and cross-provider transfer are Phase 5 work with their own gates. Version numbers, licensing and distribution remain open decisions.
+The delivery phases above set current product priorities. M0–M7 preserve the original engineering gates, and the [M7 plan](milestones/m7-release.md) preserves the release work packages. The first release can be scoped to Codex after the three delivery stages. Multi-agent support and cross-provider transfer retain separate gates. Version numbers, licensing and distribution remain open decisions.
 
 ## Historical milestone dispositions
 

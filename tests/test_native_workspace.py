@@ -327,6 +327,30 @@ class NativeWorkspaceTests(unittest.TestCase):
                     self.assertEqual(self.cli(missing + ['--preview']), (1, None))
             auth.assert_not_called()
 
+    def test_project_profile_resolves_task_scope_without_granting_observation(self):
+        profile = self.source / 'continuum.toml'
+        profile.write_text('[native]\nworkspace = "."\nchanges = ["example.py", "note.md"]\n'
+                           'test = "test_example.py"\nverification_support = ["verifier_helper.py"]\n'
+                           'min_tests = 2\nseconds = 150\nmax_turns = 2\ntask_ttl_seconds = 1200\n')
+        command = ['run-native', 'Improve the checked behavior.', '--profile', str(profile),
+                   '--require-text', 'example.py=VALUE = 2']
+        with patch.object(native, 'native_environment') as environment:
+            code, preview = self.cli(command + ['--seconds', '120', '--preview'])
+            self.assertEqual((code, preview['paths'], preview['test'], preview['budget_seconds']),
+                             (0, ['example.py'], 'test_example.py', 120))
+            self.assertEqual(preview['verification']['support'], ['verifier_helper.py'])
+            self.assertNotIn('continuity', preview)
+            for flags in (['--seconds', '151'], ['--min-tests', '1'], ['--change', 'out.py'],
+                          ['--test', 'test_other.py'], ['--allow-quota-read']):
+                self.assertEqual(self.cli(command + flags + ['--preview']), (1, None))
+            self.assertEqual(self.cli(command + ['--experimental-continuity', '--preview'])[1]
+                             ['continuity']['task_ttl_seconds'], 1200)
+            profile.write_text(profile.read_text() + '# changed after preview\n')
+            self.assertEqual(self.cli(command + ['--seconds', '120', '--approve', preview['approval']]), (1, None))
+            profile.write_text(profile.read_text() + 'allow_canary = true\n')
+            self.assertEqual(self.cli(command + ['--preview']), (1, None))
+            environment.assert_not_called()
+
     def test_verification_contract_fences_approved_command_and_worktree_bytes(self):
         self.git('restore', '--', 'example.py')
         code, plan = self.cli(self.command + ['--verification-support', 'verifier_helper.py', '--preview'])
@@ -801,6 +825,51 @@ class NativeWorkspaceTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {'PATH': os.defpath}))
         self.enterContext(patch.object(live, 'timestamp', return_value=due.now))
         return observed['task'], (self.db, unit_id(ticket), stamp, due), calls, account, ticket
+
+    def test_separate_handoff_requires_fresh_approved_rollover_and_does_not_replay(self):
+        from continuum.runtime import native_canary as canary, native_live_continuity as live
+        task_id, callback_args, calls, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        with (patch.object(canary, 'AUTOMATIC_HANDOFF_ENABLED', True),
+              patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+              patch.object(canary, 'timestamp', return_value=callback_args[-1].now),
+              patch.object(canary, '_queue_worker') as queue):
+            self.assertEqual(live.callback(*callback_args), 'advisory-observed')
+            queue.assert_called_once_with(self.db, task_id, 1, ticket.revision)
+            live.callback(*callback_args)
+            queue.assert_called_once()
+        self.assertEqual(len(calls), 2)
+        with closing(OfflineTaskStore(self.db, existing_only=True)) as store:
+            self.assertEqual(store.get(task_id, 1).attempt, 1)
+
+    def test_automatic_handoff_blocks_without_correlated_reset(self):
+        from continuum.runtime import native_canary as canary, native_live_continuity as live
+        task_id, callback_args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        with (patch.object(canary, 'AUTOMATIC_HANDOFF_ENABLED', True),
+              patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+              patch.object(canary, 'timestamp', return_value=callback_args[-1].now),
+              patch.object(live, 'reset_observed', return_value=False),
+              patch.object(canary, '_queue_worker') as queue):
+            self.assertEqual(live.callback(*callback_args), 'advisory-observed')
+            queue.assert_not_called()
+
+    def test_handoff_failure_keeps_checkpoint_and_closes_uncertain_execution(self):
+        from continuum.runtime import native_canary as canary, native_live_continuity as live
+        task_id, callback_args, _, _, ticket = self.live_continuity_fixture()
+        self.preapprove_canary(task_id, ticket)
+        with (patch.object(canary, 'AUTOMATIC_HANDOFF_ENABLED', True),
+              patch.object(canary, 'LIVE_CANARY_ENABLED', True),
+              patch.object(canary, 'timestamp', return_value=callback_args[-1].now),
+              patch.object(canary, '_queue_worker', side_effect=subprocess.TimeoutExpired('systemd-run', 5)) as queue):
+            self.assertEqual(live.callback(*callback_args), 'advisory-observed')
+            self.assertFalse(canary.handoff_approved(self.db, task_id, 1, ticket.revision))
+            queue.assert_called_once()
+        with patch('continuum.runtime.experimental_runtime.timestamp', return_value=callback_args[-1].now):
+            _, status = self.cli(['status', '--task', task_id])
+        self.assertTrue(status['checkpoint_present'])
+        self.assertEqual((status['last_continuity_outcome'], status['canary_turns_remaining']),
+                         ('canary-worker-handoff-unverified', 0))
 
     def test_timer_registration_failure_supersedes_successful_hint(self):
         failed = self.live_continuity_fixture(registration_failure=True)

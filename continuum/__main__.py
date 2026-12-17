@@ -9,7 +9,7 @@ import sqlite3
 import sys
 
 from .demo import run_demo
-from .lifecycle import ContractError, EXPERIMENTAL_PROVIDER, MVP_REGISTRATION_PROVIDER, is_experimental
+from .lifecycle import ContractError, MVP_REGISTRATION_PROVIDER, is_experimental
 from .operator import MvpOperator, OfflineOperator
 from .packaging import PLATFORMS, build_bundle, inspect_bundle, setup_status
 from .store import OfflineTaskStore
@@ -34,14 +34,14 @@ def local_codex_status():
 
 def experimental_runtime():
     try:
-        from experiments.live import experimental_runtime as runtime
+        from .runtime import experimental_runtime as runtime
     except ImportError as exc:
-        raise ContractError('experimental runtime requires a source checkout') from exc
+        raise ContractError('Codex runtime is not installed') from exc
     return runtime
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Continuum — local registration and offline simulation')
+    parser = argparse.ArgumentParser(prog='continuum', description='Local Codex task execution and recovery')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('demo', help='run synthetic scenarios in temporary databases')
     for name in ('package', 'bundle-status', 'setup-status'):
@@ -84,19 +84,20 @@ def main(argv=None):
     native = sub.add_parser('run-native', help='preview or run one managed native Codex task')
     native.add_argument('request')
     native.add_argument('--db')
-    scope = native.add_mutually_exclusive_group(required=True)
+    native.add_argument('--profile', metavar='TOML', help='explicit project task defaults and ceilings')
+    scope = native.add_mutually_exclusive_group()
     scope.add_argument('--change', action='append', metavar='FILE')
     scope.add_argument('--experimental-change-dir', action='append', metavar='DIRECTORY')
     native.add_argument('--context', action='append', default=[], metavar='COMMITTED_FILE')
     native.add_argument('--require-text', action='append', required=True, metavar='FILE=TEXT')
-    native.add_argument('--test', required=True, metavar='TEST_FILE')
+    native.add_argument('--test', metavar='TEST_FILE')
     native.add_argument('--verification-support', action='append', default=[], metavar='COMMITTED_FILE',
                         help='protect a verifier dependency outside tests/ (repeatable)')
-    native.add_argument('--min-tests', type=int, default=1)
+    native.add_argument('--min-tests', type=int)
     native.add_argument('--model')
     native.add_argument('--effort')
-    native.add_argument('--seconds', type=int, default=120)
-    native.add_argument('--max-turns', type=int, choices=(1, 2), default=1)
+    native.add_argument('--seconds', type=int)
+    native.add_argument('--max-turns', type=int, choices=(1, 2))
     native.add_argument('--experimental-continuity', action='store_true')
     native.add_argument('--activate-continuity-observation', action='store_true')
     native.add_argument('--task-ttl-seconds', type=int)
@@ -135,7 +136,7 @@ def main(argv=None):
                 result = setup_status(args.provider, cli_version=args.cli_version)
         elif args.command == 'run-native':
             try:
-                from experiments.live import native_workspace
+                from .runtime import native_workspace
                 result = native_workspace.run_cli(args)
             except (ImportError, RuntimeError) as exc:
                 raise ContractError('native workspace preflight refused') from exc
@@ -175,7 +176,7 @@ def task_command(store, args):
     if args.command == 'cleanup':
         return registry.cleanup(now=now, confirmed=args.confirm)
     if args.command == 'canary-approval':
-        from experiments.live.native_canary import operator_approval
+        from .runtime.native_canary import operator_approval
 
         task = store.get(args.task, args.generation)
         return operator_approval(store, task, revision=args.revision, seconds=args.seconds,
@@ -184,17 +185,11 @@ def task_command(store, args):
         if args.recovery:
             raise ContractError('private recovery requires an exact experimental task')
         result = registry.listing(now=now)
-        rows = store.db.execute(
-            "SELECT task_id, generation FROM bindings WHERE epoch=1 "
-            "AND json_extract(payload, '$.provider')=? ORDER BY task_id, generation LIMIT 4097",
-            (EXPERIMENTAL_PROVIDER,),
-        ).fetchall()
-        if rows:
-            if len(rows) > 4096:
-                raise ContractError('experimental inventory bound exceeded')
+        tasks = store.experimental_inventory()
+        if tasks:
             runtime = experimental_runtime()
-            result['tasks'].extend(runtime.operator_status(store, store.get(*tuple(row)), database=Path(args.db).absolute())
-                                   for row in rows)
+            result['tasks'].extend(runtime.operator_status(store, store.get(*task), database=Path(args.db).absolute())
+                                   for task in tasks)
             result['mode'] = 'codex-local'
         return result
     if args.task is None:
